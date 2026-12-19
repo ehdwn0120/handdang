@@ -133,3 +133,5 @@ textarea.input { min-height: 84px; resize: vertical; }
 
 .maplibregl-ctrl-attrib { font-size: 10px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--ink-2); }
 .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
+.link-btn { border: 0; background: none; color: var(--primary); font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.hint { font-size: 13px; color: var(--primary); }

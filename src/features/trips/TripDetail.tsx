@@ -1,5 +1,7 @@
 import type { TripFull } from "../../data/repo";
-import { deleteTrip } from "../../data/repo";
+import { useState } from "react";
+import { addPhotos, deleteTrip, removePhoto } from "../../data/repo";
+import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
 import { go } from "../../lib/router";
 import { regionCaption } from "../../geo/regions";
@@ -10,8 +12,11 @@ import { getRegion } from "../../geo/regions";
 import { mapLinks } from "../../lib/poi";
 
 export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
+  const [lb, setLb] = useState<number | null>(null);
+  const [editPhotos, setEditPhotos] = useState(false);
   if (!trip) return null;
   const videos = trip.media.filter((m) => m.kind === "youtube" && m.youtubeId);
+  const photos = trip.media.filter((m) => m.kind === "photo");
   return (
     <article className="page paper" aria-label={trip.title}>
       <div className="page-inner">
@@ -46,6 +51,22 @@ export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
             {videos.map((v) => <YouTube key={v.id} id={v.youtubeId!} start={v.startSeconds} title={v.title} />)}
           </>
         )}
+
+        <div className="section-label" style={{ display: "flex", alignItems: "center" }}>
+          사진 {photos.length > 0 && photos.length}
+          {photos.length > 0 && (
+            <button className="link-btn" style={{ marginLeft: "auto" }} onClick={() => setEditPhotos((x) => !x)}>{editPhotos ? "완료" : "정리"}</button>
+          )}
+        </div>
+        <div className="ph-grid">
+          <PhotoStrip
+            ids={photos.map((p) => p.id)}
+            onOpen={setLb}
+            onRemove={editPhotos ? (id) => { if (confirm("이 사진을 지울까요?")) void removePhoto(id); } : undefined}
+          />
+          <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : "사진 넣기"} />
+        </div>
+        {lb != null && <Lightbox ids={photos.map((p) => p.id)} index={lb} onClose={() => setLb(null)} />}
 
         {trip.memo && (
           <>

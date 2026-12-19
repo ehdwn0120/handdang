@@ -2,6 +2,7 @@ import type { TripFull } from "../../data/repo";
 import { fmtRange } from "../../lib/store";
 import { go } from "../../lib/router";
 import { ytThumb } from "../../lib/youtube";
+import { PhotoThumb } from "../photos/Photos";
 import "./trips.css";
 
 const PATTERNS = [
@@ -20,18 +21,21 @@ export function coverOf(t: TripFull): string {
 
 export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }) {
   const yt = trip.media.filter((m) => m.kind === "youtube").length;
+  const photos = trip.media.filter((m) => m.kind === "photo");
   const places = trip.places.map((p) => p.name).slice(0, 3).join(" · ") + (trip.places.length > 3 ? ` 외 ${trip.places.length - 3}` : "");
   return (
     <button className="trip-card" onClick={() => go({ trip: trip.id })}>
       <div className="polaroid" style={{ width: 64, height: 72, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}>
-        <div style={{ background: `${coverOf(trip)} center / cover` }} />
+        {photos.length ? <div><PhotoThumb id={photos[0].id} /></div> : <div style={{ background: `${coverOf(trip)} center / cover` }} />}
       </div>
       <div className="trip-card-body">
         <h4>
           {trip.title} {trip.author && <span className="who">{trip.author}</span>}
         </h4>
         <p className="muted">{fmtRange(trip.startDate, trip.endDate)}{places && ` · ${places}`}</p>
-        {yt > 0 && <p className="trip-card-media">▶ 영상 {yt}</p>}
+        {(yt > 0 || photos.length > 0) && (
+          <p className="trip-card-media">{[yt && `▶ 영상 ${yt}`, photos.length && `사진 ${photos.length}`].filter(Boolean).join(" · ")}</p>
+        )}
       </div>
     </button>
   );

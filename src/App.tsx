@@ -12,13 +12,27 @@ import TripForm from "./features/trips/TripForm";
 import Timeline from "./features/Timeline";
 import Settings from "./features/Settings";
 import StampOverlay from "./features/StampOverlay";
+import Login from "./features/Login";
+import InstallPrompt from "./features/InstallPrompt";
+import { useSession } from "./sync/auth";
+import { hasSupabase } from "./sync/supabase";
+import { startSync, stopSync } from "./sync/sync";
 import "./app.css";
 
 export default function App() {
+  useTheme();
   const [ready, setReady] = useState(false);
+  const session = useSession();
   useEffect(() => { loadIndex().then(() => setReady(true)); }, []);
-  if (!ready) return <div className="boot paper"><Seal size={72} /></div>;
-  return <Main />;
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid) return;
+    startSync();
+    return () => stopSync();
+  }, [uid]);
+  if (hasSupabase && session === null) return <Login />;
+  if (!ready || session === undefined) return <div className="boot paper"><Seal size={72} /></div>;
+  return <><Main /><InstallPrompt /></>;
 }
 
 function useTheme() {
@@ -42,6 +56,7 @@ function useTheme() {
 function Main() {
   const route = useRoute();
   const theme = useTheme();
+
   const trips = useAllTrips();
   const all = trips ?? [];
   const visits = useMemo(() => computeVisits(all), [all]);

@@ -95,3 +95,10 @@
   100% { transform: scale(1) rotate(-7deg); opacity: 1; }
 }
 @keyframes so-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+.sync-line { display: flex; align-items: center; gap: 8px; font-size: 14.5px !important; margin: 6px 0 2px; }
+.sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-2); flex: none; }
+.sync-idle { background: #5f8a5a; }
+.sync-syncing { background: var(--primary); animation: ph-pulse 1s ease-in-out infinite; }
+.sync-offline { background: #b8a27a; }
+.sync-error { background: #b3261e; }
+@keyframes ph-pulse { 50% { opacity: .4; } }

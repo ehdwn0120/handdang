@@ -24,7 +24,7 @@ npm run build:geo  # admdongkor 최신 시점 + Natural Earth → public/geo/
 | 단계 | 내용 | 상태 |
 |---|---|---|
 | 1 | 세계 › 한국 시도 › 시군구 › 읍면동 드릴다운, 음영 4단계, 여행 기록(유튜브, 지도에서 여러 곳 선택), 타임라인, JSON 내보내기/가져오기 — **이 기기 안에만 저장** | 완료 |
-| 2 | Supabase 동기화, 로그인(이메일 6자리 코드), 사진 업로드, PWA 설치 | 다음 |
+| 2 | Supabase 동기화(두 휴대폰, 오프라인 쓰기 후 자동 업로드), 로그인(이메일 숫자 코드), 사진(HEIC 변환·압축·EXIF 날짜/위치 제안), PWA 설치(안드로이드 버튼, 아이폰·카카오톡 안내) | 코드 완료 · Supabase 연결 대기 ([설정 방법](docs/SUPABASE.md)) |
 | 3 | 지난 영상 일괄 등록 + 정리함, 네이버 블로그 카드, 장소 검색(카카오/Photon) | |
 | 4 | 해외 1차 행정구역 + 핀, 오프라인 쓰기, 마감 | |
 
@@ -33,7 +33,9 @@ npm run build:geo  # admdongkor 최신 시점 + Natural Earth → public/geo/
 - `src/geo/regions.ts` 지역 코드 체계 (`KR` → `KR-11` → `KR-11590` → `KR-1159051000`, 해외는 ISO 코드)
 - `src/data/` 로컬 DB(Dexie)와 방문 횟수 계산. 방문은 **여행 단위**로 세고, 하위 방문은 상위로 올라감
 - `src/map/MapView.tsx` MapLibre 지도, 단계별 경계 레이어, 라벨
-- `src/features/` 지역 시트, 여행 상세/폼, 타임라인, 설정
+- `src/features/` 지역 시트, 여행 상세/폼, 타임라인, 설정, 로그인, 설치 안내, 사진
+- `src/sync/` Supabase 연결, 로그인, 동기화 (이 기기 DB가 먼저 → 바뀐 행 올리기 → 서버 변경 받기, 나중에 고친 쪽이 이김)
+- `supabase/schema.sql` 표·RLS·사진 저장소. 허용 계정은 코드가 아니라 Supabase의 `members` 표로 관리
 
 ## 데이터 출처
 

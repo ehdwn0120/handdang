@@ -1,0 +1,63 @@
+// 사진 준비: HEIC → JPEG, 긴 변 2048px로 줄이기, 썸네일 480px, EXIF(촬영 시각·위치) 읽기
+import exifr from "exifr";
+
+export type Prepared = {
+  full: Blob;
+  thumb: Blob;
+  width: number;
+  height: number;
+  bytes: number;
+  takenAt: number | null;
+  lat: number | null;
+  lng: number | null;
+};
+
+const FULL = 2048;
+const THUMB = 480;
+
+const isHeic = (f: File) => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
+
+export async function preparePhoto(file: File): Promise<Prepared> {
+  const meta = await exifr
+    .parse(file, { pick: ["DateTimeOriginal", "CreateDate", "latitude", "longitude", "GPSLatitude", "GPSLongitude"], gps: true })
+    .catch(() => null);
+  let bmp: ImageBitmap | null = null;
+  if (!isHeic(file)) bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) {
+    // 안드로이드 크롬 등은 HEIC를 못 읽음 → 변환 라이브러리를 그때만 불러옴
+    const { default: heic2any } = await import("heic2any");
+    const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 });
+    bmp = await createImageBitmap(Array.isArray(out) ? out[0] : out);
+  }
+  const full = await resize(bmp, FULL, 0.82);
+  const thumb = await resize(bmp, THUMB, 0.72);
+  const width = Math.round(bmp.width * Math.min(1, FULL / Math.max(bmp.width, bmp.height)));
+  const height = Math.round(bmp.height * Math.min(1, FULL / Math.max(bmp.width, bmp.height)));
+  bmp.close();
+  const d: Date | undefined = meta?.DateTimeOriginal ?? meta?.CreateDate;
+  const lat = typeof meta?.latitude === "number" ? meta.latitude : null;
+  const lng = typeof meta?.longitude === "number" ? meta.longitude : null;
+  return {
+    full, thumb, width, height, bytes: full.size,
+    takenAt: d instanceof Date && !isNaN(+d) ? +d : null,
+    lat: lat && lng ? lat : null,
+    lng: lat && lng ? lng : null,
+  };
+}
+
+async function resize(bmp: ImageBitmap, max: number, quality: number): Promise<Blob> {
+  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const ctx = c.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, w, h);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("사진을 줄이지 못했어요"))), "image/jpeg", quality));
+}
+
+/** 촬영 시각 → YYYY-MM-DD (기기 시간대) */
+export function dayOf(ms: number) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

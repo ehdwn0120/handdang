@@ -3,7 +3,7 @@
 //  해외: 지금은 나라 단위 (1차 행정구역은 4단계)
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from "geojson";
-import { childLayerUrl, getRegion, loadGeo } from "./regions";
+import { childLayerUrl, getRegion, loadGeo, WORLD_URL } from "./regions";
 
 function hit(fc: FeatureCollection, lng: number, lat: number): string | null {
   for (const f of fc.features) {
@@ -23,7 +23,10 @@ function hit(fc: FeatureCollection, lng: number, lat: number): string | null {
   return bd < 0.05 * 0.05 ? best : null;
 }
 
-export async function locate(lng: number, lat: number, country: string): Promise<string | null> {
+/** country를 모르면(사진 GPS 등) 세계 경계에서 먼저 나라를 찾음 */
+export async function locate(lng: number, lat: number, country: string | null): Promise<string | null> {
+  if (!country) country = hit(await loadGeo(WORLD_URL), lng, lat);
+  if (!country) return null;
   if (country !== "KR") return getRegion(country) ? country : null;
   let code = "KR";
   for (;;) {

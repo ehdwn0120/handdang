@@ -52,6 +52,16 @@ export const shadeStep = (n: number) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 
 
 export type DraftPoi = { name: string; regionCode: string; lat: number | null; lng: number | null; poi: Poi };
 
+export type DraftPhoto = {
+  id: string; // media id (사진 파일은 db.blobs에 같은 id로 이미 들어가 있음)
+  width: number;
+  height: number;
+  bytes: number;
+  takenAt: number | null;
+  lat: number | null;
+  lng: number | null;
+};
+
 export type TripInput = {
   id?: string;
   title: string;
@@ -63,6 +73,7 @@ export type TripInput = {
   regionCodes: string[]; // 지역만 고른 장소
   pois: DraftPoi[]; // 가게·장소 검색으로 고른 곳
   youtube: { id: string; start: number | null; url: string; title: string }[];
+  photos: DraftPhoto[];
 };
 
 export async function saveTrip(input: TripInput): Promise<string> {
@@ -118,8 +129,45 @@ export async function saveTrip(input: TripInput): Promise<string> {
         thumbnailUrl: `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`, sort: i, updatedAt: now, deletedAt: null,
       });
     }
+
+    // 사진: 빠진 건 지우고, 새로 넣은 건 추가 (순서만 바뀐 건 sort만 갱신)
+    const oldPhotos = (await db.media.where("tripId").equals(id).toArray()).filter((m) => !m.deletedAt && m.kind === "photo");
+    const keepPh = new Set(input.photos.map((p) => p.id));
+    for (const m of oldPhotos) if (!keepPh.has(m.id)) await db.media.update(m.id, { deletedAt: now, updatedAt: now });
+    const oldById = new Map(oldPhotos.map((m) => [m.id, m]));
+    for (const [i, ph] of input.photos.entries()) {
+      const ex = oldById.get(ph.id);
+      if (ex) { if (ex.sort !== i) await db.media.update(ph.id, { sort: i, updatedAt: now }); continue; }
+      await db.media.put(photoRow(id, ph, i, now));
+    }
   });
   return id;
+}
+
+function photoRow(tripId: string, ph: DraftPhoto, sort: number, now: number): Media {
+  return {
+    id: ph.id, tripId, placeId: null, kind: "photo", url: "", youtubeId: null, startSeconds: null, title: "", description: "",
+    thumbnailUrl: null, sort, storagePath: `${ph.id}.jpg`, width: ph.width, height: ph.height, bytes: ph.bytes,
+    takenAt: ph.takenAt, lat: ph.lat, lng: ph.lng, updatedAt: now, deletedAt: null,
+  };
+}
+
+/** 기록 화면에서 바로 사진 더하기 */
+export async function addPhotos(tripId: string, photos: DraftPhoto[]) {
+  const now = Date.now();
+  const n = await db.media.where("tripId").equals(tripId).filter((m) => m.kind === "photo" && !m.deletedAt).count();
+  await db.media.bulkPut(photos.map((p, i) => photoRow(tripId, p, n + i, now)));
+  await db.trips.update(tripId, { updatedAt: now });
+}
+
+export async function removePhoto(mediaId: string) {
+  const now = Date.now();
+  await db.media.update(mediaId, { deletedAt: now, updatedAt: now });
+}
+
+/** 저장하지 않고 닫은 초안의 사진 파일 정리 */
+export async function dropDraftBlobs(ids: string[]) {
+  for (const id of ids) if (!(await db.media.get(id))) await db.blobs.delete(id);
 }
 
 export async function deleteTrip(id: string) {

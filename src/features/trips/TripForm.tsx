@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
 import { locate } from "../../geo/locate";
-import { computeVisits, findYoutubeOwner, saveTrip, type TripFull } from "../../data/repo";
+import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPhoto, type TripFull } from "../../data/repo";
+import { PhotoPick, PhotoStrip, Lightbox } from "../photos/Photos";
+import { dayOf } from "../../lib/photo";
+import { fmtRange } from "../../lib/store";
 import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
@@ -23,6 +26,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [hits, setHits] = useState<PoiHit[]>([]);
   const [hitsBusy, setHitsBusy] = useState(false);
   const [placeMsg, setPlaceMsg] = useState<string | null>(null);
+  const [photoRegions, setPhotoRegions] = useState<string[]>([]); // 사진 GPS로 찾은 지역 (제안)
+  const [photoDays, setPhotoDays] = useState<[string, string] | null>(null);
+  const [lb, setLb] = useState<number | null>(null);
 
   useEffect(() => { preloadKakao(); }, []);
 
@@ -59,6 +65,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         regionCodes: t.places.filter((p) => !p.poi).map((p) => p.regionCode),
         pois: t.places.filter((p) => p.poi).map((p) => ({ name: p.name, regionCode: p.regionCode, lat: p.lat, lng: p.lng, poi: p.poi! })),
         youtube: t.media.filter((m) => m.kind === "youtube").map((m) => ({ id: m.youtubeId!, start: m.startSeconds, url: m.url, title: m.title })),
+        photos: t.media.filter((m) => m.kind === "photo").map((m) => ({
+          id: m.id, width: m.width ?? 0, height: m.height ?? 0, bytes: m.bytes ?? 0, takenAt: m.takenAt ?? null, lat: m.lat ?? null, lng: m.lng ?? null,
+        })),
       });
       setTagText(t.tags.map((x) => `#${x}`).join(" "));
     }
@@ -80,6 +89,23 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     const d = useDraft.getState().draft!;
     patch({ pois: [...d.pois, { name: h.name, regionCode: code, lat: h.lat, lng: h.lng, poi: h.poi }] });
     setQ("");
+  }
+
+  async function addPhotos(ps: DraftPhoto[]) {
+    const d = useDraft.getState().draft!;
+    patch({ photos: [...d.photos, ...ps] });
+    // 촬영 날짜 → 날짜 맞추기 제안
+    const days = [...d.photos, ...ps].map((p) => p.takenAt).filter((x): x is number => !!x).map(dayOf).sort();
+    if (days.length) setPhotoDays([days[0], days[days.length - 1]]);
+    // 촬영 위치 → 아직 안 고른 동네 제안
+    const have = new Set([...d.regionCodes, ...d.pois.map((x) => x.regionCode)]);
+    const found = new Set<string>();
+    for (const p of ps) {
+      if (p.lat == null || p.lng == null) continue;
+      const code = await locate(p.lng, p.lat, null).catch(() => null);
+      if (code && !have.has(code)) found.add(code);
+    }
+    if (found.size) setPhotoRegions((x) => [...new Set([...x, ...found])]);
   }
 
   async function addYoutube(text: string) {
@@ -124,7 +150,13 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     void id;
   }
 
-  const cancel = () => { setDraft(null); history.back(); };
+  const cancel = () => {
+    void dropDraftBlobs(draft.photos.map((p) => p.id));
+    setDraft(null);
+    history.back();
+  };
+  const suggestRegions = photoRegions.filter((c) => !allCodes.includes(c));
+  const daysDiffer = photoDays && (photoDays[0] !== draft.startDate || (photoDays[1] !== photoDays[0] ? photoDays[1] : null) !== draft.endDate);
 
   return (
     <div className="page paper form-page" hidden={hidden} aria-label="기록 추가">
@@ -209,6 +241,16 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           )}
           {!hasKakao && q.trim().length >= 2 && <p className="muted" style={{ fontSize: 12 }}>국내 가게 검색은 카카오 키를 넣으면 켜져요. 지금은 동네 이름과 해외 장소만 찾아요.</p>}
           {placeMsg && <p className="hint">{placeMsg}</p>}
+          {suggestRegions.length > 0 && (
+            <div className="ph-hint">
+              <span className="muted" style={{ fontSize: 13 }}>사진 찍은 곳</span>
+              {suggestRegions.map((c) => (
+                <button key={c} className="chip" onClick={() => toggleRegion(c)}>
+                  + {getRegion(c)?.name} <small className="muted">{regionCaption(c)}</small>
+                </button>
+              ))}
+            </div>
+          )}
           <button className="btn" onClick={() => go({ pick: true, region: pickStart(allCodes) })}>
             <Layers size={18} /> 지도에서 여러 곳 선택
           </button>
@@ -257,6 +299,27 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           />
           {ytMsg && <p className="hint" role="status">{ytMsg}</p>}
         </div>
+
+        {/* 사진 */}
+        <div className="field" style={{ marginTop: 18 }}>
+          <span>사진 {draft.photos.length > 0 && `· ${draft.photos.length}장`}</span>
+          <div className="ph-grid">
+            <PhotoStrip
+              ids={draft.photos.map((p) => p.id)}
+              onOpen={setLb}
+              onRemove={(id) => { patch({ photos: draft.photos.filter((p) => p.id !== id) }); void dropDraftBlobs([id]); }}
+            />
+            <PhotoPick onAdd={addPhotos} />
+          </div>
+          {daysDiffer && photoDays && (
+            <div className="ph-hint">
+              <button className="btn btn-sm" onClick={() => { patch({ startDate: photoDays[0], endDate: photoDays[1] !== photoDays[0] ? photoDays[1] : null }); setPhotoDays(null); }}>
+                날짜를 사진에 맞추기 ({fmtRange(photoDays[0], photoDays[1])})
+              </button>
+            </div>
+          )}
+        </div>
+        {lb != null && <Lightbox ids={draft.photos.map((p) => p.id)} index={lb} onClose={() => setLb(null)} />}
 
         <label className="field" style={{ marginTop: 18 }}>
           <span>메모</span>
