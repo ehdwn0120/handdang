@@ -20,10 +20,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
-        env:
-          # 저장소 Settings → Secrets and variables → Actions → Variables 에 넣은 값
-          VITE_KAKAO_JS_KEY: ${{ vars.VITE_KAKAO_JS_KEY }}
+      - run: npm run build # 공개 설정값은 .env.production
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
