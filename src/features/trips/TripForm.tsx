@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { hasHangul, hasKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
+import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
 import { locate } from "../../geo/locate";
 import { computeVisits, findYoutubeOwner, saveTrip, type TripFull } from "../../data/repo";
 import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
@@ -23,6 +23,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [hits, setHits] = useState<PoiHit[]>([]);
   const [hitsBusy, setHitsBusy] = useState(false);
   const [placeMsg, setPlaceMsg] = useState<string | null>(null);
+
+  useEffect(() => { preloadKakao(); }, []);
 
   // 가게·장소 검색 (입력 멈추고 0.35초 뒤)
   useEffect(() => {

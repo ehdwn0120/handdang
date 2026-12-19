@@ -29,6 +29,11 @@ function loadKakao(): Promise<void> {
   return kakaoReady;
 }
 
+/** 기록 폼을 열 때 미리 불러 두기 (첫 검색이 느리지 않게) */
+export function preloadKakao() {
+  if (KAKAO_KEY) loadKakao().catch(() => {});
+}
+
 export async function searchKakao(q: string): Promise<PoiHit[]> {
   await loadKakao();
   const places = new window.kakao.maps.services.Places();
