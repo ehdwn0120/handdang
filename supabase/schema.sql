@@ -152,6 +152,15 @@ language sql stable security definer set search_path = public, storage as $$
     else 0 end;
 $$;
 
+-- ───────── API 권한 ─────────
+-- 로그인한 계정(authenticated)만 표에 접근. 실제로 무엇을 볼 수 있는지는 위의 RLS가 정함 (members만).
+-- 로그인 안 한 접근(anon)은 표 자체를 못 씀.
+revoke all on public.members, public.trips, public.places, public.media from anon;
+grant select on public.members to authenticated;
+grant select, insert, update, delete on public.trips, public.places, public.media to authenticated;
+revoke execute on function public.is_member(), public.photo_usage() from anon, public;
+grant execute on function public.is_member(), public.photo_usage() to authenticated;
+
 -- ───────── members 등록 ─────────
 -- Authentication → Users 에서 두 사람 계정을 만든 "뒤에" 실행.
 -- 지금 있는 계정을 모두 members 로 넣음 (그래서 두 계정만 만들어 두는 게 중요).
