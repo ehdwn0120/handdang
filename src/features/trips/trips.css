@@ -35,3 +35,10 @@
 
 .minimap { width: 100%; height: 150px; border-radius: 14px; border: 1px solid var(--line); background: var(--map-water); display: block; }
 .place-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.poi-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.poi-card-top { display: flex; gap: 10px; }
+.poi-card-top > svg { flex: none; color: var(--primary); margin-top: 2px; }
+.poi-card b { font-size: 15px; }
+.poi-card p, .poi-card a { font-size: 12.5px; display: block; }
+.poi-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.poi-links .btn { text-decoration: none; color: var(--ink); }

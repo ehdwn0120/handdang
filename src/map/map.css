@@ -12,3 +12,5 @@
 .map-label.selected { color: var(--primary); }
 .map-label.selected::before { content: "✓ "; }
 .map-label.is-hidden { visibility: hidden; }
+.map-pin { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+.map-pin span { order: -1; font-size: 11.5px; font-weight: 700; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; margin-bottom: 2px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }

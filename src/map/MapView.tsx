@@ -19,6 +19,8 @@ type Props = {
   theme: string; // 바뀌면 색 다시 칠함
   onTap: (code: string, opts: { drillable: boolean; inFocus: boolean }) => void;
   onBackground: () => void;
+  pins?: { lng: number; lat: number; name: string; tripId: string }[];
+  onPin?: (tripId: string) => void;
 };
 
 type LayerSpec = { key: string; url: string; depth: number; hide: string | null };
@@ -288,6 +290,22 @@ export default function MapView(p: Props) {
     m.on("moveend", f);
     return () => { m.off("moveend", f); };
   }, []);
+
+  // 가게 핀 (동 단계, 해외는 나라 단계)
+  const pinMarkers = useRef<maplibregl.Marker[]>([]);
+  useEffect(() => {
+    ready.current?.then(() => {
+      pinMarkers.current.forEach((m) => m.remove());
+      pinMarkers.current = (p.pins ?? []).map((pin) => {
+        const b = document.createElement("button");
+        b.className = "map-pin";
+        b.setAttribute("aria-label", pin.name);
+        b.innerHTML = `<svg width="30" height="38" viewBox="-12 -34 24 36" aria-hidden="true"><path d="M0 0 C-7 -10 -11 -14 -11 -22 A11 11 0 1 1 11 -22 C11 -14 7 -10 0 0Z" fill="var(--primary)" stroke="#fff" stroke-width="2"/><circle cy="-22" r="4" fill="#fff"/></svg><span>${pin.name.replace(/[<>&]/g, "")}</span>`;
+        b.addEventListener("click", (e) => { e.stopPropagation(); props.current.onPin?.(pin.tripId); });
+        return new maplibregl.Marker({ element: b, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map.current!);
+      });
+    });
+  }, [p.pins]);
 
   return <div ref={el} className="map-root" aria-label="여행 지도" />;
 }

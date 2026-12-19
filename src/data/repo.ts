@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, uid, type Media, type Place, type Trip } from "./db";
+import { db, uid, type Media, type Place, type Poi, type Trip } from "./db";
 import { pathOf, getRegion } from "../geo/regions";
 
 export type TripFull = Trip & { places: Place[]; media: Media[] };
@@ -50,6 +50,8 @@ export function computeVisits(trips: TripFull[]): Map<string, Visit> {
 
 export const shadeStep = (n: number) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4);
 
+export type DraftPoi = { name: string; regionCode: string; lat: number | null; lng: number | null; poi: Poi };
+
 export type TripInput = {
   id?: string;
   title: string;
@@ -58,7 +60,8 @@ export type TripInput = {
   memo: string;
   tags: string[];
   author: string;
-  regionCodes: string[];
+  regionCodes: string[]; // 지역만 고른 장소
+  pois: DraftPoi[]; // 가게·장소 검색으로 고른 곳
   youtube: { id: string; start: number | null; url: string; title: string }[];
 };
 
@@ -83,17 +86,23 @@ export async function saveTrip(input: TripInput): Promise<string> {
       deletedAt: null,
     });
 
-    // 장소: 코드 기준으로 비교해 추가/삭제
+    // 장소: 지역만 고른 곳은 코드로, 가게는 (출처, id)로 비교해 추가/삭제
     const oldPlaces = (await db.places.where("tripId").equals(id).toArray()).filter((p) => !p.deletedAt);
-    const keep = new Set(input.regionCodes);
-    for (const p of oldPlaces) if (!keep.has(p.regionCode)) await db.places.update(p.id, { deletedAt: now, updatedAt: now });
-    const have = new Set(oldPlaces.map((p) => p.regionCode));
-    for (const code of input.regionCodes) {
-      if (have.has(code)) continue;
-      await db.places.put({
-        id: uid(), tripId: id, regionCode: code, regionPath: pathOf(code), name: getRegion(code)?.name ?? code,
-        lat: null, lng: null, visitedOn: null, memo: "", updatedAt: now, deletedAt: null,
-      });
+    const keyOf = (p: { regionCode: string; poi?: Poi | null }) => (p.poi ? `${p.poi.source}:${p.poi.id}` : `r:${p.regionCode}`);
+    const want = new Map<string, Omit<Place, "id" | "tripId" | "updatedAt" | "deletedAt">>();
+    for (const code of input.regionCodes)
+      want.set(`r:${code}`, { regionCode: code, regionPath: pathOf(code), name: getRegion(code)?.name ?? code, lat: null, lng: null, visitedOn: null, memo: "", poi: null });
+    for (const d of input.pois)
+      want.set(keyOf(d), { regionCode: d.regionCode, regionPath: pathOf(d.regionCode), name: d.name, lat: d.lat, lng: d.lng, visitedOn: null, memo: "", poi: d.poi });
+    const have = new Set<string>();
+    for (const p of oldPlaces) {
+      const k = keyOf(p);
+      if (!want.has(k)) await db.places.update(p.id, { deletedAt: now, updatedAt: now });
+      else { have.add(k); await db.places.update(p.id, { ...want.get(k)!, updatedAt: now }); }
+    }
+    for (const [k, v] of want) {
+      if (have.has(k)) continue;
+      await db.places.put({ id: uid(), tripId: id, ...v, updatedAt: now, deletedAt: null });
     }
 
     // 유튜브

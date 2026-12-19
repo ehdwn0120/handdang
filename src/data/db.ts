@@ -27,8 +27,19 @@ export type Place = {
   lng: number | null;
   visitedOn: string | null;
   memo: string;
+  // 가게·장소 검색으로 고른 경우 (지역만 고르면 null)
+  poi?: Poi | null;
   updatedAt: number;
   deletedAt: number | null;
+};
+
+export type Poi = {
+  source: "kakao" | "google" | "osm";
+  id: string;
+  address: string;
+  category: string;
+  phone: string;
+  url: string; // 카카오맵 / OSM 등 원본 링크
 };
 
 export type Media = {

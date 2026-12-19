@@ -6,6 +6,8 @@ import { regionCaption } from "../../geo/regions";
 import { Back, Edit, Pin, Trash } from "../../ui/bits";
 import YouTube from "./YouTube";
 import MiniMap from "./MiniMap";
+import { getRegion } from "../../geo/regions";
+import { mapLinks } from "../../lib/poi";
 
 export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
   if (!trip) return null;
@@ -53,9 +55,27 @@ export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
         )}
 
         <div className="section-label">다녀온 곳 {trip.places.length}</div>
-        <MiniMap codes={trip.places.map((p) => p.regionCode)} />
+        <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />
+        {trip.places.filter((p) => p.poi).map((p) => (
+          <div key={p.id} className="poi-card">
+            <div className="poi-card-top">
+              <Pin size={18} />
+              <div style={{ minWidth: 0 }}>
+                <b>{p.name}</b>
+                <p className="muted">{[p.poi!.category, getRegion(p.regionCode)?.name].filter(Boolean).join(" · ")}</p>
+                {p.poi!.address && <p className="muted">{p.poi!.address}</p>}
+                {p.poi!.phone && <a className="muted" href={`tel:${p.poi!.phone}`}>{p.poi!.phone}</a>}
+              </div>
+            </div>
+            <div className="poi-links">
+              {mapLinks(p.name, p).map((l) => (
+                <a key={l.label} className="btn btn-sm" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
+              ))}
+            </div>
+          </div>
+        ))}
         <div className="place-chips">
-          {trip.places.map((p) => (
+          {trip.places.filter((p) => !p.poi).map((p) => (
             <button key={p.id} className="chip" onClick={() => go({ trip: null, region: p.regionCode })}>
               <Pin size={14} /> {p.name} <span className="muted" style={{ fontSize: 11.5 }}>{regionCaption(p.regionCode)}</span>
             </button>

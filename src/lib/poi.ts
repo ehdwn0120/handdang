@@ -1,0 +1,144 @@
+// 가게·장소 검색
+//  국내: 카카오 로컬 (카카오맵 JS SDK, 도메인을 등록한 JavaScript 키 — 브라우저에 노출되는 용도의 키)
+//  해외: OpenStreetMap Photon (키 불필요). 구글 Places는 키를 받으면 추가
+import type { Poi } from "../data/db";
+
+export type PoiHit = { name: string; lat: number; lng: number; country: string; poi: Poi; caption: string };
+
+const KAKAO_KEY = import.meta.env.VITE_KAKAO_JS_KEY as string | undefined;
+export const hasKakao = !!KAKAO_KEY;
+
+type KakaoPlace = {
+  id: string; place_name: string; address_name: string; road_address_name: string;
+  category_name: string; category_group_name: string; phone: string; place_url: string; x: string; y: string;
+};
+declare global {
+  interface Window { kakao?: any } // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+let kakaoReady: Promise<void> | null = null;
+function loadKakao(): Promise<void> {
+  if (!KAKAO_KEY) return Promise.reject(new Error("no kakao key"));
+  kakaoReady ??= new Promise<void>((res, rej) => {
+    const s = document.createElement("script");
+    s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${KAKAO_KEY}&libraries=services&autoload=false`;
+    s.onload = () => window.kakao.maps.load(() => res());
+    s.onerror = () => { kakaoReady = null; rej(new Error("kakao sdk")); };
+    document.head.appendChild(s);
+  });
+  return kakaoReady;
+}
+
+export async function searchKakao(q: string): Promise<PoiHit[]> {
+  await loadKakao();
+  const places = new window.kakao.maps.services.Places();
+  return new Promise((res) => {
+    places.keywordSearch(q, (data: KakaoPlace[], status: string) => {
+      if (status !== window.kakao.maps.services.Status.OK) return res([]);
+      res(data.map((d) => ({
+        name: d.place_name,
+        lat: Number(d.y),
+        lng: Number(d.x),
+        country: "KR",
+        caption: `${d.category_group_name || d.category_name.split(" > ").at(-1) || ""} · ${d.road_address_name || d.address_name}`,
+        poi: {
+          source: "kakao", id: d.id, address: d.road_address_name || d.address_name,
+          category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
+        },
+      })));
+    }, { size: 15 });
+  });
+}
+
+type PhotonFeature = {
+  geometry: { coordinates: [number, number] };
+  properties: {
+    osm_id: number; osm_type: string; osm_key: string; osm_value: string; name?: string;
+    countrycode?: string; country?: string; state?: string; city?: string; district?: string; street?: string; housenumber?: string;
+  };
+};
+
+export async function searchPhoton(q: string, signal?: AbortSignal): Promise<PoiHit[]> {
+  const r = await fetch(`https://photon.komoot.io/api/?limit=10&q=${encodeURIComponent(q)}`, { signal });
+  if (!r.ok) return [];
+  const j: { features: PhotonFeature[] } = await r.json();
+  return j.features
+    .filter((f) => f.properties.name && f.properties.countrycode && f.properties.countrycode !== "KR")
+    .map((f) => {
+      const p = f.properties;
+      const where = [p.city ?? p.district, p.state, p.country].filter(Boolean).join(", ");
+      const addr = [p.street && `${p.street} ${p.housenumber ?? ""}`.trim(), where].filter(Boolean).join(", ");
+      return {
+        name: p.name!,
+        lat: f.geometry.coordinates[1],
+        lng: f.geometry.coordinates[0],
+        country: p.countrycode!,
+        caption: `${osmLabel(p.osm_key, p.osm_value)} · ${where}`,
+        poi: {
+          source: "osm" as const, id: `${p.osm_type}${p.osm_id}`, address: addr,
+          category: osmLabel(p.osm_key, p.osm_value), phone: "",
+          url: `https://www.openstreetmap.org/${({ N: "node", W: "way", R: "relation" } as Record<string, string>)[p.osm_type] ?? "node"}/${p.osm_id}`,
+        },
+      };
+    });
+}
+
+type NomItem = {
+  osm_type: string; osm_id: number; lat: string; lon: string; name: string; display_name: string;
+  category: string; type: string; address?: { country_code?: string; city?: string; town?: string; state?: string; country?: string };
+};
+
+/** 한글 해외 지명 (예: 도톤보리) — Nominatim은 초당 1회 제한이라 버튼을 누를 때만 */
+export async function searchNominatim(q: string): Promise<PoiHit[]> {
+  const r = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=ko&q=${encodeURIComponent(q)}`,
+  );
+  if (!r.ok) return [];
+  const j: NomItem[] = await r.json();
+  return j
+    .filter((d) => d.address?.country_code && d.address.country_code !== "kr")
+    .map((d) => {
+      const a = d.address!;
+      const where = [a.city ?? a.town, a.state, a.country].filter(Boolean).join(", ");
+      const t = d.osm_type[0].toUpperCase();
+      return {
+        name: d.name || d.display_name.split(",")[0],
+        lat: Number(d.lat),
+        lng: Number(d.lon),
+        country: a.country_code!.toUpperCase(),
+        caption: `${osmLabel(d.category, d.type)} · ${where}`,
+        poi: {
+          source: "osm" as const, id: `${t}${d.osm_id}`, address: d.display_name, category: osmLabel(d.category, d.type), phone: "",
+          url: `https://www.openstreetmap.org/${d.osm_type}/${d.osm_id}`,
+        },
+      };
+    });
+}
+
+export const hasHangul = (s: string) => /[가-힣]/.test(s);
+
+const OSM_KO: Record<string, string> = {
+  restaurant: "음식점", cafe: "카페", bar: "바", pub: "펍", fast_food: "패스트푸드", bakery: "빵집",
+  hotel: "호텔", hostel: "호스텔", guest_house: "게스트하우스", attraction: "관광지", museum: "박물관",
+  viewpoint: "전망대", park: "공원", temple: "사원", shrine: "신사", place_of_worship: "종교시설",
+  city: "도시", town: "마을", village: "마을", suburb: "동네", neighbourhood: "동네", station: "역",
+  aerodrome: "공항", beach: "해변", mall: "쇼핑몰", supermarket: "마트", marketplace: "시장",
+};
+function osmLabel(key: string, value: string) {
+  return OSM_KO[value] ?? (key === "place" ? "지역" : key === "tourism" ? "관광" : key === "amenity" ? "시설" : key === "shop" ? "가게" : "장소");
+}
+
+/** 다른 지도 앱에서 열기 */
+export function mapLinks(name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) {
+  const q = encodeURIComponent(p.poi?.address ? `${name} ${p.poi.address}` : name);
+  const links: { label: string; href: string }[] = [];
+  if (p.poi?.source === "kakao") links.push({ label: "카카오맵", href: p.poi.url });
+  links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
+  links.push({
+    label: "구글 지도",
+    href: p.lat != null && p.lng != null && p.poi?.source !== "kakao"
+      ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
+      : `https://www.google.com/maps/search/?api=1&query=${q}`,
+  });
+  return links;
+}

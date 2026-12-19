@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { childLayerUrl, getRegion, loadGeo, WORLD_URL } from "../../geo/regions";
 
 /** 여행 장소를 작은 SVG 지도로 (WebGL 지도를 하나 더 띄우지 않음 — iOS 메모리 절약) */
-export default function MiniMap({ codes }: { codes: string[] }) {
+export default function MiniMap({ codes, pins = [] }: { codes: string[]; pins?: { lng: number; lat: number; name: string }[] }) {
   const [shapes, setShapes] = useState<{ ctx: Feature[]; hit: Feature[] } | null>(null);
 
   useEffect(() => {
@@ -57,6 +57,15 @@ export default function MiniMap({ codes }: { codes: string[] }) {
       {shapes.hit.map((f) => (
         <path key={f.properties!.code} d={toPath(f.geometry)} fill="var(--v2)" stroke="var(--primary)" strokeWidth="2.5" />
       ))}
+      {pins.map((p, i) => {
+        const [x, y] = proj(p.lng, p.lat).split(",").map(Number);
+        return (
+          <g key={i} transform={`translate(${x} ${y})`}>
+            <path d="M0 0 C-7 -10 -11 -14 -11 -20 A11 11 0 1 1 11 -20 C11 -14 7 -10 0 0Z" fill="var(--primary)" stroke="#fff" strokeWidth="2.5" />
+            <circle cy="-20" r="4" fill="#fff" />
+          </g>
+        );
+      })}
     </svg>
   );
 }

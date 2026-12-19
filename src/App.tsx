@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import MapView from "./map/MapView";
 import { computeVisits, useAllTrips } from "./data/repo";
-import { geoVersion, getRegion, loadIndex } from "./geo/regions";
+import { childLayerUrl, geoVersion, getRegion, loadIndex } from "./geo/regions";
 import { go, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, CountUp, Gear, MapIcon, Plus, Seal } from "./ui/bits";
@@ -90,18 +90,27 @@ function Main() {
 
   const empty = trips !== undefined && all.length === 0;
 
+  // 지금 보는 지역이 더 들어갈 수 없는 단계(동, 해외 나라)면 그 안의 가게 핀
+  const pins = useMemo(() => {
+    if (!region || childLayerUrl(region)) return [];
+    return all.filter((t) => t.status === "confirmed").flatMap((t) =>
+      t.places.filter((p) => p.lat != null && p.poi && p.regionPath.includes(region)).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name, tripId: t.id })));
+  }, [all, region]);
+
   return (
     <div className="app">
       <MapView
         region={region}
         visits={visits}
         pick={picking}
-        selected={draft?.regionCodes ?? []}
+        selected={draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []}
         bottomInset={bottomInset}
         topInset={picking ? 110 : 150}
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
+        pins={picking ? [] : pins}
+        onPin={(id) => go({ trip: id })}
       />
 
       {/* 상단: 브레드크럼 + 요약 */}

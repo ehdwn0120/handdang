@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { hasHangul, hasKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
+import { locate } from "../../geo/locate";
 import { computeVisits, findYoutubeOwner, saveTrip, type TripFull } from "../../data/repo";
 import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
 import { getRegion, levelLabel, pathOf, regionCaption, searchRegions } from "../../geo/regions";
-import { Back, Layers, Search, X } from "../../ui/bits";
+import { Back, Layers, Pin, Search, X } from "../../ui/bits";
 import "./form.css";
 
 type Props = { editId: string; trips: TripFull[]; hidden: boolean; initialRegion: string | null };
@@ -18,6 +20,26 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [ytMsg, setYtMsg] = useState<string | null>(null);
   const [tagText, setTagText] = useState("");
   const [saving, setSaving] = useState(false);
+  const [hits, setHits] = useState<PoiHit[]>([]);
+  const [hitsBusy, setHitsBusy] = useState(false);
+  const [placeMsg, setPlaceMsg] = useState<string | null>(null);
+
+  // 가게·장소 검색 (입력 멈추고 0.35초 뒤)
+  useEffect(() => {
+    const term = q.trim();
+    setHits([]);
+    if (term.length < 2) return;
+    const ac = new AbortController();
+    const t = setTimeout(async () => {
+      setHitsBusy(true);
+      const [kr, world] = await Promise.all([
+        hasKakao ? searchKakao(term).catch(() => []) : Promise.resolve([]),
+        searchPhoton(term, ac.signal).catch(() => []),
+      ]);
+      if (!ac.signal.aborted) { setHits([...kr, ...world]); setHitsBusy(false); }
+    }, 350);
+    return () => { clearTimeout(t); ac.abort(); setHitsBusy(false); };
+  }, [q]);
 
   // 폼 열 때 초안 준비 (지도 선택 모드를 다녀와도 유지)
   useEffect(() => {
@@ -32,7 +54,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       if (!t) return;
       setDraft({
         id: t.id, title: t.title, startDate: t.startDate, endDate: t.endDate, memo: t.memo, tags: t.tags,
-        regionCodes: t.places.map((p) => p.regionCode),
+        regionCodes: t.places.filter((p) => !p.poi).map((p) => p.regionCode),
+        pois: t.places.filter((p) => p.poi).map((p) => ({ name: p.name, regionCode: p.regionCode, lat: p.lat, lng: p.lng, poi: p.poi! })),
         youtube: t.media.filter((m) => m.kind === "youtube").map((m) => ({ id: m.youtubeId!, start: m.startSeconds, url: m.url, title: m.title })),
       });
       setTagText(t.tags.map((x) => `#${x}`).join(" "));
@@ -42,6 +65,20 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 
   const results = useMemo(() => (q.trim().length >= 1 ? searchRegions(q) : []), [q]);
   if (!draft) return null;
+  const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
+  const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
+  const placeCount = draft.regionCodes.length + draft.pois.length;
+
+  async function addPoi(h: PoiHit) {
+    setPlaceMsg(null);
+    const cur = useDraft.getState().draft!;
+    if (cur.pois.some((x) => x.poi.source === h.poi.source && x.poi.id === h.poi.id)) { setQ(""); return; }
+    const code = await locate(h.lng, h.lat, h.country);
+    if (!code) { setPlaceMsg(`'${h.name}'이(가) 어느 지역인지 못 찾았어요. 동네 이름으로 골라 주세요.`); return; }
+    const d = useDraft.getState().draft!;
+    patch({ pois: [...d.pois, { name: h.name, regionCode: code, lat: h.lat, lng: h.lng, poi: h.poi }] });
+    setQ("");
+  }
 
   async function addYoutube(text: string) {
     setYtMsg(null);
@@ -73,14 +110,14 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     setSaving(true);
     const before = computeVisits(trips);
     const tags = tagText.split(/[\s,#]+/).map((s) => s.trim()).filter(Boolean);
-    const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(draft.regionCodes), tags, author: author || "" });
+    const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), tags, author: author || "" });
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
-    const fresh = draft.regionCodes.filter((c) => !before.has(c));
+    const fresh = [...new Set(allCodes)].filter((c) => !before.has(c));
     if (fresh.length) pushStamp(fresh);
     setDraft(null);
     setSaving(false);
     // 장소가 하나면 그 지역의 상위로, 여러 곳이면 공통 상위로 이동해서 칠해진 모습 보여 주기
-    const common = commonAncestor(draft.regionCodes);
+    const common = commonAncestor([...new Set(allCodes)]);
     go({ edit: null, pick: false, trip: null, tab: "map", region: common }, { replace: true });
     void id;
   }
@@ -98,9 +135,16 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 
         {/* 장소 */}
         <div className="field">
-          <span>어디 다녀왔어요? {draft.regionCodes.length > 0 && `· ${draft.regionCodes.length}곳`}</span>
-          {draft.regionCodes.length > 0 && (
+          <span>어디 다녀왔어요? {placeCount > 0 && `· ${placeCount}곳`}</span>
+          {placeCount > 0 && (
             <div className="place-chips" style={{ marginTop: 0 }}>
+              {draft.pois.map((x) => (
+                <span key={x.poi.source + x.poi.id} className="chip chip-sel">
+                  <Pin size={14} /> {x.name}
+                  <small className="muted">{getRegion(x.regionCode)?.name}</small>
+                  <button aria-label={`${x.name} 빼기`} onClick={() => patch({ pois: draft.pois.filter((y) => y !== x) })}><X size={14} /></button>
+                </span>
+              ))}
               {draft.regionCodes.map((c) => (
                 <span key={c} className="chip chip-sel">
                   {getRegion(c)?.name}
@@ -116,12 +160,13 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               className="input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="동네·구·나라 이름 (예: 대방동, 일본)"
+              placeholder="가게·동네·나라 (예: 대방동, 도톤보리, 오사카)"
               enterKeyHint="search"
             />
           </div>
-          {results.length > 0 && (
+          {(results.length > 0 || hits.length > 0 || hitsBusy) && (
             <ul className="results" role="listbox">
+              {results.length > 0 && <li className="results-head">동네·지역</li>}
               {results.map((r) => {
                 const on = draft.regionCodes.includes(r.code);
                 return (
@@ -133,16 +178,43 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   </li>
                 );
               })}
+              {(hits.length > 0 || hitsBusy) && <li className="results-head">가게·장소 {hitsBusy && <span className="muted">찾는 중…</span>}</li>}
+              {hits.map((h) => (
+                <li key={h.poi.source + h.poi.id}>
+                  <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
+                    <Pin size={16} />
+                    <span style={{ minWidth: 0 }}>
+                      <b>{h.name}</b>
+                      <span className="muted poi-cap">{h.caption}</span>
+                    </span>
+                    <span className="poi-src">{h.poi.source === "kakao" ? "카카오" : "OSM"}</span>
+                  </button>
+                </li>
+              ))}
             </ul>
           )}
-          <button className="btn" onClick={() => go({ pick: true, region: pickStart(draft.regionCodes) })}>
+          {q.trim().length >= 2 && hasHangul(q) && !hitsBusy && !hits.some((h) => h.country !== "KR") && (
+            <button
+              className="btn btn-sm"
+              onClick={async () => {
+                setHitsBusy(true);
+                const r = await searchNominatim(q.trim()).catch(() => []);
+                setHits((h) => [...h, ...r]);
+                setHitsBusy(false);
+                if (!r.length) setPlaceMsg("해외에서도 못 찾았어요. 영어나 현지어로 써 보세요 (예: dotonbori).");
+              }}
+            >해외에서 한글 지명으로 찾기</button>
+          )}
+          {!hasKakao && q.trim().length >= 2 && <p className="muted" style={{ fontSize: 12 }}>국내 가게 검색은 카카오 키를 넣으면 켜져요. 지금은 동네 이름과 해외 장소만 찾아요.</p>}
+          {placeMsg && <p className="hint">{placeMsg}</p>}
+          <button className="btn" onClick={() => go({ pick: true, region: pickStart(allCodes) })}>
             <Layers size={18} /> 지도에서 여러 곳 선택
           </button>
         </div>
 
         <label className="field" style={{ marginTop: 18 }}>
           <span>여행 이름 <small className="muted">(비워 두면 장소 이름으로)</small></span>
-          <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder={autoTitle(draft.regionCodes) || "예: 강릉 1박2일"} />
+          <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder={autoTitle(placeNames) || "예: 강릉 1박2일"} />
         </label>
 
         <div className="row2" style={{ marginTop: 18 }}>
@@ -196,8 +268,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       </div>
 
       <div className="form-save">
-        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving || draft.regionCodes.length === 0} onClick={save}>
-          {draft.regionCodes.length === 0 ? "다녀온 곳을 하나 이상 골라 주세요" : "저장하고 지도에 칠하기"}
+        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving || placeCount === 0} onClick={save}>
+          {placeCount === 0 ? "다녀온 곳을 하나 이상 골라 주세요" : "저장하고 지도에 칠하기"}
         </button>
       </div>
     </div>
@@ -226,8 +298,8 @@ function commonAncestor(codes: string[]): string | null {
 }
 
 /** 이름을 안 쓰면 장소 이름으로: "대방동", "대방동 · 여의동", "대방동 외 2곳" */
-function autoTitle(codes: string[]): string {
-  const names = codes.map((c) => getRegion(c)?.name).filter(Boolean) as string[];
+function autoTitle(names: string[]): string {
+  names = names.filter(Boolean);
   if (names.length <= 2) return names.join(" · ");
   return `${names[0]} 외 ${names.length - 1}곳`;
 }
