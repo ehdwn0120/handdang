@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import MapView from "./map/MapView";
+import { computeVisits, useAllTrips } from "./data/repo";
+import { geoVersion, getRegion, loadIndex } from "./geo/regions";
+import { go, useRoute } from "./lib/router";
+import { usePrefs, useDraft, useStamps } from "./lib/store";
+import { Breadcrumb, Check, Clock, CountUp, Gear, MapIcon, Plus, Seal } from "./ui/bits";
+import type { Snap } from "./ui/Sheet";
+import RegionSheet from "./features/RegionSheet";
+import TripDetail from "./features/trips/TripDetail";
+import TripForm from "./features/trips/TripForm";
+import Timeline from "./features/Timeline";
+import Settings from "./features/Settings";
+import StampOverlay from "./features/StampOverlay";
+import "./app.css";
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { loadIndex().then(() => setReady(true)); }, []);
+  if (!ready) return <div className="boot paper"><Seal size={72} /></div>;
+  return <Main />;
+}
+
+function useTheme() {
+  const pref = usePrefs((s) => s.theme);
+  const [sys, setSys] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  useEffect(() => {
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const f = () => setSys(mq.matches);
+    mq.addEventListener("change", f);
+    return () => mq.removeEventListener("change", f);
+  }, []);
+  const theme = pref === "system" ? (sys ? "dark" : "light") : pref;
+  // 지도가 첫 렌더에서 CSS 변수를 읽으므로 렌더 중에 바로 반영
+  if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#1c1916" : "#f4ede0");
+  }, [theme]);
+  return theme;
+}
+
+function Main() {
+  const route = useRoute();
+  const theme = useTheme();
+  const trips = useAllTrips();
+  const all = trips ?? [];
+  const visits = useMemo(() => computeVisits(all), [all]);
+  const draft = useDraft((s) => s.draft);
+  const toggleRegion = useDraft((s) => s.toggleRegion);
+  const author = usePrefs((s) => s.author);
+  const stamps = useStamps((s) => s.stamps);
+
+  const [snap, setSnap] = useState<Snap>("peek");
+  const [sheetH, setSheetH] = useState(0);
+  const onHeight = useCallback((h: number) => setSheetH(h), []);
+  useEffect(() => setSnap("peek"), [route.region]);
+
+  const region = route.region && getRegion(route.region) ? route.region : null;
+  const picking = route.pick && !!draft;
+  const formOpen = !!route.edit;
+  const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen;
+  const showTabs = !formOpen && !route.trip;
+
+  const stats = useMemo(() => {
+    let countries = 0, sido = 0;
+    for (const code of visits.keys()) {
+      const r = getRegion(code);
+      if (!r) continue;
+      if (r.level === 0) countries++;
+      else if (r.level === 1 && code.startsWith("KR-")) sido++;
+    }
+    return { countries, sido, trips: all.filter((t) => t.status === "confirmed").length };
+  }, [visits, all]);
+
+  const tabH = 60;
+  const bottomInset = showSheet ? sheetH : picking ? 150 : 90;
+
+  const onTap = useCallback(
+    (code: string, o: { drillable: boolean; inFocus: boolean }) => {
+      if (picking) {
+        if (o.drillable) go({ region: code });
+        else toggleRegion(code);
+        return;
+      }
+      if (code !== route.region) go({ region: code });
+      else if (!o.drillable) setSnap((s) => (s === "peek" ? "half" : s));
+    },
+    [picking, route.region, toggleRegion],
+  );
+
+  const empty = trips !== undefined && all.length === 0;
+
+  return (
+    <div className="app">
+      <MapView
+        region={region}
+        visits={visits}
+        pick={picking}
+        selected={draft?.regionCodes ?? []}
+        bottomInset={bottomInset}
+        topInset={picking ? 110 : 150}
+        theme={theme}
+        onTap={onTap}
+        onBackground={() => {}}
+      />
+
+      {/* 상단: 브레드크럼 + 요약 */}
+      <header className="top">
+        <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
+        {!picking && (
+          <div className="stats card">
+            <Stat n={stats.countries} label="나라" />
+            <Stat n={stats.sido} label="시·도" />
+            <Stat n={stats.trips} label="여행" />
+            <Seal size={40} className="stats-seal" />
+          </div>
+        )}
+        {!picking && (
+          <div className="legend card" aria-label="방문 횟수 범례">
+            {["1", "2", "3–4", "5+"].map((l, i) => (
+              <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>
+            ))}
+          </div>
+        )}
+      </header>
+
+      {/* 빈 화면 안내 */}
+      {empty && route.tab === "map" && !region && !formOpen && (
+        <div className="empty card">
+          <Seal size={56} />
+          <h2 className="serif">아직 칠해진 곳이 없어요</h2>
+          <p className="muted">다녀온 곳을 기록하면 그 동네부터 나라까지 지도가 테라코타색으로 물들어요.</p>
+          <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>
+        </div>
+      )}
+
+      {!author && !empty && route.tab === "map" && !formOpen && !route.trip && (
+        <WhoAmI />
+      )}
+
+      {/* ＋ 기록 */}
+      {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
+        <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={20} /> 기록</button>
+      )}
+
+      {showSheet && (
+        <RegionSheet
+          code={region!}
+          trips={all}
+          visit={visits.get(region!)}
+          snap={snap}
+          onSnap={setSnap}
+          onHeight={onHeight}
+          bottomOffset={showTabs ? tabH : 0}
+        />
+      )}
+
+      {picking && draft && <PickBar region={region} selected={draft.regionCodes} />}
+
+      {route.tab === "timeline" && <Timeline trips={all} />}
+      {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
+
+      {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} />}
+      {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
+
+      {showTabs && !picking && (
+        <nav className="tabs" aria-label="메뉴">
+          <Tab on={route.tab === "map"} onClick={() => go({ tab: "map" })} icon={<MapIcon />} label="지도" />
+          <Tab on={route.tab === "timeline"} onClick={() => go({ tab: "timeline" })} icon={<Clock />} label="타임라인" />
+          <Tab on={route.tab === "settings"} onClick={() => go({ tab: "settings" })} icon={<Gear />} label="설정" />
+        </nav>
+      )}
+
+      {stamps.map((s) => <StampOverlay key={s.id} id={s.id} codes={s.codes} />)}
+    </div>
+  );
+}
+
+function Stat({ n, label }: { n: number; label: string }) {
+  return (
+    <div className="stat">
+      <b className="serif"><CountUp value={n} /></b>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function Tab({ on, onClick, icon, label }: { on: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
+  return (
+    <button className={on ? "on" : ""} onClick={onClick} aria-current={on ? "page" : undefined}>
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function PickBar({ region, selected }: { region: string | null; selected: string[] }) {
+  const toggle = useDraft((s) => s.toggleRegion);
+  const r = getRegion(region);
+  const here = region && selected.includes(region);
+  return (
+    <div className="pickbar card" role="region" aria-label="여러 곳 선택">
+      <p className="pick-help">
+        {r && r.level < 3 && region!.startsWith("KR") ? "지역을 눌러 들어가고, 동을 눌러 선택해요" : "다녀온 곳을 모두 눌러 주세요"}
+      </p>
+      <div className="pick-chips">
+        {selected.length === 0 ? <span className="muted">아직 고른 곳이 없어요</span> :
+          selected.map((c) => <button key={c} className="chip chip-sel" onClick={() => toggle(c)}>{getRegion(c)?.name} ✕</button>)}
+      </div>
+      <div className="pick-actions">
+        {r && (
+          <button className="btn btn-sm" onClick={() => toggle(region!)}>
+            {here ? <><Check size={16} /> {r.name} 선택됨</> : <>{r.name} 통째로 선택</>}
+          </button>
+        )}
+        <button className="btn btn-primary btn-sm" onClick={() => go({ pick: false })}>
+          함께 다녀옴 {selected.length > 0 && `· ${selected.length}곳`}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function WhoAmI() {
+  const setAuthor = usePrefs((s) => s.setAuthor);
+  return (
+    <div className="who-ask card" role="dialog" aria-label="누가 쓰나요">
+      <p><b>이 휴대폰은 누가 쓰나요?</b> <span className="muted">기록에 작게 표시돼요</span></p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="btn btn-sm" onClick={() => setAuthor("남편")}>남편</button>
+        <button className="btn btn-sm" onClick={() => setAuthor("아내")}>아내</button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,14 @@
+.map-root { position: absolute; inset: 0; background: var(--map-water); }
+.map-label {
+  text-shadow: 0 0 2px var(--card), 0 0 3px var(--card), 0 0 6px var(--card);
+  pointer-events: none;
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  letter-spacing: -0.2px;
+}
+.map-label.selected { color: var(--primary); }
+.map-label.selected::before { content: "✓ "; }
+.map-label.is-hidden { visibility: hidden; }

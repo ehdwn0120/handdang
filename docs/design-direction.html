@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>김가네 대동여지도 — 디자인 방향</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<style>
+@font-face{font-family:Pretendard;src:url(fonts/PretendardVariable.woff2) format("woff2");font-weight:45 920;font-display:swap}
+:root{
+  --paper:#F4EDE0;--paper-2:#EBE1CE;--card:#FBF7EF;--ink:#2B2520;--ink-2:#6B5E52;--line:#D8C9B1;
+  --terra:#B5532E;--terra-deep:#7A2E17;--indigo:#2F4858;
+  --v1:#F1D3C1;--v2:#E1A283;--v3:#C96B45;--v4:#963A1C;
+  --serif:"Gowun Batang",serif;--sans:Pretendard,system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:var(--sans);color:var(--ink);background:var(--paper);
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:48px 48px;background-position:-1px -1px;padding:40px 28px 64px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0;background:var(--paper);opacity:.82;z-index:-1}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-family:var(--serif);font-size:40px;font-weight:700;letter-spacing:-.5px}
+h2{font-family:var(--serif);font-size:22px;margin:44px 0 14px;display:flex;gap:10px;align-items:baseline}
+h2 small{font-family:var(--sans);font-size:12px;color:var(--ink-2);letter-spacing:2px}
+p.lead{color:var(--ink-2);max-width:720px;margin-top:8px}
+.head{display:flex;gap:22px;align-items:center}
+/* 낙관 로고 */
+.seal{width:86px;height:86px;flex:none;border:3px solid var(--terra);border-radius:6px;color:var(--terra);
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:6px;font-family:var(--serif);font-weight:700;
+  font-size:26px;line-height:1;text-align:center;transform:rotate(-4deg);position:relative;
+  -webkit-mask:radial-gradient(circle at 30% 20%,#000 60%,transparent 61%) 0 0/9px 9px, linear-gradient(#000,#000);
+  -webkit-mask-composite:source-over}
+.seal span{display:grid;place-items:center}
+.seal::after{content:"";position:absolute;inset:3px;border:1px solid var(--terra);border-radius:3px;opacity:.6}
+.grid{display:grid;gap:18px}
+.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:1fr 1fr}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 1px 0 #fff inset,0 6px 18px -12px #6b4a2f55}
+.card h3{font-size:14px;font-weight:700;margin-bottom:8px}
+.card p,.card li{font-size:13.5px;color:var(--ink-2)}
+.card ul{padding-left:18px}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.chip{width:118px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--card);font-size:11.5px}
+.chip i{display:block;height:58px}
+.chip b{display:block;padding:6px 8px 0;font-weight:600}
+.chip code{display:block;padding:0 8px 7px;color:var(--ink-2);font-family:ui-monospace,monospace}
+.scale{display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.scale div{flex:1;padding:14px 12px;font-size:12px;font-weight:600;min-height:86px;display:flex;flex-direction:column;justify-content:space-between}
+.scale code{font-family:ui-monospace,monospace;font-weight:400;opacity:.85}
+.dark{background:#1C1916;border-color:#3A332C}
+.type-a{font-family:var(--serif);font-size:44px;font-weight:700;line-height:1.1}
+.type-b{font-size:16px}
+/* phone mocks */
+.phones{display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
+.phone{width:300px;height:640px;border-radius:40px;background:#111;padding:9px;box-shadow:0 20px 40px -20px #3b2a1c88;flex:none}
+.scr{position:relative;width:100%;height:100%;border-radius:32px;overflow:hidden;background:var(--paper)}
+.cap{text-align:center;font-size:13px;color:var(--ink-2);margin-top:10px;font-weight:600}
+.isl{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:84px;height:24px;background:#000;border-radius:14px;z-index:5}
+.map{position:absolute;inset:0;background:#E9E4DA}
+.map svg{width:100%;height:100%}
+.topbar{position:absolute;top:44px;left:12px;right:12px;z-index:3}
+.crumb{font-size:11px;color:var(--ink-2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 11px;display:inline-block}
+.crumb b{color:var(--ink)}
+.stats{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center}
+.stats .n{font-family:var(--serif);font-size:22px;font-weight:700;color:var(--terra)}
+.stats .l{font-size:10.5px;color:var(--ink-2)}
+.inbox{position:absolute;right:12px;top:150px;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 9px;font-size:11px;font-weight:600}
+.inbox em{font-style:normal;background:var(--terra);color:#fff;border-radius:999px;padding:1px 6px;margin-left:4px}
+.legend{position:absolute;left:12px;bottom:92px;z-index:3;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:flex;gap:6px;align-items:center;font-size:10px;color:var(--ink-2)}
+.legend i{width:16px;height:10px;border-radius:2px;display:inline-block}
+.fab{position:absolute;right:14px;bottom:88px;z-index:3;background:var(--terra);color:#fff;border-radius:16px;padding:12px 16px;font-weight:700;font-size:14px;box-shadow:0 8px 18px -8px #7a2e17}
+.tabs{position:absolute;bottom:0;left:0;right:0;height:72px;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding-top:10px;font-size:10px;color:var(--ink-2);z-index:4}
+.tabs div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabs .on{color:var(--terra);font-weight:700}
+.tabs svg{width:20px;height:20px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-radius:22px 22px 0 0;border-top:1px solid var(--line);padding:10px 16px 20px;z-index:6;box-shadow:0 -10px 30px -16px #3b2a1c66}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.rtitle{font-family:var(--serif);font-size:22px;font-weight:700}
+.meta{font-size:11.5px;color:var(--ink-2);margin:2px 0 12px}
+.stamp{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--terra);color:var(--terra);border-radius:6px;padding:2px 8px;font-family:var(--serif);font-weight:700;font-size:12px;transform:rotate(-3deg)}
+.trip{display:flex;gap:10px;padding:10px 0;border-top:1px dashed var(--line)}
+.pol{width:58px;height:66px;background:#fff;padding:4px 4px 12px;box-shadow:0 2px 6px -2px #0004;transform:rotate(-2deg);flex:none}
+.pol i{display:block;width:100%;height:100%;background:linear-gradient(135deg,#c9a27f,#7d8f8a)}
+.trip h4{font-size:13.5px}
+.trip p{font-size:11px;color:var(--ink-2)}
+.who{font-size:10px;background:var(--paper-2);border-radius:999px;padding:1px 7px;margin-left:4px;color:var(--ink-2)}
+.detail{position:absolute;inset:0;overflow:hidden;padding:50px 16px 0}
+.back{font-size:12px;color:var(--ink-2)}
+.yt{margin:12px 0;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:16/9;background:linear-gradient(140deg,#5f6f74,#c39a73)}
+.yt::after{content:"";position:absolute;left:50%;top:50%;width:46px;height:32px;margin:-16px 0 0 -23px;background:#000a;border-radius:9px;
+  clip-path:none}
+.yt b{position:absolute;left:50%;top:50%;transform:translate(-35%,-50%);border-left:13px solid #fff;border-top:8px solid transparent;border-bottom:8px solid transparent;z-index:2}
+.blog{display:flex;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff8;align-items:center}
+.blog i{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#e8c39e,#b5532e);flex:none}
+.blog h5{font-size:12px}.blog p{font-size:10.5px;color:var(--ink-2)}
+.blog .nv{font-size:9.5px;font-weight:800;color:#03a94d}
+.photos{display:flex;gap:10px;margin-top:14px}
+.photos .pol{width:82px;height:94px}
+.photos .pol:nth-child(2){transform:rotate(3deg)}
+.photos .pol:nth-child(2) i{background:linear-gradient(135deg,#9fb3a3,#d7b58f)}
+.photos .pol:nth-child(3) i{background:linear-gradient(135deg,#d49b7b,#6c7aa0)}
+.note{font-size:12px;color:var(--ink-2);margin-top:12px;border-left:3px solid var(--v2);padding-left:10px}
+.mini{height:86px;border-radius:12px;margin-top:12px;background:#E9E4DA;position:relative;overflow:hidden;border:1px solid var(--line)}
+.mini svg{width:100%;height:100%}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td{padding:6px 8px;border-top:1px dashed var(--line);vertical-align:top}
+td:first-child{color:var(--ink-2);width:120px}
+</style>
+</head>
+<body><div class="wrap">
+
+<div class="head">
+  <div class="seal"><span>김</span><span>가</span><span>네</span><span>圖</span></div>
+  <div>
+    <small style="letter-spacing:3px;color:var(--ink-2);font-size:12px">DESIGN DIRECTION · 1장 요약</small>
+    <h1>김가네 대동여지도</h1>
+    <p class="lead">한지 위에 우리 둘이 다닌 길을 붓으로 칠해 가는 여권. 지도는 깨끗한 바탕, 장식은 지도 바깥 종이 UI에만.</p>
+  </div>
+</div>
+
+<h2>01 분위기 <small>MOOD</small></h2>
+<div class="grid g3">
+  <div class="card"><h3>한지 + 방안(方眼) 격자</h3><p>대동여지도의 10리 방안선에서 따온 옅은 격자를 종이 배경에 깔아요(이 페이지 배경). 카드·시트·헤더 같은 지도 바깥 UI에만 쓰고, 지도 위엔 안 써요.</p></div>
+  <div class="card"><h3>낙관(인장) 로고 = 도장</h3><p>좌상단의 네모 인장 "김가네圖"를 앱 아이콘과 방문 배지에 같이 써요. 처음 칠해지는 지역엔 이 인장이 <b>쾅</b> 찍히는 애니메이션(0.45초, 살짝 기울고 잉크 번짐).</p></div>
+  <div class="card"><h3>폴라로이드와 스크랩</h3><p>여행 사진은 흰 테두리 폴라로이드로 ±3° 기울여 놓아요. 블로그는 종이 카드, 메모는 테라코타 세로줄 인용. 그림자는 얕고 따뜻하게.</p></div>
+</div>
+
+<h2>02 색 팔레트 <small>PALETTE</small></h2>
+<div class="grid g2">
+  <div class="card"><h3>라이트</h3>
+    <div class="sw">
+      <div class="chip"><i style="background:#F4EDE0"></i><b>한지 배경</b><code>#F4EDE0</code></div>
+      <div class="chip"><i style="background:#FBF7EF"></i><b>카드·시트</b><code>#FBF7EF</code></div>
+      <div class="chip"><i style="background:#D8C9B1"></i><b>선·격자</b><code>#D8C9B1</code></div>
+      <div class="chip"><i style="background:#2B2520"></i><b>먹 (본문)</b><code>#2B2520</code></div>
+      <div class="chip"><i style="background:#6B5E52"></i><b>보조 글자</b><code>#6B5E52</code></div>
+      <div class="chip"><i style="background:#B5532E"></i><b>테라코타 (주색)</b><code>#B5532E</code></div>
+      <div class="chip"><i style="background:#2F4858"></i><b>쪽빛 (링크)</b><code>#2F4858</code></div>
+    </div>
+    <p style="font-size:12px;color:var(--ink-2);margin-top:10px">테라코타 버튼 위 흰 글자 대비 5.1:1, 보조 글자/한지 5.4:1 (WCAG AA 통과)</p>
+  </div>
+  <div class="card dark"><h3 style="color:#EFE6D8">다크 (밤의 먹지)</h3>
+    <div class="sw">
+      <div class="chip dark"><i style="background:#1C1916"></i><b style="color:#EFE6D8">배경</b><code>#1C1916</code></div>
+      <div class="chip dark"><i style="background:#26211D"></i><b style="color:#EFE6D8">카드</b><code>#26211D</code></div>
+      <div class="chip dark"><i style="background:#3A332C"></i><b style="color:#EFE6D8">선</b><code>#3A332C</code></div>
+      <div class="chip dark"><i style="background:#EFE6D8"></i><b style="color:#EFE6D8">본문</b><code>#EFE6D8</code></div>
+      <div class="chip dark"><i style="background:#A89A8A"></i><b style="color:#EFE6D8">보조</b><code>#A89A8A</code></div>
+      <div class="chip dark"><i style="background:#E07A4F"></i><b style="color:#EFE6D8">주색</b><code>#E07A4F</code></div>
+      <div class="chip dark"><i style="background:#8FB3C4"></i><b style="color:#EFE6D8">링크</b><code>#8FB3C4</code></div>
+    </div>
+  </div>
+</div>
+
+<h2>03 음영 4단계 <small>VISIT SHADES</small></h2>
+<div class="grid g2">
+  <div class="card"><h3>라이트 — 많이 갈수록 진하게</h3>
+    <div class="scale">
+      <div style="background:var(--v1)">1회<code>#F1D3C1</code></div>
+      <div style="background:var(--v2)">2회<code>#E1A283</code></div>
+      <div style="background:var(--v3);color:#fff">3–4회<code>#C96B45</code></div>
+      <div style="background:var(--v4);color:#fff">5회+<code>#963A1C</code></div>
+    </div></div>
+  <div class="card dark"><h3 style="color:#EFE6D8">다크 — 많이 갈수록 밝게(불 켜지듯)</h3>
+    <div class="scale" style="border-color:#3A332C">
+      <div style="background:#4A2C21;color:#EFE6D8">1회<code>#4A2C21</code></div>
+      <div style="background:#7A3D25;color:#EFE6D8">2회<code>#7A3D25</code></div>
+      <div style="background:#B5552F;color:#fff">3–4회<code>#B5552F</code></div>
+      <div style="background:#E8865A;color:#1C1916">5회+<code>#E8865A</code></div>
+    </div></div>
+</div>
+<p style="font-size:12.5px;color:var(--ink-2);margin-top:8px">지도에는 85% 불투명도로 칠하고 경계선은 한지색 0.8px. 범례에 숫자를 같이 적어 색만으로 구분하지 않게 해요.</p>
+
+<h2>04 글꼴 <small>TYPE</small></h2>
+<div class="grid g2">
+  <div class="card"><h3>제목·숫자 — 고운바탕 (Gowun Batang)</h3>
+    <div class="type-a">나라 7곳 · 여행 34번</div>
+    <p style="margin-top:8px">붓글씨 기운이 남은 한글 세리프. 지역명, 통계 숫자, 인장에만 써요. 무료·오픈 라이선스.<br>대안: 손글씨 쪽이 좋으면 <b>나눔손글씨 펜</b>(더 다이어리 느낌), 더 단정하면 <b>함렛(Hahmlet)</b>.</p></div>
+  <div class="card"><h3>본문 — Pretendard</h3>
+    <div class="type-b" style="font-weight:700;font-size:20px">동작구 대방동에서 남긴 기록 3개</div>
+    <div class="type-b" style="color:var(--ink-2);margin-top:6px">본문 16px / 행간 1.55. 버튼·폼·목록 모두 Pretendard. 숫자는 tabular-nums로 정렬.</div>
+    <p style="margin-top:10px">글꼴은 앱에 포함(셀프 호스팅)해서 오프라인에서도 똑같이 보이게.</p></div>
+</div>
+
+<h2>05 주요 화면 3개 <small>LAYOUT SKETCH · 393×852 기준</small></h2>
+<div class="phones">
+  <!-- 1. 지도 홈 -->
+  <div><div class="phone"><div class="scr">
+    <div class="isl"></div>
+    <div class="map"><svg viewBox="0 0 282 622" preserveAspectRatio="xMidYMid slice">
+      <rect width="282" height="622" fill="#E4E8E6"/>
+      <path d="M150 150 l30 -10 l22 18 l-6 34 l18 26 l-10 40 l-28 22 l-8 36 l-26 10 l-18 -30 l6 -40 l-16 -28 l10 -36 z" fill="#EFEAE0" stroke="#CFC4B2"/>
+      <path d="M156 175 l20 -6 l14 14 l-4 20 l-24 6 z" fill="#963A1C" opacity=".85"/>
+      <path d="M152 205 l26 0 l10 20 l-14 18 l-24 -6 z" fill="#C96B45" opacity=".85"/>
+      <path d="M176 243 l20 -6 l8 26 l-20 10 z" fill="#F1D3C1" opacity=".9"/>
+      <path d="M140 270 l30 6 l-4 30 l-24 6 z" fill="#E1A283" opacity=".85"/>
+      <path d="M200 380 l40 -14 l20 30 l-30 30 l-34 -6 z" fill="#EFEAE0" stroke="#CFC4B2"/>
+      <path d="M210 386 l26 -6 l10 18 l-26 10 z" fill="#F1D3C1" opacity=".9"/>
+      <path d="M20 120 l60 -20 l30 40 l-20 60 l-60 10 z" fill="#EFEAE0" stroke="#CFC4B2"/>
+      <path d="M30 140 l40 -10 l14 30 l-44 10 z" fill="#E1A283" opacity=".85"/>
+    </svg></div>
+    <div class="topbar">
+      <span class="crumb"><b>세계</b> › 대한민국</span>
+      <div class="stats">
+        <div><div class="n">7</div><div class="l">나라</div></div>
+        <div><div class="n">12</div><div class="l">시·도</div></div>
+        <div><div class="n">34</div><div class="l">여행</div></div>
+        <div class="seal" style="width:38px;height:38px;font-size:11px;padding:3px;border-width:2px"><span>김</span><span>가</span><span>네</span><span>圖</span></div>
+      </div>
+    </div>
+    <div class="inbox">정리함<em>23</em></div>
+    <div class="legend"><i style="background:#F1D3C1"></i>1 <i style="background:#E1A283"></i>2 <i style="background:#C96B45"></i>3–4 <i style="background:#963A1C"></i>5+</div>
+    <div class="fab">＋ 기록</div>
+    <div class="tabs">
+      <div class="on"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>지도</div>
+      <div><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg>타임라인</div>
+      <div><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4h16v12H4z"/><path d="m4 16 4 4h8l4-4"/></svg>정리함</div>
+      <div><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z"/></svg>설정</div>
+    </div>
+  </div></div><div class="cap">① 지도 홈</div></div>
+
+  <!-- 2. 지역 시트 -->
+  <div><div class="phone"><div class="scr">
+    <div class="isl"></div>
+    <div class="map"><svg viewBox="0 0 282 622" preserveAspectRatio="xMidYMid slice">
+      <rect width="282" height="622" fill="#E9E4DA"/>
+      <g stroke="#FBF7EF" stroke-width="1.5">
+      <path d="M30 120 h70 v60 h-70z" fill="#EFEAE0"/><path d="M100 120 h80 v50 h-80z" fill="#F1D3C1"/>
+      <path d="M180 120 h70 v70 h-70z" fill="#EFEAE0"/><path d="M30 180 h80 v60 h-80z" fill="#E1A283"/>
+      <path d="M110 170 h70 v70 h-70z" fill="#963A1C" stroke="#2B2520" stroke-width="2.5"/>
+      <path d="M180 190 h70 v50 h-70z" fill="#C96B45"/><path d="M30 240 h110 v50 h-110z" fill="#EFEAE0"/>
+      <path d="M140 240 h110 v50 h-110z" fill="#F1D3C1"/></g>
+    </svg></div>
+    <div class="topbar"><span class="crumb">세계 › 대한민국 › 서울특별시 › <b>동작구</b></span></div>
+    <div class="sheet" style="height:380px">
+      <div class="grab"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><div class="rtitle">동작구</div><div class="meta">최근 방문 2026.10.03 · 하위 동 6곳</div></div>
+        <span class="stamp">6회 방문</span>
+      </div>
+      <div class="trip"><div class="pol"><i></i></div><div><h4>노량진 수산시장 대게 먹방 <span class="who">아내</span></h4><p>2026.10.03 · 노량진1동 · ▶ 영상 1 · 블로그 1</p></div></div>
+      <div class="trip"><div class="pol"><i style="background:linear-gradient(135deg,#9fb3a3,#d7b58f)"></i></div><div><h4>대방동 벚꽃길 산책 <span class="who">나</span></h4><p>2026.04.06 · 대방동 · ▶ 쇼츠 2 · 사진 14</p></div></div>
+      <div class="trip"><div class="pol"><i style="background:linear-gradient(135deg,#d49b7b,#6c7aa0)"></i></div><div><h4>보라매공원 피크닉 <span class="who">나</span></h4><p>2025.09.21 · 신대방2동 · 사진 8</p></div></div>
+    </div>
+  </div></div><div class="cap">② 지역 시트 (하단에서 올라옴)</div></div>
+
+  <!-- 3. 여행 상세 -->
+  <div><div class="phone"><div class="scr" style="background:var(--paper)">
+    <div class="isl"></div>
+    <div class="detail">
+      <div class="back">‹ 동작구</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <div class="rtitle" style="font-size:20px">노량진 대게 먹방</div><span class="who">아내 기록</span></div>
+      <div class="meta" style="margin-bottom:0">2026.10.03 – 10.03 · #먹방 #서울</div>
+      <div class="yt"><b></b></div>
+      <div class="blog"><i></i><div><div class="nv">N 블로그</div><h5>노량진 대게 2인 세트 솔직 후기</h5><p>m.blog.naver.com · 원문 보기 ↗</p></div></div>
+      <div class="photos"><div class="pol"><i></i></div><div class="pol"><i></i></div><div class="pol"><i></i></div></div>
+      <div class="note">경매 구경하고 2층 식당에서 쪄 먹음. 다음엔 킹크랩!</div>
+      <div class="mini"><svg viewBox="0 0 264 86"><rect width="264" height="86" fill="#E9E4DA"/><path d="M60 10 h90 v60 h-90z" fill="#F1D3C1" stroke="#FBF7EF"/><circle cx="104" cy="40" r="6" fill="#B5532E" stroke="#fff" stroke-width="2"/><text x="116" y="44" font-size="10" fill="#2B2520" font-family="Pretendard">노량진1동</text></svg></div>
+    </div>
+  </div></div><div class="cap">③ 여행 상세</div></div>
+</div>
+
+<h2>06 UX 원칙 <small>CHECK</small></h2>
+<div class="card"><table>
+  <tr><td>터치</td><td>모든 버튼 44×44px 이상, 간격 8px 이상. ＋기록은 엄지 닿는 우하단.</td></tr>
+  <tr><td>하단 시트</td><td>3단(살짝·절반·전체) 스냅, 아래로 쓸어 닫기, 시트 안 스크롤은 overscroll-behavior: contain.</td></tr>
+  <tr><td>Safe area</td><td>상단 다이내믹 아일랜드·하단 홈 바 영역은 env(safe-area-inset-*)로 비워 둠.</td></tr>
+  <tr><td>뒤로가기</td><td>URL에 지역 코드(/r/KR-11-11590) 반영 → 안드로이드 뒤로가기/스와이프가 한 단계 위로.</td></tr>
+  <tr><td>움직임</td><td>지도 확대 600ms, 시트 280ms, 도장 450ms. prefers-reduced-motion이면 페이드만.</td></tr>
+  <tr><td>아이콘</td><td>이모지 대신 Lucide 선 아이콘(2px). 이 시안의 ＋/▶ 표기는 자리표시.</td></tr>
+</table></div>
+
+</div></body></html>

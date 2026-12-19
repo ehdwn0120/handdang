@@ -1,0 +1,293 @@
+import { useEffect, useRef } from "react";
+import * as maplibregl from "maplibre-gl";
+import type { ExpressionSpecification, Map as MlMap, StyleSpecification } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+// 워커를 한 파일로 번들해서 명시적으로 지정 (Vite 사전 번들링/빌드에서도 깨지지 않게)
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+maplibregl.setWorkerUrl(workerUrl);
+import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL } from "../geo/regions";
+import { shadeStep, type Visit } from "../data/repo";
+import "./map.css";
+
+type Props = {
+  region: string | null;
+  visits: Map<string, Visit>;
+  pick: boolean;
+  selected: string[];
+  bottomInset: number;
+  topInset: number;
+  theme: string; // 바뀌면 색 다시 칠함
+  onTap: (code: string, opts: { drillable: boolean; inFocus: boolean }) => void;
+  onBackground: () => void;
+};
+
+type LayerSpec = { key: string; url: string; depth: number; hide: string | null };
+
+const OFM = "https://tiles.openfreemap.org/planet";
+
+function css(name: string) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** 현재 지역까지의 경로에서 보여 줄 경계 레이어 목록 */
+function layersFor(region: string | null): LayerSpec[] {
+  const out: LayerSpec[] = [{ key: "world", url: WORLD_URL, depth: 0, hide: null }];
+  if (!region) return out;
+  const path = pathOf(region);
+  for (const c of path) {
+    const url = childLayerUrl(c);
+    if (!url) break;
+    out[out.length - 1].hide = c; // 상위 레이어에서 이 지역은 하위 레이어가 덮으므로 숨김
+    out.push({ key: c, url, depth: out.length, hide: null });
+  }
+  return out;
+}
+
+const baseStyle = (): StyleSpecification => ({
+  version: 8,
+  sources: {},
+  layers: [{ id: "bg", type: "background", paint: { "background-color": css("--map-water") } }],
+});
+
+/** 동 단계 확대 시에만 보이는 길·물 (OpenFreeMap). 지도가 뜬 뒤에 붙여서, 연결이 안 돼도 지도는 그대로 동작 */
+function addStreets(m: MlMap) {
+  m.addSource("ofm", { type: "vector", url: OFM, attribution: "© OpenFreeMap © OpenMapTiles © OpenStreetMap" });
+  m.addLayer({
+    id: "ofm-water", type: "fill", source: "ofm", "source-layer": "water", minzoom: 11,
+    paint: { "fill-color": css("--map-water"), "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 12.5, 0.85] },
+  });
+  m.addLayer({
+    id: "ofm-roads", type: "line", source: "ofm", "source-layer": "transportation", minzoom: 12,
+    filter: ["in", ["get", "class"], ["literal", ["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]]],
+    paint: {
+      "line-color": css("--map-line"),
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0, 13.5, 0.9],
+      "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 12, ["match", ["get", "class"], ["motorway", "trunk", "primary"], 1.6, 0.5], 17, ["match", ["get", "class"], ["motorway", "trunk", "primary"], 9, ["secondary", "tertiary"], 6, 3]],
+    },
+  });
+}
+
+export default function MapView(p: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const map = useRef<MlMap | null>(null);
+  const ready = useRef<Promise<void> | null>(null);
+  const active = useRef<LayerSpec[]>([]);
+  const labels = useRef<maplibregl.Marker[]>([]);
+  const props = useRef(p);
+  props.current = p;
+
+  // ---------- 생성 ----------
+  useEffect(() => {
+    const m = new maplibregl.Map({
+      container: el.current!,
+      style: baseStyle(),
+      center: [127.8, 36.3],
+      zoom: 5,
+      minZoom: 0.3,
+      maxZoom: 17.5,
+      attributionControl: { compact: true },
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      fadeDuration: 0,
+      validateStyle: false,
+    });
+    m.touchZoomRotate.disableRotation();
+    map.current = m;
+    ready.current = new Promise((res) => m.once("load", () => { addStreets(m); res(); }));
+    m.on("error", (e) => {
+      // 배경 타일(OpenFreeMap)이 안 되면 경계만으로 계속 동작
+      if (String(e.error?.message ?? "").includes("openfreemap") || (e as any).sourceId === "ofm") return;
+      console.warn(e.error);
+    });
+
+    m.on("click", (e) => {
+      const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
+      const hits = m.queryRenderedFeatures(e.point, { layers: ids });
+      if (!hits.length) return props.current.onBackground();
+      // 가장 깊은 레이어의 지역을 고름
+      const depthOf = (id: string) => active.current.find((l) => `fill-${l.key}` === id)?.depth ?? 0;
+      hits.sort((a, b) => depthOf(b.layer.id) - depthOf(a.layer.id));
+      const f = hits[0];
+      const code = f.properties.code as string;
+      const deepest = depthOf(f.layer.id) === active.current.length - 1;
+      props.current.onTap(code, { drillable: !!childLayerUrl(code), inFocus: deepest });
+    });
+    m.on("mousemove", (e) => {
+      const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
+      m.getCanvas().style.cursor = m.queryRenderedFeatures(e.point, { layers: ids }).length ? "pointer" : "";
+    });
+    return () => m.remove();
+  }, []);
+
+  // ---------- 지역이 바뀌면: 레이어 교체 + 카메라 이동 ----------
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      await ready.current;
+      const m = map.current!;
+      const want = layersFor(p.region);
+      const datas = await Promise.all(want.map((l) => loadGeo(l.url)));
+      if (cancelled) return;
+
+      // 필요 없는 레이어 제거
+      for (const l of active.current) {
+        if (!want.some((w) => w.key === l.key)) {
+          for (const id of [`sel-${l.key}`, `line-${l.key}`, `fill-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
+          if (m.getSource(`src-${l.key}`)) m.removeSource(`src-${l.key}`);
+        }
+      }
+      // 새 레이어 추가 (길 레이어 아래로)
+      want.forEach((l, i) => {
+        if (m.getSource(`src-${l.key}`)) return;
+        m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
+        m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
+        m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
+        m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} });
+      });
+      // 깊이 순서 유지
+      for (const l of want) {
+        m.moveLayer(`fill-${l.key}`, "ofm-water");
+        m.moveLayer(`line-${l.key}`, "ofm-water");
+      }
+      for (const l of want) m.moveLayer(`sel-${l.key}`);
+      active.current = want;
+      paint();
+      placeLabels(want, datas);
+      fly();
+    })().catch((e) => console.error("map layers", e));
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.region]);
+
+  // ---------- 색칠 다시 ----------
+  useEffect(() => {
+    ready.current?.then(() => { paint(); refreshLabels(); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.visits, p.selected, p.pick, p.theme]);
+
+  useEffect(() => {
+    ready.current?.then(() => {
+      const m = map.current!;
+      m.setPaintProperty("bg", "background-color", css("--map-water"));
+      m.setPaintProperty("ofm-water", "fill-color", css("--map-water"));
+      m.setPaintProperty("ofm-roads", "line-color", css("--map-line"));
+    });
+  }, [p.theme]);
+
+  // 시트 높이가 바뀌면 카메라 여백 다시
+  const lastInset = useRef(p.bottomInset);
+  useEffect(() => {
+    if (Math.abs(lastInset.current - p.bottomInset) < 40) return;
+    lastInset.current = p.bottomInset;
+    ready.current?.then(() => fly());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.bottomInset]);
+
+  function fly() {
+    const m = map.current!;
+    const { region, bottomInset, topInset } = props.current;
+    const r = getRegion(region);
+    const h = m.getContainer().clientHeight;
+    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: 20, right: 20 };
+    // padding을 카메라에 누적시키지 않도록 매번 0으로 되돌린 뒤 이동
+    m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    if (!r) {
+      m.easeTo({ center: [127, 28], zoom: m.getContainer().clientWidth < 600 ? 0.8 : 1.6, duration: 700 });
+      return;
+    }
+    let [w, s, e, n] = r.bbox;
+    if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
+    m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
+  }
+
+  function paint() {
+    const m = map.current!;
+    const { visits, selected, pick, region } = props.current;
+    const shades = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
+    const land = css("--map-land");
+    const lineC = css("--map-line");
+    const ink = css("--ink");
+    const primary = css("--primary");
+    const n = active.current.length;
+    active.current.forEach((l, i) => {
+      const isDeep = i === n - 1;
+      const pairs: (string)[] = [];
+      for (const [code, v] of visits) {
+        const s = shadeStep(v.visits);
+        if (s) pairs.push(code, shades[s]);
+      }
+      const color: ExpressionSpecification | string = pairs.length
+        ? (["match", ["get", "code"], ...pairs, land] as unknown as ExpressionSpecification)
+        : land;
+      const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
+      for (const id of [`fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
+      m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
+      m.setPaintProperty(`fill-${l.key}`, "fill-opacity", isDeep ? 0.92 : 0.5);
+      m.setPaintProperty(`line-${l.key}`, "line-color", isDeep ? css("--paper") : lineC);
+      m.setPaintProperty(`line-${l.key}`, "line-width", isDeep ? 1.1 : 0.7);
+      // 바로 위 단계만 경계선을 보여 줌 (더 위 단계는 단순화가 거칠어서 확대하면 지저분함)
+      m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
+
+      // 선택(여러 곳 선택 모드) + 현재 지역 테두리
+      const sel = pick ? selected : [];
+      const focus = region && !childLayerUrl(region) ? [region] : [];
+      m.setFilter(`sel-${l.key}`, ["in", ["get", "code"], ["literal", [...sel, ...focus]]]);
+      m.setPaintProperty(`sel-${l.key}`, "line-color", ["case", ["in", ["get", "code"], ["literal", sel]], primary, ink]);
+      m.setPaintProperty(`sel-${l.key}`, "line-width", ["case", ["in", ["get", "code"], ["literal", sel]], 3, 2]);
+      m.setPaintProperty(`sel-${l.key}`, "line-dasharray", [1, 0]);
+    });
+  }
+
+  // ---------- 라벨 (HTML 마커: 우리 글꼴, 오프라인에서도 동작) ----------
+  const labelData = useRef<{ code: string; name: string; at: [number, number] }[]>([]);
+  function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
+    const deep = datas[datas.length - 1];
+    const isWorld = want.length === 1;
+    labelData.current = deep.features
+      .map((f) => ({ code: f.properties!.code, name: f.properties!.name, at: [f.properties!.lx, f.properties!.ly] as [number, number] }))
+      .filter((d) => d.code !== want[want.length - 1].hide);
+    if (isWorld) labelData.current = labelData.current.filter((d) => d.code === "KR" || props.current.visits.has(d.code));
+    refreshLabels();
+  }
+  function refreshLabels() {
+    const m = map.current!;
+    labels.current.forEach((mk) => mk.remove());
+    const isWorld = active.current.length === 1;
+    const vis = props.current.visits;
+    const list = (isWorld ? labelData.current.filter((d) => d.code === "KR" || vis.has(d.code)) : labelData.current)
+      .map((d) => {
+        const b = getRegion(d.code)?.bbox;
+        return { ...d, prio: (vis.get(d.code)?.visits ?? 0) * 1e6 + (b ? (b[2] - b[0]) * (b[3] - b[1]) : 0) };
+      })
+      .sort((a, b) => b.prio - a.prio);
+    const sel = new Set(props.current.pick ? props.current.selected : []);
+    labels.current = list.map((d) => {
+      const div = document.createElement("div");
+      div.className = `map-label${sel.has(d.code) ? " selected" : ""}`;
+      div.textContent = d.name;
+      return new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(d.at).addTo(m);
+    });
+    declutter();
+  }
+
+  /** 겹치는 라벨 숨기기 (우선순위: 방문 많은 곳 → 큰 지역) */
+  function declutter() {
+    const placed: DOMRect[] = [];
+    for (const mk of labels.current) {
+      const el = mk.getElement();
+      const r = el.getBoundingClientRect();
+      const hit = r.width === 0 || placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top);
+      el.classList.toggle("is-hidden", hit);
+      if (!hit) placed.push(r);
+    }
+  }
+  useEffect(() => {
+    const m = map.current!;
+    const f = () => declutter();
+    m.on("moveend", f);
+    return () => { m.off("moveend", f); };
+  }, []);
+
+  return <div ref={el} className="map-root" aria-label="여행 지도" />;
+}

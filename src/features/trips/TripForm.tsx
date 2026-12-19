@@ -1,0 +1,226 @@
+import { useEffect, useMemo, useState } from "react";
+import { computeVisits, findYoutubeOwner, saveTrip, type TripFull } from "../../data/repo";
+import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
+import { go } from "../../lib/router";
+import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
+import { getRegion, levelLabel, pathOf, regionCaption, searchRegions } from "../../geo/regions";
+import { Back, Layers, Search, X } from "../../ui/bits";
+import "./form.css";
+
+type Props = { editId: string; trips: TripFull[]; hidden: boolean; initialRegion: string | null };
+
+export default function TripForm({ editId, trips, hidden, initialRegion }: Props) {
+  const { draft, setDraft, patch, toggleRegion } = useDraft();
+  const author = usePrefs((s) => s.author);
+  const pushStamp = useStamps((s) => s.push);
+  const [q, setQ] = useState("");
+  const [yt, setYt] = useState("");
+  const [ytMsg, setYtMsg] = useState<string | null>(null);
+  const [tagText, setTagText] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  // 폼 열 때 초안 준비 (지도 선택 모드를 다녀와도 유지)
+  useEffect(() => {
+    if (draft && (draft.id ?? "new") === editId) return;
+    if (editId === "new") {
+      const d = emptyDraft();
+      if (initialRegion && getRegion(initialRegion)) d.regionCodes = [initialRegion];
+      setDraft(d);
+      setTagText("");
+    } else {
+      const t = trips.find((x) => x.id === editId);
+      if (!t) return;
+      setDraft({
+        id: t.id, title: t.title, startDate: t.startDate, endDate: t.endDate, memo: t.memo, tags: t.tags,
+        regionCodes: t.places.map((p) => p.regionCode),
+        youtube: t.media.filter((m) => m.kind === "youtube").map((m) => ({ id: m.youtubeId!, start: m.startSeconds, url: m.url, title: m.title })),
+      });
+      setTagText(t.tags.map((x) => `#${x}`).join(" "));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, trips.length]);
+
+  const results = useMemo(() => (q.trim().length >= 1 ? searchRegions(q) : []), [q]);
+  if (!draft) return null;
+
+  async function addYoutube(text: string) {
+    setYtMsg(null);
+    const lines = text.split(/\s+/).filter(Boolean);
+    let added = 0;
+    for (const line of lines) {
+      const ref = parseYouTube(line);
+      if (!ref) { setYtMsg("유튜브 링크가 아닌 것 같아요"); continue; }
+      const cur = useDraft.getState().draft!;
+      if (cur.youtube.some((y) => y.id === ref.id)) { setYtMsg("이미 넣은 영상이에요"); continue; }
+      const owner = await findYoutubeOwner(ref.id, cur.id);
+      if (owner) setYtMsg(`이 영상은 이미 '${owner.title}'에 연결돼 있어요. 그래도 추가했어요.`);
+      patch({ youtube: [...cur.youtube, { ...ref, title: "" }] });
+      added++;
+      ytTitle(ref.id).then((title) => {
+        if (!title) return;
+        const d = useDraft.getState().draft!;
+        useDraft.getState().patch({
+          youtube: d.youtube.map((y) => (y.id === ref.id ? { ...y, title } : y)),
+          title: d.title || title,
+        });
+      });
+    }
+    if (added) setYt("");
+  }
+
+  async function save() {
+    if (!draft) return;
+    setSaving(true);
+    const before = computeVisits(trips);
+    const tags = tagText.split(/[\s,#]+/).map((s) => s.trim()).filter(Boolean);
+    const id = await saveTrip({ ...draft, tags, author: author || "" });
+    // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
+    const fresh = draft.regionCodes.filter((c) => !before.has(c));
+    if (fresh.length) pushStamp(fresh);
+    setDraft(null);
+    setSaving(false);
+    // 장소가 하나면 그 지역의 상위로, 여러 곳이면 공통 상위로 이동해서 칠해진 모습 보여 주기
+    const common = commonAncestor(draft.regionCodes);
+    go({ edit: null, pick: false, trip: null, tab: "map", region: common }, { replace: true });
+    void id;
+  }
+
+  const cancel = () => { setDraft(null); history.back(); };
+
+  return (
+    <div className="page paper form-page" hidden={hidden} aria-label="기록 추가">
+      <div className="page-inner">
+        <div className="page-bar">
+          <button className="icon-btn" onClick={cancel} aria-label="닫기"><Back /></button>
+          <strong>{draft.id ? "기록 수정" : "새 기록"}</strong>
+          <span style={{ width: 44 }} />
+        </div>
+
+        <label className="field">
+          <span>여행 이름</span>
+          <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder="예: 강릉 1박2일" />
+        </label>
+
+        {/* 장소 */}
+        <div className="field" style={{ marginTop: 18 }}>
+          <span>다녀온 곳 {draft.regionCodes.length > 0 && `· ${draft.regionCodes.length}곳`}</span>
+          {draft.regionCodes.length > 0 && (
+            <div className="place-chips" style={{ marginTop: 0 }}>
+              {draft.regionCodes.map((c) => (
+                <span key={c} className="chip chip-sel">
+                  {getRegion(c)?.name}
+                  <small className="muted">{regionCaption(c)}</small>
+                  <button aria-label={`${getRegion(c)?.name} 빼기`} onClick={() => toggleRegion(c)}><X size={14} /></button>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="search">
+            <Search size={18} />
+            <input
+              className="input"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="동네·구·나라 이름 (예: 대방동, 일본)"
+              enterKeyHint="search"
+            />
+          </div>
+          {results.length > 0 && (
+            <ul className="results" role="listbox">
+              {results.map((r) => {
+                const on = draft.regionCodes.includes(r.code);
+                return (
+                  <li key={r.code}>
+                    <button role="option" aria-selected={on} onClick={() => { toggleRegion(r.code); setQ(""); }}>
+                      <b>{r.name}</b> <span className="muted">{regionCaption(r.code) || levelLabel(r.code)}</span>
+                      {on && <span className="stamp" style={{ marginLeft: "auto", fontSize: 11 }}>선택됨</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <button className="btn" onClick={() => go({ pick: true, region: pickStart(draft.regionCodes) })}>
+            <Layers size={18} /> 지도에서 여러 곳 선택
+          </button>
+        </div>
+
+        <div className="row2" style={{ marginTop: 18 }}>
+          <label className="field">
+            <span>시작일</span>
+            <input className="input" type="date" value={draft.startDate ?? ""} onChange={(e) => patch({ startDate: e.target.value || null })} />
+          </label>
+          <label className="field">
+            <span>종료일 (당일이면 비워 둬요)</span>
+            <input className="input" type="date" value={draft.endDate ?? ""} min={draft.startDate ?? undefined} onChange={(e) => patch({ endDate: e.target.value || null })} />
+          </label>
+        </div>
+
+        {/* 유튜브 */}
+        <div className="field" style={{ marginTop: 18 }}>
+          <span>유튜브 영상</span>
+          {draft.youtube.map((y) => (
+            <div key={y.id} className="yt-row">
+              <img src={ytThumb(y.id, "mq")} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+              <input
+                className="input"
+                value={y.title}
+                placeholder="제목 가져오는 중… (직접 써도 돼요)"
+                onChange={(e) => patch({ youtube: draft.youtube.map((x) => (x.id === y.id ? { ...x, title: e.target.value } : x)) })}
+              />
+              <button className="icon-btn" aria-label="영상 빼기" onClick={() => patch({ youtube: draft.youtube.filter((x) => x.id !== y.id) })}><X size={18} /></button>
+            </div>
+          ))}
+          <input
+            className="input"
+            value={yt}
+            inputMode="url"
+            placeholder="링크 붙여넣기 (youtu.be/…, 쇼츠도 돼요)"
+            onChange={(e) => setYt(e.target.value)}
+            onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); addYoutube(t); } }}
+            onKeyDown={(e) => e.key === "Enter" && addYoutube(yt)}
+            onBlur={() => yt && addYoutube(yt)}
+          />
+          {ytMsg && <p className="hint" role="status">{ytMsg}</p>}
+        </div>
+
+        <label className="field" style={{ marginTop: 18 }}>
+          <span>메모</span>
+          <textarea className="input" value={draft.memo} onChange={(e) => patch({ memo: e.target.value })} placeholder="그날 기억하고 싶은 것" />
+        </label>
+
+        <label className="field" style={{ marginTop: 18 }}>
+          <span>태그</span>
+          <input className="input" value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="#먹방 #바다" />
+        </label>
+      </div>
+
+      <div className="form-save">
+        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving || draft.regionCodes.length === 0} onClick={save}>
+          {draft.regionCodes.length === 0 ? "다녀온 곳을 하나 이상 골라 주세요" : "저장하고 지도에 칠하기"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** 지도 선택을 어디서 시작할지: 이미 고른 곳의 상위, 없으면 한국 */
+function pickStart(codes: string[]): string {
+  if (!codes.length) return "KR";
+  const p = pathOf(codes[codes.length - 1]);
+  return p.length > 1 ? p[p.length - 2] : p[0];
+}
+
+function commonAncestor(codes: string[]): string | null {
+  if (!codes.length) return null;
+  const paths = codes.map(pathOf);
+  const out: string[] = [];
+  for (let i = 0; ; i++) {
+    const c = paths[0][i];
+    if (!c || !paths.every((p) => p[i] === c)) break;
+    out.push(c);
+  }
+  // 장소 한 곳이면 그 상위(하위 경계가 보이는 곳)로
+  if (codes.length === 1 && out.length > 1) return out[out.length - 2];
+  return out.at(-1) ?? null;
+}

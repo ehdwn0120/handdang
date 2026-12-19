@@ -1,0 +1,38 @@
+import type { TripFull } from "../../data/repo";
+import { fmtRange } from "../../lib/store";
+import { go } from "../../lib/router";
+import { ytThumb } from "../../lib/youtube";
+import "./trips.css";
+
+const PATTERNS = [
+  "linear-gradient(135deg,#c9a27f,#7d8f8a)",
+  "linear-gradient(135deg,#9fb3a3,#d7b58f)",
+  "linear-gradient(135deg,#d49b7b,#6c7aa0)",
+  "linear-gradient(135deg,#e3c29b,#b5532e)",
+];
+
+export function coverOf(t: TripFull): string {
+  const yt = t.media.find((m) => m.kind === "youtube" && m.youtubeId);
+  if (yt) return `url(${ytThumb(yt.youtubeId!, "mq")})`;
+  const h = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return PATTERNS[h % PATTERNS.length];
+}
+
+export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }) {
+  const yt = trip.media.filter((m) => m.kind === "youtube").length;
+  const places = trip.places.map((p) => p.name).slice(0, 3).join(" · ") + (trip.places.length > 3 ? ` 외 ${trip.places.length - 3}` : "");
+  return (
+    <button className="trip-card" onClick={() => go({ trip: trip.id })}>
+      <div className="polaroid" style={{ width: 64, height: 72, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}>
+        <div style={{ background: `${coverOf(trip)} center / cover` }} />
+      </div>
+      <div className="trip-card-body">
+        <h4>
+          {trip.title} {trip.author && <span className="who">{trip.author}</span>}
+        </h4>
+        <p className="muted">{fmtRange(trip.startDate, trip.endDate)}{places && ` · ${places}`}</p>
+        {yt > 0 && <p className="trip-card-media">▶ 영상 {yt}</p>}
+      </div>
+    </button>
+  );
+}

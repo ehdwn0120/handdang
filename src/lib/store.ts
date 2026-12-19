@@ -1,0 +1,74 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { TripInput } from "../data/repo";
+
+type Prefs = {
+  author: string; // 1단계: 이 기기를 쓰는 사람
+  theme: "system" | "light" | "dark";
+  setAuthor: (a: string) => void;
+  setTheme: (t: Prefs["theme"]) => void;
+};
+
+export const usePrefs = create<Prefs>()(
+  persist(
+    (set) => ({
+      author: "",
+      theme: "system",
+      setAuthor: (author) => set({ author }),
+      setTheme: (theme) => set({ theme }),
+    }),
+    { name: "kimgane-prefs" },
+  ),
+);
+
+/** 작성 중인 기록 — 지도에서 여러 곳 선택하는 동안에도 유지 */
+export type Draft = Omit<TripInput, "author">;
+type DraftState = {
+  draft: Draft | null;
+  setDraft: (d: Draft | null) => void;
+  patch: (p: Partial<Draft>) => void;
+  toggleRegion: (code: string) => void;
+};
+
+export const emptyDraft = (): Draft => ({
+  title: "", startDate: today(), endDate: null, memo: "", tags: [], regionCodes: [], youtube: [],
+});
+
+export const useDraft = create<DraftState>((set) => ({
+  draft: null,
+  setDraft: (draft) => set({ draft }),
+  patch: (p) => set((s) => ({ draft: s.draft ? { ...s.draft, ...p } : s.draft })),
+  toggleRegion: (code) =>
+    set((s) => {
+      if (!s.draft) return s;
+      const has = s.draft.regionCodes.includes(code);
+      return {
+        draft: {
+          ...s.draft,
+          regionCodes: has ? s.draft.regionCodes.filter((c) => c !== code) : [...s.draft.regionCodes, code],
+        },
+      };
+    }),
+}));
+
+/** 새로 칠해진 지역 → 도장 애니메이션 */
+type StampState = { stamps: { id: number; codes: string[] }[]; push: (codes: string[]) => void; done: (id: number) => void };
+export const useStamps = create<StampState>((set) => ({
+  stamps: [],
+  push: (codes) => set((s) => ({ stamps: [...s.stamps, { id: Date.now(), codes }] })),
+  done: (id) => set((s) => ({ stamps: s.stamps.filter((x) => x.id !== id) })),
+}));
+
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function fmtDate(s: string | null) {
+  return s ? s.replaceAll("-", ".") : "";
+}
+export function fmtRange(a: string | null, b: string | null) {
+  if (!a) return "날짜 없음";
+  if (!b || b === a) return fmtDate(a);
+  return `${fmtDate(a)} – ${b.slice(0, 4) === a.slice(0, 4) ? fmtDate(b).slice(5) : fmtDate(b)}`;
+}
