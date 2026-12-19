@@ -73,7 +73,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     setSaving(true);
     const before = computeVisits(trips);
     const tags = tagText.split(/[\s,#]+/).map((s) => s.trim()).filter(Boolean);
-    const id = await saveTrip({ ...draft, tags, author: author || "" });
+    const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(draft.regionCodes), tags, author: author || "" });
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
     const fresh = draft.regionCodes.filter((c) => !before.has(c));
     if (fresh.length) pushStamp(fresh);
@@ -96,14 +96,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           <span style={{ width: 44 }} />
         </div>
 
-        <label className="field">
-          <span>여행 이름</span>
-          <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder="예: 강릉 1박2일" />
-        </label>
-
         {/* 장소 */}
-        <div className="field" style={{ marginTop: 18 }}>
-          <span>다녀온 곳 {draft.regionCodes.length > 0 && `· ${draft.regionCodes.length}곳`}</span>
+        <div className="field">
+          <span>어디 다녀왔어요? {draft.regionCodes.length > 0 && `· ${draft.regionCodes.length}곳`}</span>
           {draft.regionCodes.length > 0 && (
             <div className="place-chips" style={{ marginTop: 0 }}>
               {draft.regionCodes.map((c) => (
@@ -144,6 +139,11 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
             <Layers size={18} /> 지도에서 여러 곳 선택
           </button>
         </div>
+
+        <label className="field" style={{ marginTop: 18 }}>
+          <span>여행 이름 <small className="muted">(비워 두면 장소 이름으로)</small></span>
+          <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder={autoTitle(draft.regionCodes) || "예: 강릉 1박2일"} />
+        </label>
 
         <div className="row2" style={{ marginTop: 18 }}>
           <label className="field">
@@ -223,4 +223,11 @@ function commonAncestor(codes: string[]): string | null {
   // 장소 한 곳이면 그 상위(하위 경계가 보이는 곳)로
   if (codes.length === 1 && out.length > 1) return out[out.length - 2];
   return out.at(-1) ?? null;
+}
+
+/** 이름을 안 쓰면 장소 이름으로: "대방동", "대방동 · 여의동", "대방동 외 2곳" */
+function autoTitle(codes: string[]): string {
+  const names = codes.map((c) => getRegion(c)?.name).filter(Boolean) as string[];
+  if (names.length <= 2) return names.join(" · ");
+  return `${names[0]} 외 ${names.length - 1}곳`;
 }

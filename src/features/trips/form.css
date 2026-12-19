@@ -1,5 +1,7 @@
 .form-page[hidden] { display: none; }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.row2 .field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.row2 .input { min-width: 0; width: 100%; padding-left: 10px; padding-right: 8px; }
 .row2 .field > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .search { position: relative; }
 .search > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ink-2); }
