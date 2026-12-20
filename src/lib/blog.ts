@@ -2,7 +2,7 @@
 export type BlogRef = { url: string; title: string };
 
 export function parseBlog(text: string): string[] {
-  const urls = text.match(/https?:\/\/[^\s<>"']+/g) ?? [];
+  const urls: string[] = [...(text.match(/https?:\/\/[^\s<>"']+/g) ?? [])];
   // 'naver.me/xxx'처럼 http 없이 붙여 넣은 것도
   if (!urls.length) {
     const t = text.trim();
