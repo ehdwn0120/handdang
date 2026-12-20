@@ -6,7 +6,7 @@
 .search { position: relative; }
 .search > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ink-2); }
 .search .input { padding-left: 40px; }
-.results { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); max-height: 280px; overflow: auto; box-shadow: var(--shadow); }
+.results { list-style: none; margin: 0; padding: 4px; border: 0; border-radius: 14px; background: var(--card); max-height: 280px; overflow: auto; box-shadow: var(--shadow); }
 .results button { width: 100%; min-height: 46px; display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 10px; font-size: 15px; }
 .results button:active, .results button:hover { background: var(--paper-2); }
 .results .muted { font-size: 12.5px; }
@@ -23,4 +23,5 @@
 .poi-hit > svg { flex: none; color: var(--primary); }
 .poi-hit b { display: block; font-size: 15px; }
 .poi-cap { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.poi-src { margin-left: auto; flex: none; font-size: 10.5px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
+.poi-src { margin-left: auto; flex: none; font-size: 10.5px; color: var(--ink-2); background: var(--paper-2); border-radius: 6px; padding: 1px 6px; }
+.poi-ours { background: var(--primary-soft); color: var(--primary); font-weight: 700; }

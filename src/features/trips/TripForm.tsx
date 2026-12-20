@@ -8,6 +8,7 @@ import { fmtRange } from "../../lib/store";
 import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
+import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
 import { getRegion, levelLabel, loadCities, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
 import { Back, Layers, Pin, Search, X } from "../../ui/bits";
@@ -26,6 +27,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [saving, setSaving] = useState(false);
   const [hits, setHits] = useState<PoiHit[]>([]);
   const [hitsBusy, setHitsBusy] = useState(false);
+  const [near, setNear] = useState<(PoiHit & { dist: number })[]>([]);
   const [placeMsg, setPlaceMsg] = useState<string | null>(null);
   const [photoRegions, setPhotoRegions] = useState<string[]>([]); // 사진 GPS로 찾은 지역 (제안)
   const [photoDays, setPhotoDays] = useState<[string, string] | null>(null);
@@ -45,11 +47,21 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   useEffect(() => {
     const term = q.trim();
     setHits([]);
+    setNear([]);
     if (term.length < 2) return;
     const ac = new AbortController();
     const t = setTimeout(async () => {
       setHitsBusy(true);
       const terms = romaji.length ? romaji : [term];
+      // 내 근처 (위치 허락했을 때만, 3km 안 가까운 순 3곳)
+      void getHere().then(async (here: Here | null) => {
+        if (!here || ac.signal.aborted) return;
+        const raw = inKorea(here)
+          ? hasKakao ? await searchKakao(term, here).catch(() => []) : []
+          : (await Promise.all(terms.map((x) => searchPhoton(x, ac.signal, [here.lng, here.lat]).catch(() => [])))).flat();
+        if (ac.signal.aborted) return;
+        setNear(raw.map((h) => ({ ...h, dist: distM(here, h) })).filter((h) => h.dist <= 3000).sort((a, b) => a.dist - b.dist).slice(0, 3));
+      });
       const [kr, ...world] = await Promise.all([
         hasKakao ? searchKakao(term).catch(() => []) : Promise.resolve([]),
         ...terms.map((x) => searchPhoton(x, ac.signal, bias).catch(() => [])),
@@ -95,9 +107,46 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, trips.length]);
 
-  const results = useMemo(() => (q.trim().length >= 1 ? searchRegions(q) : []), [q]);
+  // 우리가 몇 번 갔는지 (가게·지역별)
+  const ours = useMemo(() => {
+    const poi = new Map<string, { hit: PoiHit; regionCode: string; n: number }>();
+    const region = new Map<string, number>();
+    for (const t of trips) {
+      if (t.status !== "confirmed") continue;
+      const seenR = new Set<string>();
+      for (const p of t.places) {
+        for (const c of p.regionPath) if (!seenR.has(c)) { seenR.add(c); region.set(c, (region.get(c) ?? 0) + 1); }
+        if (!p.poi || p.lat == null || p.lng == null) continue;
+        const k = `${p.poi.source}:${p.poi.id}`;
+        const cur = poi.get(k);
+        if (cur) cur.n++;
+        else poi.set(k, {
+          n: 1, regionCode: p.regionCode,
+          hit: { name: p.name, lat: p.lat, lng: p.lng, country: pathOf(p.regionCode)[0], caption: p.poi.address || regionCaption(p.regionCode), poi: p.poi },
+        });
+      }
+    }
+    return { poi: [...poi.values()], region };
+  }, [trips]);
+  const norm = (x: string) => x.toLowerCase().replace(/\s+/g, "");
+  const ourHits = useMemo(() => {
+    const k = norm(q.trim());
+    if (!k) return [];
+    return ours.poi.filter((o) => norm(o.hit.name).includes(k)).sort((a, b) => b.n - a.n).slice(0, 5);
+  }, [q, ours]);
+  // 지역은 우리가 많이 간 곳부터 (같으면 원래 정확도 순서 유지)
+  const results = useMemo(() => {
+    if (q.trim().length < 1) return [];
+    const r = searchRegions(q);
+    return r.map((x, i) => ({ x, i, n: ours.region.get(x.code) ?? 0 })).sort((a, b) => b.n - a.n || a.i - b.i).map((o) => o.x);
+  }, [q, ours]);
   const cityHits = useMemo(() => (citiesReady ? searchCities(q) : []), [q, citiesReady]);
   if (!draft) return null;
+  const keyOf = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
+  const ourKeys = new Set(ourHits.map((o) => keyOf(o.hit)));
+  const nearShown = near.filter((h) => !ourKeys.has(keyOf(h)));
+  const nearKeys = new Set(nearShown.map(keyOf));
+  const restHits = hits.filter((h) => !ourKeys.has(keyOf(h)) && !nearKeys.has(keyOf(h)));
   const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
   const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
   const placeCount = draft.regionCodes.length + draft.pois.length;
@@ -227,8 +276,34 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               enterKeyHint="search"
             />
           </div>
-          {(results.length > 0 || cityHits.length > 0 || hits.length > 0 || hitsBusy) && (
+          {(ourHits.length > 0 || nearShown.length > 0 || results.length > 0 || cityHits.length > 0 || hits.length > 0 || hitsBusy) && (
             <ul className="results" role="listbox">
+              {ourHits.length > 0 && <li className="results-head">우리가 간 곳</li>}
+              {ourHits.map((o) => (
+                <li key={"our" + keyOf(o.hit)}>
+                  <button role="option" aria-selected={false} onClick={() => addPoi(o.hit)} className="poi-hit">
+                    <Pin size={16} />
+                    <span style={{ minWidth: 0 }}>
+                      <b>{o.hit.name}</b>
+                      <span className="muted poi-cap">{regionCaption(o.regionCode) || o.hit.caption}</span>
+                    </span>
+                    <span className="poi-src poi-ours">{o.n}번</span>
+                  </button>
+                </li>
+              ))}
+              {nearShown.length > 0 && <li className="results-head">내 근처</li>}
+              {nearShown.map((h) => (
+                <li key={"near" + keyOf(h)}>
+                  <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
+                    <Pin size={16} />
+                    <span style={{ minWidth: 0 }}>
+                      <b>{h.name}</b>
+                      <span className="muted poi-cap">{h.caption}</span>
+                    </span>
+                    <span className="poi-src">{fmtDist(h.dist)}</span>
+                  </button>
+                </li>
+              ))}
               {results.length > 0 && <li className="results-head">동네·지역</li>}
               {results.map((r) => {
                 const on = draft.regionCodes.includes(r.code);
@@ -249,13 +324,13 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   </button>
                 </li>
               ))}
-              {(hits.length > 0 || hitsBusy) && (
+              {(restHits.length > 0 || hitsBusy) && (
                 <li className="results-head">
                   가게·장소 {hitsBusy && <span className="muted">찾는 중…</span>}
                   {!hitsBusy && romaji.length > 0 && hits.some((h) => h.country !== "KR") && <span className="muted"> · 해외는 '{romaji[0]}'로도 찾았어요</span>}
                 </li>
               )}
-              {hits.map((h) => (
+              {restHits.map((h) => (
                 <li key={h.poi.source + h.poi.id}>
                   <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
                     <Pin size={16} />

@@ -1,6 +1,6 @@
 .trip-card {
   display: flex; gap: 12px; align-items: center; width: 100%; text-align: left;
-  padding: 12px 2px; border: 0; border-top: 1px dashed var(--line); background: none; min-height: 88px;
+  padding: 12px 2px; border: 0; border-top: 1px solid var(--line); background: none; min-height: 88px;
 }
 .trip-card:first-child { border-top: 0; }
 .trip-card:active { background: color-mix(in srgb, var(--paper-2) 50%, transparent); }
@@ -19,26 +19,28 @@
 @keyframes page-in { from { transform: translateY(24px); opacity: 0; } }
 .page-inner { max-width: 640px; margin: 0 auto; }
 .page-bar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; position: sticky; top: calc(-1 * var(--safe-top) - 8px); z-index: 2; }
-.page-title { font-family: var(--serif); font-size: 26px; font-weight: 700; line-height: 1.25; letter-spacing: -.3px; }
+.page-title { font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.3px; }
 .page-meta { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .section-label { font-size: 12px; letter-spacing: 1.5px; color: var(--ink-2); font-weight: 700; margin: 26px 0 10px; }
 
-.yt { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 16px; overflow: hidden; background: #2b2520; border: 0; padding: 0; display: block; box-shadow: var(--shadow); }
+.yt { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 16px; overflow: hidden; background: #191f28; border: 0; padding: 0; display: block; box-shadow: var(--shadow); }
 .yt img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .yt iframe { width: 100%; height: 100%; border: 0; display: block; }
-.yt-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 44px; border-radius: 12px; background: rgba(28, 25, 22, .72); color: #fff; display: grid; place-items: center; }
+.yt-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 44px; border-radius: 12px; background: rgba(0, 0, 0, .6); color: #fff; display: grid; place-items: center; }
 .yt-title { font-size: 14px; font-weight: 600; margin: 8px 2px 16px; }
 
 .memo { border-left: 3px solid var(--v2); padding: 2px 0 2px 12px; white-space: pre-wrap; color: var(--ink); }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .tag { font-size: 12.5px; color: var(--link); }
 
-.minimap { width: 100%; height: 150px; border-radius: 14px; border: 1px solid var(--line); background: var(--map-water); display: block; }
+.minimap { width: 100%; height: 150px; border-radius: 14px; border: 0; background: var(--map-water); display: block; }
 .place-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.poi-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.poi-card { background: var(--paper-2); border: 0; border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
 .poi-card-top { display: flex; gap: 10px; }
 .poi-card-top > svg { flex: none; color: var(--primary); margin-top: 2px; }
 .poi-card b { font-size: 15px; }
 .poi-card p, .poi-card a { font-size: 12.5px; display: block; }
 .poi-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .poi-links .btn { text-decoration: none; color: var(--ink); }
+.page.under-tabs { background: var(--paper-2); }
+.page.under-tabs .card, .page.under-tabs .set-card { box-shadow: none; }

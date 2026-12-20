@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "build:geo": "node scripts/build-geo.mjs"
+    "build:geo": "node scripts/build-geo.mjs",
+    "build:flags": "node scripts/build-flags.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -31,6 +32,7 @@
     "@types/topojson-client": "^3.1.5",
     "@vitejs/plugin-react": "^6.3.1",
     "admdongkor": "^0.5.2",
+    "flag-icons": "^7.9.0",
     "mapshaper": "^0.8.23",
     "oxlint": "^1.97.0",
     "topojson-server": "^3.0.1",

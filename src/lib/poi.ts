@@ -34,7 +34,8 @@ export function preloadKakao() {
   if (KAKAO_KEY) loadKakao().catch(() => {});
 }
 
-export async function searchKakao(q: string): Promise<PoiHit[]> {
+/** near가 있으면 그 근처 3km 안을 가까운 순으로 */
+export async function searchKakao(q: string, near?: { lat: number; lng: number } | null): Promise<PoiHit[]> {
   await loadKakao();
   const places = new window.kakao.maps.services.Places();
   return new Promise((res) => {
@@ -51,7 +52,9 @@ export async function searchKakao(q: string): Promise<PoiHit[]> {
           category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
         },
       })));
-    }, { size: 15 });
+    }, near
+      ? { size: 15, x: near.lng, y: near.lat, radius: 3000, sort: window.kakao.maps.services.SortBy.DISTANCE }
+      : { size: 15 });
   });
 }
 

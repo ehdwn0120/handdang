@@ -27,6 +27,57 @@ type LayerSpec = { key: string; url: string; depth: number; hide: string | null 
 
 const OFM = "https://tiles.openfreemap.org/planet";
 
+/* ---------- 국기 ---------- */
+let flagColors: Record<string, string> | null = null;
+const flagColorsReady = fetch("flags/colors.json").then((r) => r.json()).then((j) => { flagColors = j; }).catch(() => { flagColors = {}; });
+const flagState = new Map<string, "loading" | "ok" | "none">();
+
+/** 너무 어둡거나 밝은 대표색은 지도에서 잘 보이게 명도를 맞춤 */
+function tame(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0, s = 0, l = (mx + mn) / 2;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  l = Math.min(0.58, Math.max(0.42, l));
+  s = Math.max(s, 0.55);
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, pp = 2 * l - q;
+  const f = (t: number) => {
+    t = (t + 1) % 1;
+    return t < 1 / 6 ? pp + (q - pp) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? pp + (q - pp) * (2 / 3 - t) * 6 : pp;
+  };
+  [r, g, b] = [f(h + 1 / 3), f(h), f(h - 1 / 3)];
+  return "#" + [r, g, b].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
+}
+export function countryColor(iso: string | undefined | null): string | null {
+  const c = iso && flagColors?.[iso];
+  return c ? tame(c) : null;
+}
+export const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
+
+/** 국기 그림을 지도 무늬로 등록 (가장자리에 흰 여백을 둬서 타일이 이어 붙어도 구분됨) */
+function ensureFlag(m: MlMap, iso: string, done: () => void) {
+  if (flagState.has(iso)) return;
+  flagState.set(iso, "loading");
+  const img = new Image();
+  img.onload = () => {
+    const W = 104, H = 80, c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 4, 4, 96, 72);
+    if (!m.hasImage(`flag-${iso}`)) m.addImage(`flag-${iso}`, g.getImageData(0, 0, W, H), { pixelRatio: 3 });
+    flagState.set(iso, "ok");
+    done();
+  };
+  img.onerror = () => { flagState.set(iso, "none"); };
+  img.src = `flags/${iso}.png`;
+}
+
 function css(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
@@ -127,6 +178,7 @@ export default function MapView(p: Props) {
     let cancelled = false;
     (async () => {
       await ready.current;
+      await flagColorsReady;
       const m = map.current!;
       const want = layersFor(p.region);
       const datas = await Promise.all(want.map((l) => loadGeo(l.url)));
@@ -144,12 +196,17 @@ export default function MapView(p: Props) {
         if (m.getSource(`src-${l.key}`)) return;
         m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
+        if (l.key === "world") {
+          m.addLayer({ id: "flag-world", type: "fill", source: "src-world", paint: {}, filter: ["in", ["get", "code"], ["literal", [""]]] }, "ofm-water");
+          m.addLayer({ id: "flagline-world", type: "line", source: "src-world", paint: {}, filter: ["in", ["get", "code"], ["literal", [""]]] }, "ofm-water");
+        }
         m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} });
       });
       // 깊이 순서 유지
       for (const l of want) {
         m.moveLayer(`fill-${l.key}`, "ofm-water");
+        if (l.key === "world") { m.moveLayer("flag-world", "ofm-water"); m.moveLayer("flagline-world", "ofm-water"); }
         m.moveLayer(`line-${l.key}`, "ofm-water");
       }
       for (const l of want) m.moveLayer(`sel-${l.key}`);
@@ -164,7 +221,7 @@ export default function MapView(p: Props) {
 
   // ---------- 색칠 다시 ----------
   useEffect(() => {
-    ready.current?.then(() => { paint(); refreshLabels(); });
+    ready.current?.then(() => flagColorsReady).then(() => { paint(); refreshLabels(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.visits, p.selected, p.pick, p.theme]);
 
@@ -206,37 +263,77 @@ export default function MapView(p: Props) {
   function paint() {
     const m = map.current!;
     const { visits, selected, pick, region } = props.current;
-    const shades = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
+    const fallback = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
     const land = css("--map-land");
     const lineC = css("--map-line");
     const ink = css("--ink");
     const primary = css("--primary");
     const n = active.current.length;
+    const lit = (v: unknown) => ["literal", v] as unknown as ExpressionSpecification;
+
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
-      const pairs: (string)[] = [];
+      const dim = isDeep ? 1 : 0.55;
+      const colorPairs: string[] = [];
+      const opPairs: (string | number)[] = [];
+      const flagCodes: string[] = [];
+      const flagOp: (string | number)[] = [];
       for (const [code, v] of visits) {
         const s = shadeStep(v.visits);
-        if (s) pairs.push(code, shades[s]);
+        if (!s) continue;
+        const iso = pathOf(code)[0];
+        if (l.key === "world") {
+          // 세계 단계: 국기 무늬 (국기가 없으면 파란 단계색)
+          if (code.length === 2 && flagState.get(code) !== "none" && flagColors?.[code]) {
+            ensureFlag(m, code, () => paint());
+            if (flagState.get(code) === "ok") {
+              flagCodes.push(code);
+              flagOp.push(code, STEP_OPACITY[s] * dim);
+              continue;
+            }
+          }
+          colorPairs.push(code, fallback[s]);
+          opPairs.push(code, 0.92 * dim);
+        } else {
+          // 나라 안: 그 나라 국기 대표색을 투명도로
+          const c = countryColor(iso);
+          colorPairs.push(code, c ?? fallback[s]);
+          opPairs.push(code, (c ? STEP_OPACITY[s] : 0.92) * dim);
+        }
       }
-      const color: ExpressionSpecification | string = pairs.length
-        ? (["match", ["get", "code"], ...pairs, land] as unknown as ExpressionSpecification)
-        : land;
+      const color = colorPairs.length ? (["match", ["get", "code"], ...colorPairs, land] as unknown as ExpressionSpecification) : land;
+      const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 0.9 * dim] as unknown as ExpressionSpecification) : 0.9 * dim;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
       for (const id of [`fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
-      m.setPaintProperty(`fill-${l.key}`, "fill-opacity", isDeep ? 0.92 : 0.5);
+      m.setPaintProperty(`fill-${l.key}`, "fill-opacity", opacity);
       m.setPaintProperty(`line-${l.key}`, "line-color", isDeep ? css("--paper") : lineC);
       m.setPaintProperty(`line-${l.key}`, "line-width", isDeep ? 1.1 : 0.7);
       // 바로 위 단계만 경계선을 보여 줌 (더 위 단계는 단순화가 거칠어서 확대하면 지저분함)
       m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
 
+      if (l.key === "world") {
+        const codes = flagCodes.filter((c) => c !== l.hide);
+        const f: ExpressionSpecification = ["in", ["get", "code"], lit(codes.length ? codes : [""])];
+        m.setFilter("flag-world", f);
+        m.setFilter("flagline-world", f);
+        if (codes.length) {
+          m.setPaintProperty("flag-world", "fill-pattern", ["concat", "flag-", ["get", "code"]]);
+          m.setPaintProperty("flag-world", "fill-opacity", ["match", ["get", "code"], ...flagOp, 0] as unknown as ExpressionSpecification);
+          // 흰 바탕 국기(일본 등)도 보이게 나라 대표색 테두리
+          const lc = codes.flatMap((c) => [c, countryColor(c) ?? primary]);
+          m.setPaintProperty("flagline-world", "line-color", ["match", ["get", "code"], ...lc, primary] as unknown as ExpressionSpecification);
+          m.setPaintProperty("flagline-world", "line-width", 1.4);
+          m.setPaintProperty("flagline-world", "line-opacity", ["match", ["get", "code"], ...flagOp, 0] as unknown as ExpressionSpecification);
+        }
+      }
+
       // 선택(여러 곳 선택 모드) + 현재 지역 테두리
       const sel = pick ? selected : [];
       const focus = region && !childLayerUrl(region) ? [region] : [];
-      m.setFilter(`sel-${l.key}`, ["in", ["get", "code"], ["literal", [...sel, ...focus]]]);
-      m.setPaintProperty(`sel-${l.key}`, "line-color", ["case", ["in", ["get", "code"], ["literal", sel]], primary, ink]);
-      m.setPaintProperty(`sel-${l.key}`, "line-width", ["case", ["in", ["get", "code"], ["literal", sel]], 3, 2]);
+      m.setFilter(`sel-${l.key}`, ["in", ["get", "code"], lit([...sel, ...focus])]);
+      m.setPaintProperty(`sel-${l.key}`, "line-color", ["case", ["in", ["get", "code"], lit(sel)], primary, ink]);
+      m.setPaintProperty(`sel-${l.key}`, "line-width", ["case", ["in", ["get", "code"], lit(sel)], 3, 2]);
       m.setPaintProperty(`sel-${l.key}`, "line-dasharray", [1, 0]);
     });
   }

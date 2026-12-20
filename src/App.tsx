@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import MapView from "./map/MapView";
+import MapView, { countryColor, STEP_OPACITY } from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
-import { childLayerUrl, geoVersion, getRegion, loadIndex } from "./geo/regions";
+import { childLayerUrl, geoVersion, getRegion, loadIndex, pathOf } from "./geo/regions";
 import { go, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, CountUp, Gear, MapIcon, Plus, Seal } from "./ui/bits";
@@ -48,7 +48,7 @@ function useTheme() {
   // 지도가 첫 렌더에서 CSS 변수를 읽으므로 렌더 중에 바로 반영
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#1c1916" : "#f4ede0");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17171c" : "#ffffff");
   }, [theme]);
   return theme;
 }
@@ -95,8 +95,10 @@ function Main() {
     return { countries, sido, trips: all.filter((t) => t.status === "confirmed").length };
   }, [visits, all]);
 
+  const legendColor = (region && countryColor(pathOf(region)[0])) || "var(--primary)";
+
   const tabH = 60;
-  const bottomInset = showSheet ? sheetH : picking ? 150 : 90;
+  const bottomInset = showSheet ? sheetH : picking ? 150 : 150;
 
   const onTap = useCallback(
     (code: string, o: { drillable: boolean; inFocus: boolean }) => {
@@ -128,7 +130,7 @@ function Main() {
         pick={picking}
         selected={draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []}
         bottomInset={bottomInset}
-        topInset={picking ? 110 : 150}
+        topInset={picking ? 110 : 70}
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
@@ -136,24 +138,9 @@ function Main() {
         onPin={(id) => go({ trip: id })}
       />
 
-      {/* 상단: 브레드크럼 + 요약 */}
+      {/* 상단: 브레드크럼만 */}
       <header className="top">
         <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
-        {!picking && (
-          <div className="stats card">
-            <Stat n={stats.countries} label="나라" />
-            <Stat n={stats.sido} label="시·도" />
-            <Stat n={stats.trips} label="여행" />
-            <Seal size={40} className="stats-seal" />
-          </div>
-        )}
-        {!picking && (
-          <div className="legend card" aria-label="방문 횟수 범례">
-            {["1", "2", "3–4", "5+"].map((l, i) => (
-              <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>
-            ))}
-          </div>
-        )}
       </header>
 
       {/* 빈 화면 안내 */}
@@ -161,7 +148,7 @@ function Main() {
         <div className="empty card">
           <Seal size={56} />
           <h2 className="serif">아직 칠해진 곳이 없어요</h2>
-          <p className="muted">다녀온 곳을 기록하면 그 동네부터 나라까지 지도가 테라코타색으로 물들어요.</p>
+          <p className="muted">다녀온 곳을 기록하면 세계 지도엔 국기가, 나라 안에선 그 나라 색이 칠해져요.</p>
           <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>
         </div>
       )}
@@ -170,9 +157,23 @@ function Main() {
         <WhoAmI />
       )}
 
-      {/* ＋ 기록 */}
+      {/* 아래: 요약 + 범례 + ＋기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
-        <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={20} /> 기록</button>
+        <div className="dock">
+          <div className="dock-card card">
+            <div className="dock-stats">
+              <Stat n={stats.countries} label="나라" />
+              <Stat n={stats.sido} label="시·도" />
+              <Stat n={stats.trips} label="여행" />
+            </div>
+            <div className="legend" aria-label="방문 횟수 범례">
+              {["1", "2", "3–4", "5+"].map((l, i) => (
+                <span key={l}><i style={{ background: legendColor, opacity: STEP_OPACITY[i + 1] }} />{l}</span>
+              ))}
+            </div>
+          </div>
+          <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={20} /> 기록</button>
+        </div>
       )}
 
       {showSheet && (
@@ -211,7 +212,7 @@ function Main() {
 function Stat({ n, label }: { n: number; label: string }) {
   return (
     <div className="stat">
-      <b className="serif"><CountUp value={n} /></b>
+      <b><CountUp value={n} /></b>
       <span>{label}</span>
     </div>
   );

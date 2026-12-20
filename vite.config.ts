@@ -20,8 +20,8 @@ export default defineConfig({
         scope: "./",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#f4ede0",
-        theme_color: "#f4ede0",
+        background_color: "#ffffff",
+        theme_color: "#ffffff",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -33,7 +33,7 @@ export default defineConfig({
         // 글꼴은 글자 묶음별로 쪼개져 있어서 쓰는 것만 받아 두기(아래 runtimeCaching)
         globPatterns: ["**/*.{js,css,html,svg,png}", "geo/**/*.json"],
         // HEIC 변환기, 해외 광역 경계·도시 목록은 쓸 때 받아서 보관 (아래 runtimeCaching)
-        globIgnores: ["**/heic2any*", "geo/world/a1/**", "geo/world/cities.json"],
+        globIgnores: ["**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "flags/**"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
@@ -47,6 +47,11 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.includes("/geo/world/"),
             handler: "StaleWhileRevalidate",
             options: { cacheName: "geo-world", expiration: { maxEntries: 300 } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes("/flags/"),
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "flags", expiration: { maxEntries: 300 } },
           },
           {
             urlPattern: ({ url }) => url.pathname.includes("heic2any"),

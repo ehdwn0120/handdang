@@ -2,7 +2,7 @@
 .map-label {
   text-shadow: 0 0 2px var(--card), 0 0 3px var(--card), 0 0 6px var(--card);
   pointer-events: none;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 12px;
   font-weight: 700;
   color: var(--ink);
@@ -13,4 +13,4 @@
 .map-label.selected::before { content: "✓ "; }
 .map-label.is-hidden { visibility: hidden; }
 .map-pin { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
-.map-pin span { order: -1; font-size: 11.5px; font-weight: 700; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; margin-bottom: 2px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.map-pin span { order: -1; font-size: 11.5px; font-weight: 700; color: var(--ink); background: var(--card); border-radius: 8px; padding: 2px 7px; box-shadow: 0 1px 4px rgba(0,0,0,.12); margin-bottom: 2px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
