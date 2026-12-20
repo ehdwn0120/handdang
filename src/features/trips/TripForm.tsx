@@ -8,6 +8,7 @@ import { fmtRange } from "../../lib/store";
 import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
+import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
 import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
 import { getRegion, levelLabel, loadCities, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
@@ -23,6 +24,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [q, setQ] = useState("");
   const [yt, setYt] = useState("");
   const [ytMsg, setYtMsg] = useState<string | null>(null);
+  const [blog, setBlog] = useState("");
+  const [blogMsg, setBlogMsg] = useState<string | null>(null);
   const [tagText, setTagText] = useState("");
   const [saving, setSaving] = useState(false);
   const [hits, setHits] = useState<PoiHit[]>([]);
@@ -98,6 +101,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         regionCodes: t.places.filter((p) => !p.poi).map((p) => p.regionCode),
         pois: t.places.filter((p) => p.poi).map((p) => ({ name: p.name, regionCode: p.regionCode, lat: p.lat, lng: p.lng, poi: p.poi! })),
         youtube: t.media.filter((m) => m.kind === "youtube").map((m) => ({ id: m.youtubeId!, start: m.startSeconds, url: m.url, title: m.title })),
+        blogs: t.media.filter((m) => m.kind === "blog").map((m) => ({ url: m.url, title: m.title })),
         photos: t.media.filter((m) => m.kind === "photo").map((m) => ({
           id: m.id, width: m.width ?? 0, height: m.height ?? 0, bytes: m.bytes ?? 0, takenAt: m.takenAt ?? null, lat: m.lat ?? null, lng: m.lng ?? null,
         })),
@@ -184,6 +188,18 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       if (code && !have.has(code)) found.add(code);
     }
     if (found.size) setPhotoRegions((x) => [...new Set([...x, ...found])]);
+  }
+
+  function addBlog(text: string) {
+    setBlog("");
+    setBlogMsg(null);
+    const urls = parseBlog(text);
+    if (!urls.length) { setBlogMsg("블로그 주소를 못 찾았어요. 주소 전체를 붙여 넣어 주세요."); return; }
+    const cur = useDraft.getState().draft!;
+    const have = cur.blogs ?? [];
+    const add = urls.filter((u) => !have.some((b) => b.url === u)).map((u) => ({ url: u, title: "" }));
+    if (!add.length) { setBlogMsg("이미 넣은 링크예요"); return; }
+    patch({ blogs: [...have, ...add] });
   }
 
   async function addYoutube(text: string) {
@@ -415,6 +431,34 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
             onBlur={() => yt && addYoutube(yt)}
           />
           {ytMsg && <p className="hint" role="status">{ytMsg}</p>}
+        </div>
+
+        {/* 블로그 */}
+        <div className="field" style={{ marginTop: 18 }}>
+          <span>블로그 글</span>
+          {(draft.blogs ?? []).map((b) => (
+            <div key={b.url} className="blog-row">
+              <span className="blog-ico" aria-hidden="true">{blogSite(b.url) === "네이버 블로그" ? "N" : "B"}</span>
+              <input
+                className="input"
+                value={b.title}
+                placeholder={`${blogSite(b.url)}${blogAuthor(b.url) ? ` · ${blogAuthor(b.url)}` : ""} (제목을 써 두면 좋아요)`}
+                onChange={(e) => patch({ blogs: (draft.blogs ?? []).map((x) => (x.url === b.url ? { ...x, title: e.target.value } : x)) })}
+              />
+              <button className="icon-btn" aria-label="링크 빼기" onClick={() => patch({ blogs: (draft.blogs ?? []).filter((x) => x.url !== b.url) })}><X size={18} /></button>
+            </div>
+          ))}
+          <input
+            className="input"
+            value={blog}
+            inputMode="url"
+            placeholder="링크 붙여넣기 (네이버 블로그, 티스토리…)"
+            onChange={(e) => setBlog(e.target.value)}
+            onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); addBlog(t); } }}
+            onKeyDown={(e) => e.key === "Enter" && addBlog(blog)}
+            onBlur={() => blog && addBlog(blog)}
+          />
+          {blogMsg && <p className="hint" role="status">{blogMsg}</p>}
         </div>
 
         {/* 사진 */}

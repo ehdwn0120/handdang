@@ -31,7 +31,7 @@ type DraftState = {
 };
 
 export const emptyDraft = (): Draft => ({
-  title: "", startDate: today(), endDate: null, memo: "", tags: [], regionCodes: [], pois: [], youtube: [], photos: [],
+  title: "", startDate: today(), endDate: null, memo: "", tags: [], regionCodes: [], pois: [], youtube: [], blogs: [], photos: [],
 });
 
 export const useDraft = create<DraftState>((set) => ({

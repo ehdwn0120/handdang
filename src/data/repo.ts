@@ -74,6 +74,7 @@ export type TripInput = {
   regionCodes: string[]; // 지역만 고른 장소
   pois: DraftPoi[]; // 가게·장소 검색으로 고른 곳
   youtube: { id: string; start: number | null; url: string; title: string }[];
+  blogs?: { url: string; title: string }[];
   photos: DraftPhoto[];
 };
 
@@ -128,6 +129,21 @@ export async function saveTrip(input: TripInput): Promise<string> {
         id: ex?.id ?? uid(), tripId: id, placeId: null, kind: "youtube", url: y.url, youtubeId: y.id,
         startSeconds: y.start, title: y.title, description: ex?.description ?? "",
         thumbnailUrl: `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`, sort: i, updatedAt: now, deletedAt: null,
+      });
+    }
+
+    // 블로그 링크
+    const oldBlogs = (await db.media.where("tripId").equals(id).toArray()).filter((m) => !m.deletedAt && m.kind === "blog");
+    const blogs = input.blogs ?? [];
+    const keepB = new Set(blogs.map((b) => b.url));
+    for (const m of oldBlogs) if (!keepB.has(m.url)) await db.media.update(m.id, { deletedAt: now, updatedAt: now });
+    const byUrl = new Map(oldBlogs.map((m) => [m.url, m]));
+    for (const [i, b] of blogs.entries()) {
+      const ex = byUrl.get(b.url);
+      await db.media.put({
+        id: ex?.id ?? uid(), tripId: id, placeId: null, kind: "blog", url: b.url, youtubeId: null,
+        startSeconds: null, title: b.title, description: ex?.description ?? "",
+        thumbnailUrl: null, sort: i, updatedAt: now, deletedAt: null,
       });
     }
 

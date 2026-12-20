@@ -1,3 +1,4 @@
+import { blogAuthor, blogSite } from "../../lib/blog";
 import type { TripFull } from "../../data/repo";
 import { useState } from "react";
 import { addPhotos, deleteTrip, removePhoto } from "../../data/repo";
@@ -16,6 +17,7 @@ export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
   const [editPhotos, setEditPhotos] = useState(false);
   if (!trip) return null;
   const videos = trip.media.filter((m) => m.kind === "youtube" && m.youtubeId);
+  const blogs = trip.media.filter((m) => m.kind === "blog" && m.url);
   const photos = trip.media.filter((m) => m.kind === "photo");
   return (
     <article className="page paper" aria-label={trip.title}>
@@ -49,6 +51,22 @@ export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
           <>
             <div className="section-label">영상</div>
             {videos.map((v) => <YouTube key={v.id} id={v.youtubeId!} start={v.startSeconds} title={v.title} />)}
+          </>
+        )}
+
+        {blogs.length > 0 && (
+          <>
+            <div className="section-label">블로그</div>
+            {blogs.map((b) => (
+              <a key={b.id} className="blog-card" href={b.url} target="_blank" rel="noopener noreferrer">
+                <span className="blog-ico" aria-hidden="true">{blogSite(b.url) === "네이버 블로그" ? "N" : "B"}</span>
+                <span className="blog-body">
+                  <b>{b.title || `${blogSite(b.url)} 글`}</b>
+                  <span className="muted">{blogSite(b.url)}{blogAuthor(b.url) && ` · ${blogAuthor(b.url)}`}</span>
+                </span>
+                <span className="blog-go" aria-hidden="true">›</span>
+              </a>
+            ))}
           </>
         )}
 
