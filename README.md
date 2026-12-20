@@ -26,7 +26,7 @@ npm run build:geo  # admdongkor 최신 시점 + Natural Earth → public/geo/
 | 1 | 세계 › 한국 시도 › 시군구 › 읍면동 드릴다운, 음영 4단계, 여행 기록(유튜브, 지도에서 여러 곳 선택), 타임라인, JSON 내보내기/가져오기 — **이 기기 안에만 저장** | 완료 |
 | 2 | Supabase 동기화(두 휴대폰, 오프라인 쓰기 후 자동 업로드), 로그인(이메일 숫자 코드), 사진(HEIC 변환·압축·EXIF 날짜/위치 제안), PWA 설치(안드로이드 버튼, 아이폰·카카오톡 안내) | 코드 완료 · Supabase 연결 대기 ([설정 방법](docs/SUPABASE.md)) |
 | 3 | 지난 영상 일괄 등록 + 정리함, 네이버 블로그 카드, 장소 검색(카카오/Photon) | |
-| 4 | 해외 1차 행정구역 + 핀, 오프라인 쓰기, 마감 | |
+| 4 | 해외 1차 행정구역 + 핀(완료), 오프라인 쓰기(2단계에 포함), 마감 | 일부 완료 |
 
 ## 구조
 
@@ -39,6 +39,7 @@ npm run build:geo  # admdongkor 최신 시점 + Natural Earth → public/geo/
 
 ## 데이터 출처
 
+- 해외 1차 행정구역(일본 현·미국 주 등)과 도시 한국어 이름: [Natural Earth](https://www.naturalearthdata.com/) admin-1, populated places
 - 한국 행정동 경계: [vuski/admdongkor](https://github.com/vuski/admdongkor) (최신 시점, EPSG:4326)
 - 세계 국가 경계: [Natural Earth](https://www.naturalearthdata.com/) (퍼블릭 도메인)
 - 동 단계 배경 길: [OpenFreeMap](https://openfreemap.org/) (© OpenMapTiles © OpenStreetMap 기여자). 연결이 안 되면 경계만으로 동작

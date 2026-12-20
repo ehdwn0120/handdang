@@ -59,12 +59,20 @@ type PhotonFeature = {
   geometry: { coordinates: [number, number] };
   properties: {
     osm_id: number; osm_type: string; osm_key: string; osm_value: string; name?: string;
-    countrycode?: string; country?: string; state?: string; city?: string; district?: string; street?: string; housenumber?: string;
+    countrycode?: string; country?: string; state?: string; city?: string; district?: string; locality?: string; street?: string; housenumber?: string;
   };
 };
 
-export async function searchPhoton(q: string, signal?: AbortSignal): Promise<PoiHit[]> {
-  const r = await fetch(`https://photon.komoot.io/api/?limit=10&q=${encodeURIComponent(q)}`, { signal });
+/** bias: 이미 고른 해외 지역 중심 [lng, lat] — 그 근처 결과가 먼저 나옴 */
+export async function searchPhoton(q: string, signal?: AbortSignal, bias?: [number, number] | null): Promise<PoiHit[]> {
+  const b = bias ? `&lon=${bias[0]}&lat=${bias[1]}&location_bias_scale=0.3` : "";
+  const url = `https://photon.komoot.io/api/?limit=10&lang=en${b}&q=${encodeURIComponent(q)}`;
+  // 가끔 연결이 끊기거나 잠깐 막힘 → 한 번만 다시
+  const r = await fetch(url, { signal }).catch(async (e) => {
+    if (signal?.aborted) throw e;
+    await new Promise((res) => setTimeout(res, 700));
+    return fetch(url, { signal });
+  });
   if (!r.ok) return [];
   const j: { features: PhotonFeature[] } = await r.json();
   return j.features
@@ -78,7 +86,8 @@ export async function searchPhoton(q: string, signal?: AbortSignal): Promise<Poi
         lat: f.geometry.coordinates[1],
         lng: f.geometry.coordinates[0],
         country: p.countrycode!,
-        caption: `${osmLabel(p.osm_key, p.osm_value)} · ${where}`,
+        // 같은 이름 지점이 여럿이면 구별되게 동네·거리까지
+        caption: `${osmLabel(p.osm_key, p.osm_value)} · ${[p.street, p.district ?? p.locality, p.city ?? p.state].filter(Boolean).join(", ") || where}`,
         poi: {
           source: "osm" as const, id: `${p.osm_type}${p.osm_id}`, address: addr,
           category: osmLabel(p.osm_key, p.osm_value), phone: "",

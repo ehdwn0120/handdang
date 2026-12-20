@@ -1,5 +1,5 @@
 import type { TripFull, Visit } from "../data/repo";
-import { getRegion, levelLabel, regionCaption } from "../geo/regions";
+import { childLayerUrl, getRegion, levelLabel, regionCaption } from "../geo/regions";
 import { fmtDate } from "../lib/store";
 import { go } from "../lib/router";
 import Sheet, { type Snap } from "../ui/Sheet";
@@ -46,7 +46,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
       </button>
       {list.length === 0 ? (
         <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 14 }}>
-          {r.level < 3 && code.startsWith("KR") ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}
+          {childLayerUrl(code) ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}
         </p>
       ) : (
         list.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)

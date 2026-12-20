@@ -8,7 +8,8 @@ import { fmtRange } from "../../lib/store";
 import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
-import { getRegion, levelLabel, pathOf, regionCaption, searchRegions } from "../../geo/regions";
+import { getRegion, levelLabel, loadCities, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
+import { romajiCandidates } from "../../lib/romaji";
 import { Back, Layers, Pin, Search, X } from "../../ui/bits";
 import "./form.css";
 
@@ -30,9 +31,17 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [photoDays, setPhotoDays] = useState<[string, string] | null>(null);
   const [lb, setLb] = useState<number | null>(null);
 
-  useEffect(() => { preloadKakao(); }, []);
+  const [citiesReady, setCitiesReady] = useState(false);
+  useEffect(() => { preloadKakao(); loadCities().then(() => setCitiesReady(true)); }, []);
+
+  // 해외 검색은 이미 고른 해외 지역 근처를 먼저 (예: 후쿠오카현을 골랐으면 '이치란'은 후쿠오카 지점부터)
+  const biasCode = draft ? [...draft.pois.map((x) => x.regionCode), ...draft.regionCodes].reverse().find((c) => !c.startsWith("KR")) ?? (initialRegion && !initialRegion.startsWith("KR") ? initialRegion : null) : null;
+  const bias = biasCode ? getRegion(biasCode)?.center ?? null : null;
+  const biasKey = bias?.join(",") ?? "";
+  const romaji = useMemo(() => romajiCandidates(q), [q]);
 
   // 가게·장소 검색 (입력 멈추고 0.35초 뒤)
+  //  국내: 카카오 / 해외: Photon. 한글로 쓰면 로마자로 바꿔서도 찾음 (하카타 → hakata)
   useEffect(() => {
     const term = q.trim();
     setHits([]);
@@ -40,14 +49,26 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     const ac = new AbortController();
     const t = setTimeout(async () => {
       setHitsBusy(true);
-      const [kr, world] = await Promise.all([
+      const terms = romaji.length ? romaji : [term];
+      const [kr, ...world] = await Promise.all([
         hasKakao ? searchKakao(term).catch(() => []) : Promise.resolve([]),
-        searchPhoton(term, ac.signal).catch(() => []),
+        ...terms.map((x) => searchPhoton(x, ac.signal, bias).catch(() => [])),
       ]);
-      if (!ac.signal.aborted) { setHits([...kr, ...world]); setHitsBusy(false); }
+      if (ac.signal.aborted) return;
+      const seen = new Set<string>();
+      // 같은 곳이 여러 번(역 노선별 등) 나오면 하나로: id 또는 이름+약 200m 이내
+      const abroad = world.flat().filter((h) => {
+        const k2 = `${h.name}|${h.lat.toFixed(3)}|${h.lng.toFixed(3)}`;
+        if (seen.has(h.poi.id) || seen.has(k2)) return false;
+        seen.add(h.poi.id); seen.add(k2);
+        return true;
+      });
+      setHits([...kr, ...abroad]);
+      setHitsBusy(false);
     }, 350);
     return () => { clearTimeout(t); ac.abort(); setHitsBusy(false); };
-  }, [q]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, biasKey]);
 
   // 폼 열 때 초안 준비 (지도 선택 모드를 다녀와도 유지)
   useEffect(() => {
@@ -75,10 +96,18 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   }, [editId, trips.length]);
 
   const results = useMemo(() => (q.trim().length >= 1 ? searchRegions(q) : []), [q]);
+  const cityHits = useMemo(() => (citiesReady ? searchCities(q) : []), [q, citiesReady]);
   if (!draft) return null;
   const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
   const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
   const placeCount = draft.regionCodes.length + draft.pois.length;
+
+  function addCity(c: City) {
+    return addPoi({
+      name: c.name, lat: c.lat, lng: c.lng, country: c.country, caption: "",
+      poi: { source: "city", id: `${c.country}:${c.en}`, address: "", category: "도시", phone: "", url: "" },
+    });
+  }
 
   async function addPoi(h: PoiHit) {
     setPlaceMsg(null);
@@ -198,7 +227,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               enterKeyHint="search"
             />
           </div>
-          {(results.length > 0 || hits.length > 0 || hitsBusy) && (
+          {(results.length > 0 || cityHits.length > 0 || hits.length > 0 || hitsBusy) && (
             <ul className="results" role="listbox">
               {results.length > 0 && <li className="results-head">동네·지역</li>}
               {results.map((r) => {
@@ -212,7 +241,20 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   </li>
                 );
               })}
-              {(hits.length > 0 || hitsBusy) && <li className="results-head">가게·장소 {hitsBusy && <span className="muted">찾는 중…</span>}</li>}
+              {cityHits.length > 0 && <li className="results-head">해외 도시</li>}
+              {cityHits.map((c) => (
+                <li key={c.country + c.en}>
+                  <button role="option" aria-selected={false} onClick={() => addCity(c)}>
+                    <b>{c.name}</b> <span className="muted">{getRegion(c.country)?.name} · {c.en}</span>
+                  </button>
+                </li>
+              ))}
+              {(hits.length > 0 || hitsBusy) && (
+                <li className="results-head">
+                  가게·장소 {hitsBusy && <span className="muted">찾는 중…</span>}
+                  {!hitsBusy && romaji.length > 0 && hits.some((h) => h.country !== "KR") && <span className="muted"> · 해외는 '{romaji[0]}'로도 찾았어요</span>}
+                </li>
+              )}
               {hits.map((h) => (
                 <li key={h.poi.source + h.poi.id}>
                   <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
@@ -221,7 +263,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                       <b>{h.name}</b>
                       <span className="muted poi-cap">{h.caption}</span>
                     </span>
-                    <span className="poi-src">{h.poi.source === "kakao" ? "카카오" : "OSM"}</span>
+                    <span className="poi-src">{h.poi.source === "kakao" ? "카카오" : getRegion(h.country)?.name ?? "해외"}</span>
                   </button>
                 </li>
               ))}

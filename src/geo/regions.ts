@@ -11,7 +11,7 @@ export type Region = {
   center: [number, number];
 };
 
-type Raw = { n: string; p: string | null; l: number; b: number[]; c: number[] };
+type Raw = { n: string; p: string | null; l: number; b: number[]; c: number[]; a?: 1 };
 
 const base = import.meta.env.BASE_URL;
 let index: Record<string, Raw> | null = null;
@@ -43,11 +43,12 @@ export function pathOf(code: string): string[] {
   return out;
 }
 
-/** 하위 행정구역 파일이 있는지 (현재: 한국만 드릴다운, 해외 1차는 4단계) */
+/** 하위 행정구역 파일 (한국: 시도·시군구·동, 해외: 1차 행정구역) */
 export function childLayerUrl(code: string): string | null {
   if (code === "KR") return `${base}geo/kr/sido.json`;
   if (/^KR-\d{2}$/.test(code)) return `${base}geo/kr/sgg/${code}.json`;
   if (/^KR-\d{5}$/.test(code)) return `${base}geo/kr/emd/${code}.json`;
+  if (index?.[code]?.a) return `${base}geo/world/a1/${code}.json`; // 해외: 나라 → 1차 행정구역(일본 현 등)
   return null;
 }
 
@@ -60,7 +61,7 @@ export function loadGeo(url: string): Promise<FeatureCollection> {
 }
 
 export function levelLabel(code: string): string {
-  if (!code.startsWith("KR")) return code.includes("-") ? "1차 행정구역" : "나라";
+  if (!code.startsWith("KR")) return code.includes("-") ? "광역 지역" : "나라";
   if (code === "KR") return "나라";
   const d = code.slice(3).length;
   return d === 2 ? "시·도" : d === 5 ? "시·군·구" : "읍·면·동";
@@ -73,7 +74,7 @@ export function searchRegions(q: string, limit = 12): Region[] {
   if (!s) return [];
   const hits: { r: Region; score: number }[] = [];
   for (const [code, r] of Object.entries(index)) {
-    const name = r.n.replace(/\s+/g, "");
+    const name = (r.n ?? "").replace(/\s+/g, "");
     const i = name.indexOf(s);
     if (i < 0) continue;
     const reg = getRegion(code)!;
@@ -86,4 +87,29 @@ export function searchRegions(q: string, limit = 12): Region[] {
 export function regionCaption(code: string): string {
   const p = pathOf(code).slice(0, -1).filter((c) => c !== "KR");
   return p.map((c) => getRegion(c)?.name).filter(Boolean).join(" ");
+}
+
+// ───────── 해외 도시 (한국어 이름) ─────────
+export type City = { name: string; en: string; country: string; lng: number; lat: number };
+let cities: City[] | null = null;
+let citiesP: Promise<City[]> | null = null;
+export function loadCities(): Promise<City[]> {
+  citiesP ??= fetch(`${base}geo/world/cities.json`)
+    .then((r) => r.json())
+    .then((rows: [string, string, string, number, number][]) => (cities = rows.map(([name, en, country, lng, lat]) => ({ name, en, country, lng, lat }))))
+    .catch(() => (cities = []));
+  return citiesP;
+}
+/** "삿포로", "오사카", "hakone" → 도시 목록 (인구 많은 순) */
+export function searchCities(q: string, limit = 6): City[] {
+  if (!cities) return [];
+  const s = q.replace(/\s+/g, "").toLowerCase();
+  if (s.length < 2) return [];
+  const out: City[] = [];
+  for (const c of cities) {
+    const ko = c.name.replace(/\s+/g, "");
+    if (ko.startsWith(s) || ko.replace(/시$/, "") === s || c.en.toLowerCase().startsWith(s)) out.push(c);
+    if (out.length >= limit) break;
+  }
+  return out;
 }

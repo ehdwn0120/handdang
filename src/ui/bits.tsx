@@ -21,9 +21,10 @@ export function Seal({ size = 40, className = "" }: { size?: number; className?:
 
 export function Breadcrumb({ code, onGo }: { code: string | null; onGo: (c: string | null) => void }) {
   const path = code ? pathOf(code) : [];
+  if (!code) return null; // 세계 첫 화면에선 안 보임 (들어가면 '세계'로 돌아가는 버튼이 됨)
   return (
     <nav className="crumb" aria-label="현재 위치">
-      <button onClick={() => onGo(null)} className={!code ? "here" : ""}>세계</button>
+      <button onClick={() => onGo(null)}>세계</button>
       {path.map((c, i) => (
         <span key={c}>
           <Chevron />

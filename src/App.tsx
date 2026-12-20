@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import MapView from "./map/MapView";
-import { computeVisits, useAllTrips } from "./data/repo";
+import { computeVisits, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex } from "./geo/regions";
 import { go, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
@@ -23,7 +23,7 @@ export default function App() {
   useTheme();
   const [ready, setReady] = useState(false);
   const session = useSession();
-  useEffect(() => { loadIndex().then(() => setReady(true)); }, []);
+  useEffect(() => { loadIndex().then(() => { setReady(true); void relocateOverseas(); }); }, []);
   const uid = session?.user.id;
   useEffect(() => {
     if (!uid) return;
@@ -225,7 +225,7 @@ function PickBar({ region, selected }: { region: string | null; selected: string
   return (
     <div className="pickbar card" role="region" aria-label="여러 곳 선택">
       <p className="pick-help">
-        {r && r.level < 3 && region!.startsWith("KR") ? "지역을 눌러 들어가고, 동을 눌러 선택해요" : "다녀온 곳을 모두 눌러 주세요"}
+        {region && childLayerUrl(region) ? "지역을 눌러 들어가고, 가장 작은 지역을 눌러 선택해요" : "다녀온 곳을 모두 눌러 주세요"}
       </p>
       <div className="pick-chips">
         {selected.length === 0 ? <span className="muted">아직 고른 곳이 없어요</span> :

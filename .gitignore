@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 .geo-cache
+
+# 테스트 스크린샷
+/*.png

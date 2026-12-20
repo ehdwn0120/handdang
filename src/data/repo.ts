@@ -1,6 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, type Media, type Place, type Poi, type Trip } from "./db";
-import { pathOf, getRegion } from "../geo/regions";
+import { pathOf, getRegion, childLayerUrl } from "../geo/regions";
+import { locate } from "../geo/locate";
 
 export type TripFull = Trip & { places: Place[]; media: Media[] };
 
@@ -216,4 +217,17 @@ export async function importJSON(file: File): Promise<number> {
     }
   });
   return (j.trips ?? []).length;
+}
+
+/** 예전엔 해외 장소가 나라(예: 일본) 단위였음 → 좌표가 있으면 광역 지역(예: 후쿠오카현)으로 옮김. 매번 실행해도 안전 */
+export async function relocateOverseas() {
+  const all = await db.places.toArray();
+  const now = Date.now();
+  for (const p of all) {
+    if (p.deletedAt || p.lat == null || p.lng == null) continue;
+    const r = getRegion(p.regionCode);
+    if (!r || r.level !== 0 || p.regionCode === "KR" || !childLayerUrl(p.regionCode)) continue;
+    const code = await locate(p.lng, p.lat, p.regionCode).catch(() => null);
+    if (code && code !== p.regionCode) await db.places.update(p.id, { regionCode: code, regionPath: pathOf(code), updatedAt: now });
+  }
 }

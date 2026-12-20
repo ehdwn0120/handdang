@@ -1,6 +1,6 @@
 // 좌표 → 가장 깊은 지역 코드 (point-in-polygon)
 //  한국: 시도 → 시군구 → 행정동 순서로 필요한 파일만 불러와 판별
-//  해외: 지금은 나라 단위 (1차 행정구역은 4단계)
+//  해외: 나라 → 1차 행정구역 (일본 현, 미국 주 …)
 import booleanPointInPolygon from "@turf/boolean-point-in-polygon";
 import type { Feature, FeatureCollection, Polygon, MultiPolygon } from "geojson";
 import { childLayerUrl, getRegion, loadGeo, WORLD_URL } from "./regions";
@@ -27,8 +27,8 @@ function hit(fc: FeatureCollection, lng: number, lat: number): string | null {
 export async function locate(lng: number, lat: number, country: string | null): Promise<string | null> {
   if (!country) country = hit(await loadGeo(WORLD_URL), lng, lat);
   if (!country) return null;
-  if (country !== "KR") return getRegion(country) ? country : null;
-  let code = "KR";
+  if (!getRegion(country)) return null;
+  let code = country;
   for (;;) {
     const url = childLayerUrl(code);
     if (!url) return code;

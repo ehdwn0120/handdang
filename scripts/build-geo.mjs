@@ -11,8 +11,10 @@ const OUT = path.resolve("public/geo");
 const CACHE = path.resolve(".geo-cache");
 await mkdir(CACHE, { recursive: true });
 
-const NE_ADMIN0 =
-  "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson";
+const NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/";
+const NE_ADMIN0 = NE + "ne_50m_admin_0_countries.geojson";
+const NE_ADMIN1 = NE + "ne_10m_admin_1_states_provinces.geojson"; // 해외 1차 행정구역 (일본 현, 미국 주 …), 한국어 이름 포함
+const NE_PLACES = NE + "ne_10m_populated_places.geojson"; // 해외 도시 이름(한국어) 검색용
 
 async function cached(name, fetcher) {
   const p = path.join(CACHE, name);
@@ -75,6 +77,47 @@ for (const f of world.features) {
   index[code] = { n: name, p: null, l: 0, b: bbox(f.geometry), c: [f.properties.lx, f.properties.ly] };
 }
 await write("world/admin0.json", world);
+
+// ---------- 해외 1차 행정구역 (나라별 파일) ----------
+console.log("Natural Earth admin-1…");
+const hasHangul = (t) => typeof t === "string" && /[가-힣]/.test(t);
+const a1raw = await cached("ne_admin1_10m.json", () => fetch(NE_ADMIN1).then((r) => r.json()));
+const used = new Set();
+const a1 = {
+  type: "FeatureCollection",
+  features: a1raw.features
+    .filter((f) => f.properties.iso_a2 && f.properties.iso_a2 !== "KR" && index[f.properties.iso_a2])
+    .map((f) => {
+      const p = f.properties;
+      let code = /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(p.iso_3166_2 ?? "") ? p.iso_3166_2 : `${p.iso_a2}-N${p.adm1_code?.replace(/\W/g, "") ?? ""}`;
+      while (used.has(code)) code += "x";
+      used.add(code);
+      return { type: "Feature", properties: { code, name: hasHangul(p.name_ko) ? p.name_ko : p.name || p.name_en || p.gn_name || code, parent: p.iso_a2 }, geometry: f.geometry };
+    }),
+};
+const a1S = await simplify(a1, "15%", 0.0005);
+const byCountry = {};
+for (const f of a1S.features) {
+  if (!f.geometry) continue;
+  const { code, name, parent } = f.properties;
+  index[code] = { n: name, p: parent, l: 1, b: bbox(f.geometry), c: [f.properties.lx, f.properties.ly] };
+  (byCountry[parent] ??= []).push(f);
+}
+for (const [c, fs] of Object.entries(byCountry)) {
+  if (fs.length < 2) continue; // 하위가 하나뿐이면 나눌 의미 없음
+  index[c].a = 1; // 하위 파일 있음 표시
+  await write(`world/a1/${c}.json`, { type: "FeatureCollection", features: fs });
+}
+
+// ---------- 해외 도시 (한국어 이름 검색용) ----------
+const places = await cached("ne_places_full.json", () => fetch(NE_PLACES).then((r) => r.json()));
+const cities = places.features
+  .map((f) => f.properties)
+  .filter((p) => p.ISO_A2 && p.ISO_A2 !== "KR" && index[p.ISO_A2] && hasHangul(p.NAME_KO))
+  .sort((a, b) => (b.POP_MAX ?? 0) - (a.POP_MAX ?? 0))
+  .map((p) => [p.NAME_KO, p.NAME, p.ISO_A2, Math.round(p.LONGITUDE * 1e4) / 1e4, Math.round(p.LATITUDE * 1e4) / 1e4]);
+await write("world/cities.json", cities);
+console.log(`admin-1: ${a1S.features.length} (${Object.keys(byCountry).length} countries), cities: ${cities.length}`);
 
 // ---------- 한국 ----------
 const ver = adk.versions().at(-1);

@@ -34,7 +34,7 @@ export type Place = {
 };
 
 export type Poi = {
-  source: "kakao" | "google" | "osm";
+  source: "kakao" | "google" | "osm" | "city";
   id: string;
   address: string;
   category: string;
