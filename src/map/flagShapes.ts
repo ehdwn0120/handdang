@@ -17,13 +17,29 @@ function loadImg(src: string) {
   return new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
 }
 
-export function flagShape(iso: string, geom: GeoJSON.Geometry, stroke: string): Promise<Shape | null> {
+/** 가운데 원이 핵심인 국기 (원 지름 / 국기 높이) — 땅 안에 원이 온전히 들어가게 */
+const DISC: Record<string, number> = { JP: 0.6, BD: 0.6, PW: 0.6 };
+
+/** at: 땅 한가운데 점(라벨 위치) */
+export function flagShape(iso: string, geom: GeoJSON.Geometry, stroke: string, at: [number, number] | null): Promise<Shape | null> {
   const key = iso + stroke;
-  if (!cache.has(key)) cache.set(key, build(iso, geom, stroke).catch(() => null));
+  if (!cache.has(key)) cache.set(key, build(iso, geom, stroke, at).catch(() => null));
   return cache.get(key)!;
 }
 
-async function build(iso: string, geom: GeoJSON.Geometry, stroke: string): Promise<Shape | null> {
+/** 점에서 가장 가까운 해안선까지 거리 (메르카토르 단위) */
+function edgeDist(pt: number[], rings: number[][][]) {
+  let d = Infinity;
+  for (const r of rings) for (let i = 0; i < r.length - 1; i++) {
+    const [ax, ay] = r[i], [bx, by] = r[i + 1];
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    const t = L ? Math.max(0, Math.min(1, ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / L)) : 0;
+    d = Math.min(d, Math.hypot(pt[0] - ax - t * dx, pt[1] - ay - t * dy));
+  }
+  return d;
+}
+
+async function build(iso: string, geom: GeoJSON.Geometry, stroke: string, at: [number, number] | null): Promise<Shape | null> {
   let polys: number[][][][] = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
   if (!polys.length) return null;
   // 본토 기준. 멀리 떨어진 땅(알래스카·하와이, 날짜변경선 너머 등)은 그림에서 빼고 아래 단색 칠로 둠
@@ -56,9 +72,17 @@ async function build(iso: string, geom: GeoJSON.Geometry, stroke: string): Promi
   g.fillStyle = `rgb(${px[0]},${px[1]},${px[2]})`;
   g.fillRect(0, 0, cw, ch);
   const [mu0, mv0] = merc([mb[0], mb[3]]), [mu1, mv1] = merc([mb[2], mb[1]]);
-  const bx = (mu0 - u0) * S, by = (mv0 - v0) * S, bw = (mu1 - mu0) * S, bh = (mv1 - mv0) * S;
-  const k = Math.min(bw / fl.width, bh / fl.height) * 1.15;
-  g.drawImage(fl, bx + (bw - fl.width * k) / 2, by + (bh - fl.height * k) / 2, fl.width * k, fl.height * k);
+  const bw = (mu1 - mu0) * S, bh = (mv1 - mv0) * S;
+  // 국기 가운데를 땅 한가운데(라벨 점)에, 없으면 본토 범위 가운데에
+  const c = at ? merc(at) : [(mu0 + mu1) / 2, (mv0 + mv1) / 2];
+  const cx = (c[0] - u0) * S, cy = (c[1] - v0) * S;
+  let k = Math.min(bw / fl.width, bh / fl.height) * 1.1;
+  if (DISC[iso] && at) {
+    // 원 지름 ≈ 그 자리 땅 폭의 1.6배까지만 (좁은 섬에 원이 띠처럼 잘리지 않게)
+    const r = edgeDist(merc(at), main.map((ring) => ring.map(merc))) * S;
+    k = Math.min(k, (r * 2 * 1.6) / (DISC[iso] * fl.height));
+  }
+  g.drawImage(fl, cx - (fl.width * k) / 2, cy - (fl.height * k) / 2, fl.width * k, fl.height * k);
   g.restore();
   g.strokeStyle = stroke;
   g.lineWidth = Math.max(2, cw / 260);

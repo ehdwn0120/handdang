@@ -107,7 +107,7 @@ export default function MapView(p: Props) {
   const ready = useRef<Promise<void> | null>(null);
   const active = useRef<LayerSpec[]>([]);
   const labels = useRef<maplibregl.Marker[]>([]);
-  const worldGeo = useRef<Map<string, GeoJSON.Geometry>>(new Map());
+  const worldGeo = useRef<Map<string, { geom: GeoJSON.Geometry; at: [number, number] | null }>>(new Map());
   const flagLayers = useRef<Map<string, number>>(new Map()); // 레이어 id → 투명도
   const props = useRef(p);
   props.current = p;
@@ -190,7 +190,9 @@ export default function MapView(p: Props) {
       }
       for (const l of want) m.moveLayer(`sel-${l.key}`);
       active.current = want;
-      worldGeo.current = new Map(datas[0].features.map((f) => [f.properties!.code as string, f.geometry]));
+      worldGeo.current = new Map(datas[0].features.map((f) => [f.properties!.code as string, {
+        geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
+      }]));
       paint();
       placeLabels(want, datas);
       fly();
@@ -254,10 +256,10 @@ export default function MapView(p: Props) {
     for (const [code, op] of want) {
       const id = `flag-${code}`;
       if (m.getLayer(id)) { m.setPaintProperty(id, "raster-opacity", op); flagLayers.current.set(id, op); continue; }
-      const geom = worldGeo.current.get(code);
-      if (!geom) continue;
+      const w = worldGeo.current.get(code);
+      if (!w) continue;
       flagLayers.current.set(id, op);
-      void flagShape(code, geom, countryColor(code) ?? css("--primary")).then((sh) => {
+      void flagShape(code, w.geom, countryColor(code) ?? css("--primary"), w.at).then((sh) => {
         const cur = flagLayers.current.get(id);
         if (!sh || cur === undefined || m.getSource(id) || !m.getLayer("line-world")) return;
         m.addSource(id, { type: "image", url: sh.url, coordinates: sh.coordinates });
@@ -355,9 +357,8 @@ export default function MapView(p: Props) {
     labels.current = list.map((d) => {
       const div = document.createElement("div");
       const v = vis.get(d.code)?.visits ?? 0;
-      const b = getRegion(d.code)?.bbox;
-      // 세계 단계에서 작은 나라(한국·대만 등)는 국기 모양이 잘 안 보이니 동그란 국기 배지
-      if (isWorld && v > 0 && b && (b[2] - b[0]) * (b[3] - b[1]) < 120 && flagColors?.[d.code]) {
+      // 세계 단계에서 다녀온 나라는 동그란 국기 배지 + 방문 횟수
+      if (isWorld && v > 0 && flagColors?.[d.code]) {
         div.className = "map-badge";
         div.title = d.name;
         div.innerHTML = `<span class="mb-flag" style="background-image:url(flags/${d.code}.png)"><b>${v}</b></span>`;
@@ -373,12 +374,23 @@ export default function MapView(p: Props) {
   /** 겹치는 라벨 숨기기 (우선순위: 방문 많은 곳 → 큰 지역) */
   function declutter() {
     const placed: DOMRect[] = [];
+    const hits = (r: { left: number; right: number; top: number; bottom: number }) =>
+      placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top);
+    // 국기 배지는 겹치면 옆으로 살짝 비켜서 보여 줌 (그래도 겹치면 숨김)
+    const nudges: [number, number][] = [[0, 0], [26, -8], [-26, -8], [0, -28], [26, 18], [-26, 18], [0, 28]];
     for (const mk of labels.current) {
       const el = mk.getElement();
-      const r = el.getBoundingClientRect();
-      const hit = r.width === 0 || placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top);
-      el.classList.toggle("is-hidden", hit);
-      if (!hit) placed.push(r);
+      const off = mk.getOffset();
+      const r0 = el.getBoundingClientRect();
+      if (r0.width === 0) { el.classList.add("is-hidden"); continue; }
+      const tries = el.classList.contains("map-badge") ? nudges : [[0, 0] as [number, number]];
+      let ok: [number, number] | null = null;
+      for (const [dx, dy] of tries) {
+        const r = { left: r0.left - off.x + dx, right: r0.right - off.x + dx, top: r0.top - off.y + dy, bottom: r0.bottom - off.y + dy };
+        if (!hits(r)) { ok = [dx, dy]; placed.push(new DOMRect(r.left, r.top, r.right - r.left, r.bottom - r.top)); break; }
+      }
+      el.classList.toggle("is-hidden", !ok);
+      if (ok && (ok[0] !== off.x || ok[1] !== off.y)) mk.setOffset(ok);
     }
   }
   useEffect(() => {
