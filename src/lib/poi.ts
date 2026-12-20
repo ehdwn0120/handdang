@@ -59,7 +59,7 @@ type PhotonFeature = {
   geometry: { coordinates: [number, number] };
   properties: {
     osm_id: number; osm_type: string; osm_key: string; osm_value: string; name?: string;
-    countrycode?: string; country?: string; state?: string; city?: string; district?: string; locality?: string; street?: string; housenumber?: string;
+    countrycode?: string; country?: string; state?: string; city?: string; district?: string; locality?: string; street?: string; type?: string; housenumber?: string;
   };
 };
 
@@ -77,6 +77,8 @@ export async function searchPhoton(q: string, signal?: AbortSignal, bias?: [numb
   const j: { features: PhotonFeature[] } = await r.json();
   return j.features
     .filter((f) => f.properties.name && f.properties.countrycode && f.properties.countrycode !== "KR")
+    // 우편번호(예: 279-0031)는 장소 이름으로 쓸 수 없어서 뺌
+    .filter((f) => f.properties.osm_value !== "postcode" && f.properties.type !== "postcode" && !/^[\d\s-]+$/.test(f.properties.name!))
     .map((f) => {
       const p = f.properties;
       const where = [p.city ?? p.district, p.state, p.country].filter(Boolean).join(", ");
@@ -110,7 +112,7 @@ export async function searchNominatim(q: string): Promise<PoiHit[]> {
   if (!r.ok) return [];
   const j: NomItem[] = await r.json();
   return j
-    .filter((d) => d.address?.country_code && d.address.country_code !== "kr")
+    .filter((d) => d.address?.country_code && d.address.country_code !== "kr" && d.type !== "postcode" && !/^[\d\s-]+$/.test(d.name || ""))
     .map((d) => {
       const a = d.address!;
       const where = [a.city ?? a.town, a.state, a.country].filter(Boolean).join(", ");

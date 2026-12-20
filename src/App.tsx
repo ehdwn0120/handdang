@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import MapView from "./map/MapView";
-import { computeVisits, relocateOverseas, useAllTrips } from "./data/repo";
+import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex } from "./geo/regions";
 import { go, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
@@ -73,6 +73,14 @@ function Main() {
   const region = route.region && getRegion(route.region) ? route.region : null;
   const picking = route.pick && !!draft;
   const formOpen = !!route.edit;
+  // 기록 화면을 휴대폰 '뒤로'로 닫아도 쓰던 초안은 버림 (안 그러면 다음 새 기록에 이전 장소가 남음)
+  useEffect(() => {
+    if (route.edit) return;
+    const d = useDraft.getState().draft;
+    if (!d) return;
+    void dropDraftBlobs(d.photos.map((p) => p.id));
+    useDraft.getState().setDraft(null);
+  }, [route.edit]);
   const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen;
   const showTabs = !formOpen && !route.trip;
 
