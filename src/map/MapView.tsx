@@ -7,6 +7,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
 import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
+import { flagShape } from "./flagShapes";
 import "./map.css";
 
 type Props = {
@@ -30,8 +31,6 @@ const OFM = "https://tiles.openfreemap.org/planet";
 /* ---------- 국기 ---------- */
 let flagColors: Record<string, string> | null = null;
 const flagColorsReady = fetch("flags/colors.json").then((r) => r.json()).then((j) => { flagColors = j; }).catch(() => { flagColors = {}; });
-const flagState = new Map<string, "loading" | "ok" | "none">();
-
 /** 너무 어둡거나 밝은 대표색은 지도에서 잘 보이게 명도를 맞춤 */
 function tame(hex: string) {
   const n = parseInt(hex.slice(1), 16);
@@ -59,24 +58,6 @@ export function countryColor(iso: string | undefined | null): string | null {
   return c ? tame(c) : null;
 }
 export const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
-
-/** 국기 그림을 지도 무늬로 등록 (가장자리에 흰 여백을 둬서 타일이 이어 붙어도 구분됨) */
-function ensureFlag(m: MlMap, iso: string, done: () => void) {
-  if (flagState.has(iso)) return;
-  flagState.set(iso, "loading");
-  const img = new Image();
-  img.onload = () => {
-    const W = 104, H = 80, c = document.createElement("canvas");
-    c.width = W; c.height = H;
-    const g = c.getContext("2d")!;
-    g.drawImage(img, 4, 4, 96, 72);
-    if (!m.hasImage(`flag-${iso}`)) m.addImage(`flag-${iso}`, g.getImageData(0, 0, W, H), { pixelRatio: 3 });
-    flagState.set(iso, "ok");
-    done();
-  };
-  img.onerror = () => { flagState.set(iso, "none"); };
-  img.src = `flags/${iso}.png`;
-}
 
 function css(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -126,6 +107,8 @@ export default function MapView(p: Props) {
   const ready = useRef<Promise<void> | null>(null);
   const active = useRef<LayerSpec[]>([]);
   const labels = useRef<maplibregl.Marker[]>([]);
+  const worldGeo = useRef<Map<string, GeoJSON.Geometry>>(new Map());
+  const flagLayers = useRef<Map<string, number>>(new Map()); // 레이어 id → 투명도
   const props = useRef(p);
   props.current = p;
 
@@ -196,21 +179,18 @@ export default function MapView(p: Props) {
         if (m.getSource(`src-${l.key}`)) return;
         m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
-        if (l.key === "world") {
-          m.addLayer({ id: "flag-world", type: "fill", source: "src-world", paint: {}, filter: ["in", ["get", "code"], ["literal", [""]]] }, "ofm-water");
-          m.addLayer({ id: "flagline-world", type: "line", source: "src-world", paint: {}, filter: ["in", ["get", "code"], ["literal", [""]]] }, "ofm-water");
-        }
         m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} });
       });
       // 깊이 순서 유지
       for (const l of want) {
         m.moveLayer(`fill-${l.key}`, "ofm-water");
-        if (l.key === "world") { m.moveLayer("flag-world", "ofm-water"); m.moveLayer("flagline-world", "ofm-water"); }
+        if (l.key === "world") for (const id of flagLayers.current.keys()) m.moveLayer(id, "ofm-water");
         m.moveLayer(`line-${l.key}`, "ofm-water");
       }
       for (const l of want) m.moveLayer(`sel-${l.key}`);
       active.current = want;
+      worldGeo.current = new Map(datas[0].features.map((f) => [f.properties!.code as string, f.geometry]));
       paint();
       placeLabels(want, datas);
       fly();
@@ -260,6 +240,32 @@ export default function MapView(p: Props) {
     m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
   }
 
+  /** 세계 단계 나라 모양 국기 이미지들을 원하는 목록에 맞춤 */
+  function syncFlags(want: Map<string, number>) {
+    const m = map.current!;
+    for (const [id] of flagLayers.current) {
+      const code = id.slice(5);
+      if (!want.has(code)) {
+        if (m.getLayer(id)) m.removeLayer(id);
+        if (m.getSource(id)) m.removeSource(id);
+        flagLayers.current.delete(id);
+      }
+    }
+    for (const [code, op] of want) {
+      const id = `flag-${code}`;
+      if (m.getLayer(id)) { m.setPaintProperty(id, "raster-opacity", op); flagLayers.current.set(id, op); continue; }
+      const geom = worldGeo.current.get(code);
+      if (!geom) continue;
+      flagLayers.current.set(id, op);
+      void flagShape(code, geom, countryColor(code) ?? css("--primary")).then((sh) => {
+        const cur = flagLayers.current.get(id);
+        if (!sh || cur === undefined || m.getSource(id) || !m.getLayer("line-world")) return;
+        m.addSource(id, { type: "image", url: sh.url, coordinates: sh.coordinates });
+        m.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": cur, "raster-fade-duration": 0 } }, "line-world");
+      });
+    }
+  }
+
   function paint() {
     const m = map.current!;
     const { visits, selected, pick, region } = props.current;
@@ -276,24 +282,19 @@ export default function MapView(p: Props) {
       const dim = isDeep ? 1 : 0.55;
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
-      const flagCodes: string[] = [];
       const flagOp: (string | number)[] = [];
       for (const [code, v] of visits) {
         const s = shadeStep(v.visits);
         if (!s) continue;
         const iso = pathOf(code)[0];
         if (l.key === "world") {
-          // 세계 단계: 국기 무늬 (국기가 없으면 파란 단계색)
-          if (code.length === 2 && flagState.get(code) !== "none" && flagColors?.[code]) {
-            ensureFlag(m, code, () => paint());
-            if (flagState.get(code) === "ok") {
-              flagCodes.push(code);
-              flagOp.push(code, STEP_OPACITY[s] * dim);
-              continue;
-            }
+          // 세계 단계: 나라 모양 국기 (국기가 없으면 파란 단계색). 아래엔 대표색을 깔아 본토 밖 섬도 칠해지게
+          const c = code.length === 2 && flagColors?.[code] ? countryColor(code) : null;
+          if (c) {
+            flagOp.push(code, Math.min(1, STEP_OPACITY[s] + 0.05) * dim);
           }
-          colorPairs.push(code, fallback[s]);
-          opPairs.push(code, 0.92 * dim);
+          colorPairs.push(code, c ?? fallback[s]);
+          opPairs.push(code, (c ? STEP_OPACITY[s] : 0.92) * dim);
         } else {
           // 나라 안: 그 나라 국기 대표색을 투명도로
           const c = countryColor(iso);
@@ -313,19 +314,9 @@ export default function MapView(p: Props) {
       m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
 
       if (l.key === "world") {
-        const codes = flagCodes.filter((c) => c !== l.hide);
-        const f: ExpressionSpecification = ["in", ["get", "code"], lit(codes.length ? codes : [""])];
-        m.setFilter("flag-world", f);
-        m.setFilter("flagline-world", f);
-        if (codes.length) {
-          m.setPaintProperty("flag-world", "fill-pattern", ["concat", "flag-", ["get", "code"]]);
-          m.setPaintProperty("flag-world", "fill-opacity", ["match", ["get", "code"], ...flagOp, 0] as unknown as ExpressionSpecification);
-          // 흰 바탕 국기(일본 등)도 보이게 나라 대표색 테두리
-          const lc = codes.flatMap((c) => [c, countryColor(c) ?? primary]);
-          m.setPaintProperty("flagline-world", "line-color", ["match", ["get", "code"], ...lc, primary] as unknown as ExpressionSpecification);
-          m.setPaintProperty("flagline-world", "line-width", 1.4);
-          m.setPaintProperty("flagline-world", "line-opacity", ["match", ["get", "code"], ...flagOp, 0] as unknown as ExpressionSpecification);
-        }
+        const want = new Map<string, number>();
+        for (let k = 0; k < flagOp.length; k += 2) if (flagOp[k] !== l.hide) want.set(flagOp[k] as string, flagOp[k + 1] as number);
+        syncFlags(want);
       }
 
       // 선택(여러 곳 선택 모드) + 현재 지역 테두리
@@ -363,8 +354,17 @@ export default function MapView(p: Props) {
     const sel = new Set(props.current.pick ? props.current.selected : []);
     labels.current = list.map((d) => {
       const div = document.createElement("div");
-      div.className = `map-label${sel.has(d.code) ? " selected" : ""}`;
-      div.textContent = d.name;
+      const v = vis.get(d.code)?.visits ?? 0;
+      const b = getRegion(d.code)?.bbox;
+      // 세계 단계에서 작은 나라(한국·대만 등)는 국기 모양이 잘 안 보이니 동그란 국기 배지
+      if (isWorld && v > 0 && b && (b[2] - b[0]) * (b[3] - b[1]) < 120 && flagColors?.[d.code]) {
+        div.className = "map-badge";
+        div.title = d.name;
+        div.innerHTML = `<span class="mb-flag" style="background-image:url(flags/${d.code}.png)"><b>${v}</b></span>`;
+      } else {
+        div.className = `map-label${sel.has(d.code) ? " selected" : ""}`;
+        div.textContent = d.name;
+      }
       return new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(d.at).addTo(m);
     });
     declutter();
