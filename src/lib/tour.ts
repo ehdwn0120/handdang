@@ -70,19 +70,29 @@ export function blogSearch(query: string): Promise<BlogHit[]> {
 }
 export const blogTop = (query: string) => blogSearch(query).then((xs) => xs[0] ?? null);
 
-/** 가게 사진: 구글 장소 사진 (서버 기능 gphoto). 이름이 같은 가게일 때만. 한 번 찾은 건 다시 안 부름 */
-export type Photo = { uri: string; author: string };
+/** 가게 사진: 다음 이미지 검색 (서버 기능 blog, kind=image). 한 번 찾은 건 다시 안 부름
+ *  1순위 카카오맵 사진, 없으면 가로이고 너비 400px 넘는 사진만 (영수증·메뉴판은 대개 세로라 걸러짐) */
+export type Photo = { uri: string; site: string };
+type ImgDoc = { thumbnail_url: string; image_url: string; width: number; height: number; display_sitename: string; doc_url: string };
 const photoCache = new Map<string, Promise<Photo | null>>();
-export function photoFor(name: string, at: { lat: number; lng: number }): Promise<Photo | null> {
-  const k = `${name}@${at.lat.toFixed(4)},${at.lng.toFixed(4)}`;
-  if (!photoCache.has(k)) {
-    const bare = (x: string) => x.replace(/\(.*?\)|\s|본점$/g, "").toLowerCase();
-    photoCache.set(k, callFn("gphoto", { name, lat: at.lat, lng: at.lng }).then((raw) => {
-      const j = JSON.parse(raw);
-      if (!j.found || !j.uri) return null;
-      const a = bare(name), b = bare(j.place ?? "");
-      return a && b && (a.includes(b) || b.includes(a)) ? { uri: String(j.uri), author: String(j.author ?? "") } : null;
-    }).catch((e) => { console.warn("gphoto", e); return null; }));
+
+/** 사진이 실제로 열리는지 미리 불러 봄 */
+const loads = (u: string) => new Promise<boolean>((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = u; });
+
+export function photoFor(name: string, area: string): Promise<Photo | null> {
+  const query = `${area} ${name}`.trim();
+  if (!photoCache.has(query)) {
+    photoCache.set(query, callFn("blog", { query, kind: "image" }).then(async (raw) => {
+      const docs: ImgDoc[] = JSON.parse(raw)?.documents ?? [];
+      const kakao = docs.find((d) => /카카오맵|kakaomap/i.test(d.display_sitename) || /map\.kakao\.com/.test(d.doc_url));
+      const wide = docs.find((d) => d.width >= 400 && d.width >= d.height);
+      const d = kakao ?? wide;
+      if (!d) return null;
+      // 원본은 블로그가 외부 표시를 막는 경우가 많아 카카오(다음) 사진 서버를 거쳐 크게, 안 되면 카카오가 만든 작은 사진
+      const big = `https://img1.daumcdn.net/thumb/R640x0/?fname=${encodeURIComponent(httpsImg(d.image_url))}`;
+      const uri = (await loads(big)) ? big : httpsImg(d.thumbnail_url);
+      return uri ? { uri, site: d.display_sitename || "다음 검색" } : null;
+    }).catch((e) => { console.warn("photo", e); return null; }));
   }
-  return photoCache.get(k)!;
+  return photoCache.get(query)!;
 }

@@ -76,14 +76,14 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
     return () => { live = false; };
   }, [area, h.name]);
 
-  // 사진 없는 곳: 구글 장소 사진 (올린 사람 이름을 꼭 함께 표시)
+  // 사진 없는 곳: 다음 이미지 검색 사진 (출처 함께 표시)
   const [gp, setGp] = useState<Photo | null>(null);
   useEffect(() => {
     if (rec.img) return;
     let live = true;
-    photoFor(h.name, h).then((p) => live && setGp(p));
+    photoFor(h.name, area).then((p) => live && setGp(p));
     return () => { live = false; };
-  }, [rec.img, h]);
+  }, [rec.img, h.name, area]);
 
   const type = rec.tourType ?? "";
   const briefKeys = isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
@@ -101,7 +101,7 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
         {rec.img && <div className="ps-img" style={{ backgroundImage: `url(${rec.img})` }} />}
         {!rec.img && gp && (
           <div className="ps-img" style={{ backgroundImage: `url(${gp.uri})` }}>
-            <small className="ps-credit">{gp.author ? `사진: ${gp.author} · ` : ""}Google</small>
+            <small className="ps-credit">사진: 다음 검색 · {gp.site}</small>
           </div>
         )}
         <div className="ps-head">
