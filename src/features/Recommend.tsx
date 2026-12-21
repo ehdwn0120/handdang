@@ -248,7 +248,7 @@ function PickSido() {
 
 function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
-  // 사진 없는 카카오 가게: 블로그 후기 사진 (보일 때만 찾기)
+  // 사진 없는 카카오 가게: 구글 장소 사진 (화면에 보일 때만 찾기)
   const [img, setImg] = useState(rec.img ?? "");
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -257,7 +257,7 @@ function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((u) => live && u && setImg(u));
+      photoFor(h.name, h).then((ph) => live && ph && setImg(ph.uri));
     }, { rootMargin: "200px" });
     io.observe(box.current);
     return () => { live = false; io.disconnect(); };
@@ -269,6 +269,7 @@ function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean
         {!img && <span aria-hidden="true">{h.poi.source === "kakao" ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
         {been && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
+        {img && !rec.img && <small className="rec-g">Google</small>}
       </div>
       <div className="rec-body" role="button" tabIndex={0} onClick={onOpen}>
         <b>{h.name}</b>

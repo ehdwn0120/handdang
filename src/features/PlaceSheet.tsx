@@ -1,7 +1,7 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { blogTop, photoFor, tour, type BlogHit } from "../lib/tour";
+import { blogTop, photoFor, tour, type BlogHit, type Photo } from "../lib/tour";
 import { Check, Plus } from "../ui/bits";
 import type { Rec } from "./Recommend";
 
@@ -76,14 +76,14 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
     return () => { live = false; };
   }, [area, h.name]);
 
-  // 사진 없는 곳: 제목에 가게 이름이 있는 블로그 글 사진 (작게)
-  const [thumb, setThumb] = useState("");
+  // 사진 없는 곳: 구글 장소 사진 (올린 사람 이름을 꼭 함께 표시)
+  const [gp, setGp] = useState<Photo | null>(null);
   useEffect(() => {
     if (rec.img) return;
     let live = true;
-    photoFor(h.name, area).then((u) => live && setThumb(u));
+    photoFor(h.name, h).then((p) => live && setGp(p));
     return () => { live = false; };
-  }, [rec.img, h.name, area]);
+  }, [rec.img, h]);
 
   const type = rec.tourType ?? "";
   const briefKeys = isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
@@ -99,9 +99,13 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
       <section className="ps" role="dialog" aria-label={`${h.name} 정보`} onClick={(e) => e.stopPropagation()}>
         <div className="ps-handle" aria-hidden />
         {rec.img && <div className="ps-img" style={{ backgroundImage: `url(${rec.img})` }} />}
+        {!rec.img && gp && (
+          <div className="ps-img" style={{ backgroundImage: `url(${gp.uri})` }}>
+            <small className="ps-credit">{gp.author ? `사진: ${gp.author} · ` : ""}Google</small>
+          </div>
+        )}
         <div className="ps-head">
-          {thumb && <img className="ps-thumb" src={thumb} alt="" />}
-          <h2>{h.name}{thumb && <small className="ps-src">사진: 블로그 후기</small>}</h2>
+          <h2>{h.name}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="닫기">✕</button>
         </div>
         <div className="ps-tags">

@@ -70,11 +70,19 @@ export function blogSearch(query: string): Promise<BlogHit[]> {
 }
 export const blogTop = (query: string) => blogSearch(query).then((xs) => xs[0] ?? null);
 
-/** 가게 사진: 제목에 가게 이름이 들어간 블로그 글의 대표 사진만 (엉뚱한 사진 막기) */
-export async function photoFor(name: string, area: string): Promise<string> {
-  const bare = (x: string) => x.replace(/\(.*?\)|\s|본점$|점$/g, "");
-  const n = bare(name);
-  if (n.length < 2) return "";
-  const xs = await blogSearch(`${area} ${name}`.trim()).catch(() => []);
-  return xs.find((x) => x.thumbnail && bare(x.title).includes(n))?.thumbnail ?? "";
+/** 가게 사진: 구글 장소 사진 (서버 기능 gphoto). 이름이 같은 가게일 때만. 한 번 찾은 건 다시 안 부름 */
+export type Photo = { uri: string; author: string };
+const photoCache = new Map<string, Promise<Photo | null>>();
+export function photoFor(name: string, at: { lat: number; lng: number }): Promise<Photo | null> {
+  const k = `${name}@${at.lat.toFixed(4)},${at.lng.toFixed(4)}`;
+  if (!photoCache.has(k)) {
+    const bare = (x: string) => x.replace(/\(.*?\)|\s|본점$/g, "").toLowerCase();
+    photoCache.set(k, callFn("gphoto", { name, lat: at.lat, lng: at.lng }).then((raw) => {
+      const j = JSON.parse(raw);
+      if (!j.found || !j.uri) return null;
+      const a = bare(name), b = bare(j.place ?? "");
+      return a && b && (a.includes(b) || b.includes(a)) ? { uri: String(j.uri), author: String(j.author ?? "") } : null;
+    }).catch((e) => { console.warn("gphoto", e); return null; }));
+  }
+  return photoCache.get(k)!;
 }
