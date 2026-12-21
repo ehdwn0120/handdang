@@ -207,6 +207,12 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   );
 }
 
+/** 버튼용 짧은 시도 이름: 서울특별시 → 서울, 충청북도 → 충북, 전남광주통합특별시 → 전남·광주 */
+function shortSido(n: string) {
+  const fix: Record<string, string> = { 전남광주통합특별시: "전남·광주", 충청북도: "충북", 충청남도: "충남", 경상북도: "경북", 경상남도: "경남", 전라남도: "전남", 전라북도: "전북" };
+  return fix[n] ?? n.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "");
+}
+
 /** 대한민국 전체에서 들어오면: 시도부터 고르기 */
 function PickSido() {
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
@@ -220,7 +226,7 @@ function PickSido() {
         </div>
         <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>가고 싶은 지역을 골라 주세요.</p>
         <div className="sido-grid">
-          {list.map((x) => <button key={x.code} className="btn" onClick={() => go({ region: x.code })}>{x.name}</button>)}
+          {list.map((x) => <button key={x.code} className="btn" onClick={() => go({ region: x.code })}>{shortSido(x.name)}</button>)}
         </div>
       </div>
     </main>
