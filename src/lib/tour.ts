@@ -7,14 +7,41 @@ export type TourItem = {
   eventstartdate?: string; eventenddate?: string;
 };
 
+/** 실패하면 이유가 담긴 Error를 던짐 (화면에 작게 보여 주려고) */
 export async function tour(op: string, params: Record<string, string>): Promise<TourItem[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase.functions.invoke("tour", { body: { op, params } });
-  if (error) throw error;
-  const j = typeof data === "string" ? JSON.parse(data) : data;
-  const it = j?.response?.body?.items?.item;
+  // invoke 대신 직접 부름: 관광공사 오류는 XML로 와서 원문을 읽어야 이유를 알 수 있음
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tour`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+      Authorization: `Bearer ${session?.access_token ?? import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+    },
+    body: JSON.stringify({ op, params }),
+  });
+  const raw = await res.text();
+  if (!res.ok) throw new Error(`${res.status} ${reason(raw)}`);
+  if (raw.trimStart().startsWith("<")) throw new Error(reason(raw));
+  let j;
+  try { j = JSON.parse(raw); } catch { throw new Error(`알 수 없는 응답: ${raw.slice(0, 80)}`); }
+  if (j?.resultCode && j.resultCode !== "0000") throw new Error(`${j.resultCode} ${j.resultMsg ?? ""}`.trim());
+  const h = j?.response?.header;
+  if (h && h.resultCode && h.resultCode !== "0000") throw new Error(`${h.resultCode} ${h.resultMsg ?? ""}`.trim());
+  if (!j?.response) throw new Error(`알 수 없는 응답: ${JSON.stringify(j).slice(0, 80)}`);
+  const it = j.response.body?.items?.item;
   // 결과가 없으면 "", 하나면 객체로 옴
   return !it ? [] : Array.isArray(it) ? it : [it];
+}
+
+function reason(raw: string) {
+  // 관광공사 XML 오류는 returnAuthMsg가 진짜 이유 (errMsg는 보통 'SERVICE ERROR')
+  for (const re of [/<returnAuthMsg>([^<]+)/, /<resultMsg>([^<]+)/, /"(?:resultMsg|msg|message|error)"\s*:\s*"([^"]+)"/, /<errMsg>([^<]+)/]) {
+    const m = raw.match(re);
+    if (m) return m[1];
+  }
+  return raw.slice(0, 80);
 }
 
 /** 관광공사 사진은 http 주소로 올 때가 있어서 https로 */

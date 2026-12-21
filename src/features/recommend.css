@@ -68,3 +68,16 @@
 .ps-wait { font-size: 13px; margin-top: 12px; }
 .ps-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; }
 .ps-acts .btn { flex: 1; min-width: 0; padding: 0 8px; font-size: 13.5px; text-decoration: none; color: var(--ink); }
+.dw { background: var(--card); border-radius: 18px; padding: 12px; box-shadow: 0 1px 4px rgba(0, 20, 50, .08); }
+.dw-quick { display: flex; gap: 6px; align-items: center; }
+.dw-quick button { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--paper-2); color: var(--ink); font-weight: 700; font-size: 13.5px; }
+.dw-quick button[aria-pressed="true"] { background: var(--primary); color: #fff; }
+.dw-sum { margin-left: auto; font-weight: 800; font-size: 15px; white-space: nowrap; }
+.dw-wheels { position: relative; display: grid; grid-template-columns: 1fr 1.2fr 1.3fr; gap: 4px; margin-top: 10px; }
+.wheel { height: 120px; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 40px 0; position: relative; z-index: 1;
+  -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+.wheel::-webkit-scrollbar { display: none; }
+.wheel > div { height: 40px; scroll-snap-align: center; display: grid; place-items: center; font-size: 16px; color: var(--ink-2); cursor: pointer; }
+.wheel > div.on { color: var(--ink); font-weight: 800; font-size: 17px; }
+.dw-band { position: absolute; left: 0; right: 0; top: 40px; height: 40px; border-radius: 10px; background: var(--primary-soft); }
+.rec-taste { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

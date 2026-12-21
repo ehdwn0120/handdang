@@ -10,6 +10,7 @@ import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, tour, type TourItem } from "../lib/tour";
 import { Back, Check, Plus } from "../ui/bits";
 import PlaceSheet from "./PlaceSheet";
+import DateWheel from "./DateWheel";
 import RouteBox from "./RouteBox";
 import "./recommend.css";
 
@@ -51,6 +52,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [nopo, setNopo] = useState<Rec[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState<Rec | null>(null);
+  const [tourErr, setTourErr] = useState<string | null>(null); // 관광공사 실패 이유 (원인 찾는 동안 화면에 표시)
 
   const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
   const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
@@ -67,7 +69,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         if (!p.poi) continue;
         been.add(`${p.poi.source}:${p.poi.id}`);
         been.add(p.name);
-        const k = p.poi.category.split(" > ").at(-1);
+        const k = kindOf(p.poi.category);
         if (k) kinds.set(k, (kinds.get(k) ?? 0) + 1);
       }
     }
@@ -77,7 +79,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const wasHere = (h: PoiHit) => mine.been.has(key(h)) || mine.been.has(h.name);
   // 같은 칸 안에서 자주 가는 종류를 앞으로 (원래 순서는 유지)
   const byTaste = (xs: Rec[]) => xs.map((x, i) => {
-    const k = mine.n >= 3 ? mine.top.find((k) => x.hit.poi.category.includes(k)) : undefined;
+    const own = kindOf(x.hit.poi.category);
+    const k = mine.n >= 3 && own && mine.top.includes(own) ? own : undefined;
     return { x: k ? { ...x, why: `두 분이 자주 가는 ${k}` } : x, i, s: k ? 0 : 1 };
   }).sort((a, b) => a.s - b.s || a.i - b.i).map((o) => o.x);
   const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 상위 ${i + 1}위` }));
@@ -87,7 +90,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     const p = { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)) };
     setSpots(null); setFood(null); setCafe(null);
     tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
-      .then((xs) => setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지")))).catch((e) => { console.warn("tour", e); setSpots([]); });
+      .then((xs) => setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지")))).catch((e) => { console.warn("tour", e); setTourErr(String(e.message ?? e)); setSpots([]); });
     // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
     Promise.all([
       tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
@@ -132,7 +135,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         .filter((t) => distM(at, { lng: Number(t.mapx), lat: Number(t.mapy) }) <= radius + 20000)
         .slice(0, 3)
         .map((t) => fromTour(t, "고른 날짜에 열리는 축제", `${t.eventstartdate?.slice(4, 6)}.${t.eventstartdate?.slice(6)}–${t.eventenddate?.slice(4, 6)}.${t.eventenddate?.slice(6)}`))))
-      .catch(() => setFests([]));
+      .catch((e) => { setTourErr(String(e.message ?? e)); setFests([]); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, dates[0], dates[1]]);
 
@@ -165,7 +168,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           <h3>{title}</h3>
           {moreTerm && <a href={more(moreTerm)} target="_blank" rel="noopener noreferrer">더 보기 ›</a>}
         </div>
-        {!list ? <p className="muted rec-wait">찾는 중…</p> : list.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p> : (
+        {!list ? <p className="muted rec-wait">찾는 중…</p> : list.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.{tourErr && <><br /><small>관광공사 응답: {tourErr}</small></>}</p> : (
           <div className="rec-row">
             {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x.hit)} onOpen={() => setOpen(x)} />)}
           </div>
@@ -182,12 +185,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           <div className="rec-title"><strong>어디 갈래요?</strong><span>{r.name}</span></div>
           <span style={{ width: 44 }} />
         </div>
-        <div className="rec-dates">
-          <input className="input" type="date" value={dates[0]} onChange={(e) => e.target.value && setDates([e.target.value, e.target.value > dates[1] ? e.target.value : dates[1]])} />
-          <span className="muted">–</span>
-          <input className="input" type="date" value={dates[1]} min={dates[0]} onChange={(e) => e.target.value && setDates([dates[0], e.target.value])} />
-        </div>
-        {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">두 분은 <b>{mine.top.join("·")}</b>을(를) 자주 가셨어요. 비슷한 곳을 앞에 뒀어요.</p>}
+        <DateWheel value={dates} onChange={setDates} />
+        {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
         {section("이 날짜에 열리는 축제", fests)}
         {section("꼭 가 볼 곳", spots, "가볼만한곳", false)}
@@ -205,6 +204,20 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       {open && <PlaceSheet rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open.hit)} onClose={() => setOpen(null)} />}
     </main>
   );
+}
+
+/** 기록의 분류 이름 → 자연스러운 말. 숙소는 '자주 가는 곳'에서 뺌 */
+function kindOf(category: string): string | null {
+  const k = category.split(" > ").at(-1)?.trim();
+  if (!k) return null;
+  if (/호텔|모텔|펜션|리조트|숙박|게스트하우스|캠핑|민박|hotel|hostel/i.test(k)) return null;
+  if (/장소|관광|명소|공원|place|tourism|attraction|viewpoint/i.test(k)) return "명소";
+  return k.split(",").at(-1)!;
+}
+/** 받침 있으면 '을', 없으면 '를' */
+function objJosa(w: string) {
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  return c >= 0 && c < 11172 && c % 28 !== 0 ? "을" : "를";
 }
 
 /** 버튼용 짧은 시도 이름: 서울특별시 → 서울, 충청북도 → 충북, 전남광주통합특별시 → 전남·광주 */
