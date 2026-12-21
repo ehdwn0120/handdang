@@ -7,22 +7,29 @@ export type TourItem = {
   eventstartdate?: string; eventenddate?: string;
 };
 
-/** 실패하면 이유가 담긴 Error를 던짐 (화면에 작게 보여 주려고) */
-export async function tour(op: string, params: Record<string, string>): Promise<TourItem[]> {
-  if (!supabase) return [];
-  // invoke 대신 직접 부름: 관광공사 오류는 XML로 와서 원문을 읽어야 이유를 알 수 있음
+/** 우리 서버 기능(Supabase Edge Function) 부르기 → 응답 원문. 실패하면 이유가 담긴 Error */
+async function callFn(name: string, body: object): Promise<string> {
+  if (!supabase) throw new Error("서버 연결 없음");
   const { data: { session } } = await supabase.auth.getSession();
-  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tour`, {
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${name}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string,
       Authorization: `Bearer ${session?.access_token ?? import.meta.env.VITE_SUPABASE_ANON_KEY}`,
     },
-    body: JSON.stringify({ op, params }),
+    body: JSON.stringify(body),
   });
   const raw = await res.text();
   if (!res.ok) throw new Error(`${res.status} ${reason(raw)}`);
+  return raw;
+}
+
+/** 관광공사 목록·상세. 실패하면 이유가 담긴 Error를 던짐 (화면에 작게 보여 주려고) */
+export async function tour(op: string, params: Record<string, string>): Promise<TourItem[]> {
+  if (!supabase) return [];
+  // 관광공사 오류는 XML로 와서 원문을 읽어야 이유를 알 수 있음
+  const raw = await callFn("tour", { op, params });
   if (raw.trimStart().startsWith("<")) throw new Error(reason(raw));
   let j;
   try { j = JSON.parse(raw); } catch { throw new Error(`알 수 없는 응답: ${raw.slice(0, 80)}`); }
@@ -37,7 +44,7 @@ export async function tour(op: string, params: Record<string, string>): Promise<
 
 function reason(raw: string) {
   // 관광공사 XML 오류는 returnAuthMsg가 진짜 이유 (errMsg는 보통 'SERVICE ERROR')
-  for (const re of [/<returnAuthMsg>([^<]+)/, /<resultMsg>([^<]+)/, /"(?:resultMsg|msg|message|error)"\s*:\s*"([^"]+)"/, /<errMsg>([^<]+)/]) {
+  for (const re of [/<returnAuthMsg>([^<]+)/, /"returnAuthMsg"\s*:\s*"([^"]+)"/, /<resultMsg>([^<]+)/, /"(?:resultMsg|msg|message|error)"\s*:\s*"([^"]+)"/, /<errMsg>([^<]+)/]) {
     const m = raw.match(re);
     if (m) return m[1];
   }
@@ -46,3 +53,13 @@ function reason(raw: string) {
 
 /** 관광공사 사진은 http 주소로 올 때가 있어서 https로 */
 export const httpsImg = (u?: string) => (u ? u.replace(/^http:/, "https:") : "");
+
+/** 카카오(다음) 블로그 검색 맨 위 글 — 서버 기능 blog를 거침 (REST 키는 서버에만) */
+export type BlogHit = { title: string; contents: string; url: string; blogname: string };
+export async function blogTop(query: string): Promise<BlogHit | null> {
+  const j = JSON.parse(await callFn("blog", { query }));
+  const d = j?.documents?.[0];
+  if (!d) return null;
+  const txt = (h: string) => new DOMParser().parseFromString(h, "text/html").body.textContent?.trim() ?? "";
+  return { title: txt(d.title), contents: txt(d.contents), url: String(d.url), blogname: txt(d.blogname ?? "") };
+}

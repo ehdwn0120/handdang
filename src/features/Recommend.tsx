@@ -10,7 +10,7 @@ import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, tour, type TourItem } from "../lib/tour";
 import { Back, Check, Plus } from "../ui/bits";
 import PlaceSheet from "./PlaceSheet";
-import DateWheel from "./DateWheel";
+import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
 import "./recommend.css";
 
@@ -185,7 +185,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           <div className="rec-title"><strong>어디 갈래요?</strong><span>{r.name}</span></div>
           <span style={{ width: 44 }} />
         </div>
-        <DateWheel value={dates} onChange={setDates} />
+        <DatePick value={dates} onChange={setDates} />
         {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
         {section("이 날짜에 열리는 축제", fests)}

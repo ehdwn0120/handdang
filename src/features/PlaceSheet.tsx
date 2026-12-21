@@ -1,7 +1,7 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { tour } from "../lib/tour";
+import { blogTop, tour, type BlogHit } from "../lib/tour";
 import { Check, Plus } from "../ui/bits";
 import type { Rec } from "./Recommend";
 
@@ -19,7 +19,22 @@ function plain(html?: string) {
   return (d.body.textContent ?? "").trim();
 }
 
-type Info = { overview: string; homepage: string; rows: [string, string][] };
+// 세 줄 요약에 쓰는 항목 (종류별). 여기 쓴 항목은 아래 자세한 정보에서 뺌
+const BRIEF: Record<string, [string, string][]> = {
+  "39": [["reservationfood", "예약"], ["parkingfood", "주차"]],
+  "12": [["usetime", "이용"], ["parking", "주차"]],
+  "15": [["eventplace", "장소"], ["playtime", "시간"]],
+};
+
+/** 긴 소개글 → 첫 문장 한 줄 */
+function firstLine(t: string) {
+  // 이름·주소만 있는 짧은 문장은 건너뛰고, 15자 넘는 첫 문장
+  const parts = t.replace(/\s+/g, " ").trim().split(/(?<=[.!?])\s/);
+  const one = parts.find((x) => x.length >= 15) ?? parts.join(" ");
+  return one.length > 70 ? one.slice(0, 68) + "…" : one;
+}
+
+type Info = { overview: string; homepage: string; intro: Record<string, string> };
 
 export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
   rec: Rec; from: { lat: number; lng: number }; been: boolean; on: boolean; onToggle: () => void; onClose: () => void;
@@ -44,7 +59,7 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
       setInfo({
         overview: plain(common.overview),
         homepage: homepage.startsWith("http") ? homepage : "",
-        rows: (INTRO[type] ?? []).map(([k, l]) => [l, plain(intro[k])] as [string, string]).filter(([, v]) => v),
+        intro: Object.fromEntries((INTRO[type] ?? []).map(([k]) => [k, plain(intro[k])])),
       });
       setLoading(false);
     });
@@ -52,6 +67,20 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
   }, [h.poi.id, rec.tourType, isTour]);
 
   const area = h.poi.address.split(" ").slice(0, 2).join(" ");
+  // 블로그 후기: 카카오(다음) 블로그 검색 맨 위 글
+  const [blog, setBlog] = useState<BlogHit | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    setBlog(undefined);
+    blogTop(`${area} ${h.name}`.trim()).then((b) => live && setBlog(b)).catch((e) => { console.warn("blog", e); if (live) setBlog(null); });
+    return () => { live = false; };
+  }, [area, h.name]);
+
+  const type = rec.tourType ?? "";
+  const briefKeys = isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
+  const oneLine = info?.overview ? firstLine(info.overview) : blog?.contents ? firstLine(blog.contents) : "";
+  const rows = (INTRO[type] ?? []).filter(([k]) => !briefKeys.some(([b]) => b === k))
+    .map(([k, l]) => [l, info?.intro[k] ?? ""] as [string, string]).filter(([, v]) => v);
   const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
   const blogUrl = `https://m.search.naver.com/search.naver?where=m_blog&query=${encodeURIComponent(`${area} ${h.name}`.trim())}`;
   const kind = h.poi.category.split(" > ").at(-1);
@@ -83,16 +112,40 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
           {rec.note && <><dt>기간</dt><dd>{rec.note}</dd></>}
           {h.poi.address && <><dt>주소</dt><dd>{h.poi.address}</dd></>}
           {h.poi.phone && <><dt>전화</dt><dd>{h.poi.phone}</dd></>}
-          {info?.rows.map(([l, v]) => <Fragment key={l}><dt>{l}</dt><dd>{v}</dd></Fragment>)}
         </dl>
+
+        <div className="ps-brief">
+          {briefKeys.map(([k, l]) => (
+            <p key={l}><b>{l}</b><span className={k && info?.intro[k] ? "" : "muted"}>
+              {!isTour ? "카카오맵에서 확인해 주세요" : loading ? "…" : info?.intro[k] || "정보 없음"}
+            </span></p>
+          ))}
+          <p><b>한줄</b><span className={oneLine ? "" : "muted"}>
+            {oneLine || (loading || blog === undefined ? "…" : "아직 소개가 없어요")}
+            {!info?.overview && blog?.contents && <small> · 블로그 후기</small>}
+          </span></p>
+        </div>
+
+        {blog && (
+          <a className="ps-blog" href={blog.url} target="_blank" rel="noopener noreferrer">
+            <small>블로그 후기 · {blog.blogname || "블로그"}</small>
+            <b>{blog.title}</b>
+            <span>{blog.contents}</span>
+          </a>
+        )}
+
+        {rows.length > 0 && (
+          <dl className="ps-rows">
+            {rows.map(([l, v]) => <Fragment key={l}><dt>{l}</dt><dd>{v}</dd></Fragment>)}
+          </dl>
+        )}
         {loading && <p className="muted ps-wait">자세한 정보를 불러오는 중…</p>}
         {info?.overview && <p className="ps-over">{info.overview}</p>}
-        {!isTour && <p className="muted ps-wait">메뉴·영업시간·리뷰는 카카오맵에서 볼 수 있어요.</p>}
 
         <div className="ps-acts">
           {h.poi.phone && <a className="btn" href={`tel:${h.poi.phone}`}>전화</a>}
           <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{isTour ? "지도" : "카카오맵·리뷰"}</a>
-          <a className="btn" href={blogUrl} target="_blank" rel="noopener noreferrer">블로그 후기</a>
+          <a className="btn" href={blog?.url ?? blogUrl} target="_blank" rel="noopener noreferrer">블로그 후기</a>
           {info?.homepage && <a className="btn" href={info.homepage} target="_blank" rel="noopener noreferrer">홈페이지</a>}
         </div>
         <button className={`btn ${on ? "" : "btn-primary"}`} style={{ width: "100%", marginTop: 10 }} onClick={onToggle}>
