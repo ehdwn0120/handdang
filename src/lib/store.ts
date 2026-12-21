@@ -7,6 +7,10 @@ type Prefs = {
   theme: "system" | "light" | "dark";
   setAuthor: (a: string) => void;
   setTheme: (t: Prefs["theme"]) => void;
+  home: { lat: number; lng: number } | null; // 길 안내 출발지 '집'
+  nav: "naver" | "kakao" | null; // 처음 한 번 고르고 기억
+  setHome: (h: Prefs["home"]) => void;
+  setNav: (n: Prefs["nav"]) => void;
 };
 
 export const usePrefs = create<Prefs>()(
@@ -16,6 +20,10 @@ export const usePrefs = create<Prefs>()(
       theme: "system",
       setAuthor: (author) => set({ author }),
       setTheme: (theme) => set({ theme }),
+      home: null,
+      nav: null,
+      setHome: (home) => set({ home }),
+      setNav: (nav) => set({ nav }),
     }),
     { name: "kimgane-prefs" },
   ),

@@ -34,8 +34,8 @@ export function preloadKakao() {
   if (KAKAO_KEY) loadKakao().catch(() => {});
 }
 
-/** near가 있으면 그 근처 3km 안을 가까운 순으로 */
-export async function searchKakao(q: string, near?: { lat: number; lng: number } | null): Promise<PoiHit[]> {
+/** near가 있으면 그 근처 radius(기본 3km) 안을 가까운 순으로 (byAccuracy면 정확도순) */
+export async function searchKakao(q: string, near?: { lat: number; lng: number } | null, radius = 3000, byAccuracy = false): Promise<PoiHit[]> {
   await loadKakao();
   const places = new window.kakao.maps.services.Places();
   return new Promise((res) => {
@@ -53,7 +53,7 @@ export async function searchKakao(q: string, near?: { lat: number; lng: number }
         },
       })));
     }, near
-      ? { size: 15, x: near.lng, y: near.lat, radius: 3000, sort: window.kakao.maps.services.SortBy.DISTANCE }
+      ? { size: 15, x: near.lng, y: near.lat, radius: Math.min(20000, Math.round(radius)), sort: window.kakao.maps.services.SortBy[byAccuracy ? "ACCURACY" : "DISTANCE"] }
       : { size: 15 });
   });
 }

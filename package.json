@@ -9,7 +9,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "build:geo": "node scripts/build-geo.mjs",
-    "build:flags": "node scripts/build-flags.cjs"
+    "build:flags": "node scripts/build-flags.cjs",
+    "build:nopo": "node scripts/build-nopo.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

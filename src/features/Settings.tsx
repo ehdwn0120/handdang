@@ -6,10 +6,12 @@ import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
+import { getHere } from "../lib/here";
 import { Seal } from "../ui/bits";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
-  const { author, setAuthor, theme, setTheme } = usePrefs();
+  const { author, setAuthor, theme, setTheme, home, setHome, nav, setNav } = usePrefs();
+  const [homeMsg, setHomeMsg] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const session = useSession();
@@ -84,6 +86,25 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               <button key={v} aria-pressed={theme === v} onClick={() => setTheme(v)}>{l}</button>
             ))}
           </div>
+        </section>
+
+        <section className="card set-card">
+          <h3>길 안내</h3>
+          <p className="muted">추천 화면의 '가는 길'에서 쓰여요.</p>
+          <div className="seg">
+            {([["naver", "네이버 지도"], ["kakao", "카카오내비"]] as const).map(([v, l]) => (
+              <button key={v} aria-pressed={nav === v} onClick={() => setNav(v)}>{l}</button>
+            ))}
+          </div>
+          <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <button className="btn" onClick={async () => {
+              setHomeMsg("위치를 찾는 중…");
+              const p = await getHere();
+              if (p) { setHome(p); setHomeMsg("집으로 저장했어요"); } else setHomeMsg("위치를 알 수 없어요. 위치 권한을 켜 주세요.");
+            }}>지금 위치를 집으로 저장</button>
+            {home && <button className="link-btn" onClick={() => { setHome(null); setHomeMsg(null); }}>집 지우기</button>}
+          </div>
+          <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{homeMsg ?? (home ? "집이 저장돼 있어요" : "집이 아직 없어요")}</p>
         </section>
 
         <section className="card set-card">

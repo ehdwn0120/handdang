@@ -4,14 +4,26 @@ import type { TripFull } from "../data/repo";
 import { getRegion } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { distM, fmtDist } from "../lib/here";
-import { hasKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
+import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { go } from "../lib/router";
 import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, tour, type TourItem } from "../lib/tour";
 import { Back, Check, Plus } from "../ui/bits";
+import RouteBox from "./RouteBox";
 import "./recommend.css";
 
-type Rec = { hit: PoiHit; img?: string; note?: string };
+type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string };
+type Nopo = { n: string; a: string; r: string[] };
+
+/** 백년가게 이름·주소로 카카오에서 찾기 (식당·카페만) */
+async function findNopo(s: Nopo): Promise<PoiHit | null> {
+  const gu = s.a.split(" ")[1] ?? "";
+  const bare = (x: string) => x.replace(/\(.*?\)|\s|본점$/g, "");
+  const hits = await searchKakao(s.n).catch(() => []);
+  const h = hits.find((h) => /^(음식점|카페)/.test(h.caption) && h.poi.address.includes(gu)
+    && (bare(h.name).includes(bare(s.n)) || bare(s.n).includes(bare(h.name))));
+  return h ? { ...h, caption: h.poi.category.split(" > ").at(-1) || "음식점" } : null;
+}
 const key = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
 const ymd = (s: string) => s.replaceAll("-", "");
 
@@ -34,6 +46,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [fests, setFests] = useState<Rec[] | null>(null);
   const [food, setFood] = useState<Rec[] | null>(null);
   const [cafe, setCafe] = useState<Rec[] | null>(null);
+  const [nopo, setNopo] = useState<Rec[] | null>(null);
   const [saving, setSaving] = useState(false);
 
   const at = r ? { lng: r.center[0], lat: r.center[1] } : null;
@@ -72,6 +85,24 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       searchKakaoCategory("FD6", at, radius).then((xs) => setFood(byTaste(xs.map((hit) => ({ hit }))))).catch(() => setFood([]));
       searchKakaoCategory("CE7", at, radius).then((xs) => setCafe(byTaste(xs.map((hit) => ({ hit }))))).catch(() => setCafe([]));
     } else { setFood([]); setCafe([]); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+
+  // 노포: 이 지역 백년가게 중 카카오에서 찾은 식당·카페 (최대 5곳, 32곳까지만 찾아봄)
+  useEffect(() => {
+    if (!hasKakao) return setNopo([]);
+    let live = true;
+    setNopo(null);
+    (async () => {
+      const all: Nopo[] = await fetch("nopo.json").then((x) => x.json());
+      const here = all.filter((s) => s.r.some((c) => c.startsWith(code) || (c.length > 5 && code.startsWith(c)))).slice(0, 32);
+      const found: Rec[] = [];
+      for (let i = 0; i < here.length && found.length < 5; i += 4) {
+        for (const h of await Promise.all(here.slice(i, i + 4).map(findNopo))) if (h && found.length < 5) found.push({ hit: h, badge: "백년가게" });
+      }
+      if (live) setNopo(byTaste(found));
+    })().catch(() => live && setNopo([]));
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
@@ -131,7 +162,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       <div className="page-inner">
         <div className="page-bar">
           <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
-          <strong>{r.name} 가 볼까요?</strong>
+          <strong>{r.name}{josa(r.name)} 어때요?</strong>
           <span style={{ width: 44 }} />
         </div>
         <div className="rec-dates">
@@ -143,9 +174,11 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
 
         {section("이 날짜에 열리는 축제", fests)}
         {section("꼭 가 볼 곳", spots, "가볼만한곳", false)}
+        {section("노포 · 백년가게", nopo, "백년가게")}
         {section("식당", food, "맛집")}
         {section("카페", cafe, "카페")}
-        <p className="muted rec-src">관광지·축제: 한국관광공사 · 식당·카페: 카카오 (정확도순)</p>
+        <RouteBox stops={[...cart.values()].map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))} fallback={{ name: r.name, ...at }} />
+        <p className="muted rec-src">관광지·축제: 한국관광공사 · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순)</p>
       </div>
       <div className="form-save">
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
@@ -164,6 +197,7 @@ function Card({ rec, on, been, from, onToggle }: { rec: Rec; on: boolean; been: 
       <div className="rec-img" style={rec.img ? { backgroundImage: `url(${rec.img})` } : undefined}>
         {!rec.img && <span aria-hidden="true">{h.poi.source === "kakao" ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
         {been && <span className="rec-been">가 봤어요</span>}
+        {rec.badge && <span className="rec-badge">{rec.badge}</span>}
       </div>
       <div className="rec-body">
         <b>{h.name}</b>
@@ -176,4 +210,10 @@ function Card({ rec, on, been, from, onToggle }: { rec: Rec; on: boolean; been: 
       </div>
     </article>
   );
+}
+
+/** 받침 있으면 '은', 없으면 '는' */
+function josa(w: string) {
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  return c >= 0 && c < 11172 && c % 28 !== 0 ? "은" : "는";
 }
