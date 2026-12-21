@@ -58,8 +58,8 @@ export async function searchKakao(q: string, near?: { lat: number; lng: number }
   });
 }
 
-/** 카카오 분류 검색 (FD6 음식점, CE7 카페) — 그 지점 반경 안, 정확도순 */
-export async function searchKakaoCategory(code: "FD6" | "CE7", at: { lat: number; lng: number }, radius: number): Promise<PoiHit[]> {
+/** 카카오 분류 검색 (FD6 음식점, CE7 카페, AT4 관광명소) — 그 지점 반경 안, 정확도순 */
+export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4", at: { lat: number; lng: number }, radius: number): Promise<PoiHit[]> {
   await loadKakao();
   const k = window.kakao.maps;
   return new Promise((res) => {

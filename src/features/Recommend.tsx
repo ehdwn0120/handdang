@@ -85,12 +85,21 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   }).sort((a, b) => a.s - b.s || a.i - b.i).map((o) => o.x);
   const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 상위 ${i + 1}위` }));
 
+  // 관광공사 자료를 못 받으면 카카오 '관광명소' 분류로 채움 (관광공사가 되살아나면 다시 관광공사 쪽)
+  const spotsFromKakao = () => {
+    if (!at || !hasKakao) return setSpots([]);
+    searchKakaoCategory("AT4", at, radius)
+      .then((xs) => setSpots(xs.map((hit, i) => ({ hit, why: `카카오 관광명소 상위 ${i + 1}위` }))))
+      .catch(() => setSpots([]));
+  };
+
   useEffect(() => {
     if (!at) return;
     const p = { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)) };
     setSpots(null); setFood(null); setCafe(null);
     tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
-      .then((xs) => setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지")))).catch((e) => { console.warn("tour", e); setTourErr(String(e.message ?? e)); setSpots([]); });
+      .then((xs) => (xs.length ? setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지"))) : spotsFromKakao()))
+      .catch((e) => { console.warn("tour", e); setTourErr(String(e.message ?? e)); spotsFromKakao(); });
     // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
     Promise.all([
       tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
@@ -194,7 +203,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         {section("식당", food, "맛집")}
         {section("카페", cafe, "카페")}
         <RouteBox stops={[...cart.values()].map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))} fallback={{ name: r.name, ...at }} />
-        <p className="muted rec-src">관광지·축제: 한국관광공사 · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순)</p>
+        <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순)</p>
       </div>
       <div className="form-save">
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
@@ -266,7 +275,7 @@ function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean
   return (
     <article ref={box} className={`rec-card${on ? " on" : ""}`}>
       <div className="rec-img" role="button" tabIndex={0} onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
-        {!img && <span aria-hidden="true">{h.poi.source === "kakao" ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
+        {!img && <span aria-hidden="true">{h.poi.source === "kakao" && !/관광|명소/.test(h.poi.category) ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
         {been && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
         {img && !rec.img && <small className="rec-g">다음</small>}
