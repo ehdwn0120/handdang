@@ -8,6 +8,7 @@ export type Route = {
   edit: string | null; // 'new' | tripId
   tab: "map" | "timeline" | "settings";
   pick: boolean; // 지도에서 여러 곳 선택 모드
+  rec: boolean; // 이 지역 추천 화면
 };
 
 function parse(hash: string): Route {
@@ -22,6 +23,7 @@ function parse(hash: string): Route {
     edit: q.get("edit"),
     tab: tab === "timeline" || tab === "settings" ? tab : "map",
     pick: q.get("pick") === "1",
+    rec: q.get("rec") === "1",
   };
 }
 
@@ -31,6 +33,7 @@ export function format(r: Partial<Route>): string {
   if (r.trip) q.set("trip", r.trip);
   if (r.edit) q.set("edit", r.edit);
   if (r.pick) q.set("pick", "1");
+  if (r.rec) q.set("rec", "1");
   const s = q.toString();
   return `#${r.region ? `/r/${encodeURIComponent(r.region)}` : "/"}${s ? `?${s}` : ""}`;
 }

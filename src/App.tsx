@@ -9,6 +9,7 @@ import type { Snap } from "./ui/Sheet";
 import RegionSheet from "./features/RegionSheet";
 import TripDetail from "./features/trips/TripDetail";
 import TripForm from "./features/trips/TripForm";
+import Recommend from "./features/Recommend";
 import Timeline from "./features/Timeline";
 import Settings from "./features/Settings";
 import StampOverlay from "./features/StampOverlay";
@@ -81,8 +82,8 @@ function Main() {
     void dropDraftBlobs(d.photos.map((p) => p.id));
     useDraft.getState().setDraft(null);
   }, [route.edit]);
-  const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen;
-  const showTabs = !formOpen && !route.trip;
+  const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen && !route.rec;
+  const showTabs = !formOpen && !route.trip && !route.rec;
 
   const stats = useMemo(() => {
     let countries = 0, sido = 0;
@@ -196,6 +197,7 @@ function Main() {
       {route.tab === "timeline" && <Timeline trips={all} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
+      {route.rec && region && !formOpen && <Recommend code={region} trips={all} />}
       {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 

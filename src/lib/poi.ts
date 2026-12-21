@@ -58,6 +58,25 @@ export async function searchKakao(q: string, near?: { lat: number; lng: number }
   });
 }
 
+/** 카카오 분류 검색 (FD6 음식점, CE7 카페) — 그 지점 반경 안, 정확도순 */
+export async function searchKakaoCategory(code: "FD6" | "CE7", at: { lat: number; lng: number }, radius: number): Promise<PoiHit[]> {
+  await loadKakao();
+  const k = window.kakao.maps;
+  return new Promise((res) => {
+    new k.services.Places().categorySearch(code, (data: KakaoPlace[], status: string) => {
+      if (status !== k.services.Status.OK) return res([]);
+      res(data.map((d) => ({
+        name: d.place_name, lat: Number(d.y), lng: Number(d.x), country: "KR",
+        caption: d.category_name.split(" > ").at(-1) || d.category_group_name,
+        poi: {
+          source: "kakao", id: d.id, address: d.road_address_name || d.address_name,
+          category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
+        },
+      })));
+    }, { location: new k.LatLng(at.lat, at.lng), radius: Math.round(radius), sort: k.services.SortBy.ACCURACY, size: 15 });
+  });
+}
+
 type PhotonFeature = {
   geometry: { coordinates: [number, number] };
   properties: {
