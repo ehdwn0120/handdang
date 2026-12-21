@@ -75,6 +75,7 @@ export type TripInput = {
   pois: DraftPoi[]; // 가게·장소 검색으로 고른 곳
   youtube: { id: string; start: number | null; url: string; title: string }[];
   blogs?: { url: string; title: string }[];
+  status?: "draft" | "confirmed"; // draft = 가고 싶은 곳(계획). 지도 칠하기·타임라인 연도엔 안 들어감
   photos: DraftPhoto[];
 };
 
@@ -91,7 +92,7 @@ export async function saveTrip(input: TripInput): Promise<string> {
       memo: input.memo,
       tags: input.tags,
       albumUrl: prev?.albumUrl ?? null,
-      status: "confirmed",
+      status: input.status ?? "confirmed",
       source: prev?.source ?? "manual",
       author: prev?.author ?? input.author,
       createdAt: prev?.createdAt ?? now,
@@ -185,6 +186,11 @@ export async function removePhoto(mediaId: string) {
 /** 저장하지 않고 닫은 초안의 사진 파일 정리 */
 export async function dropDraftBlobs(ids: string[]) {
   for (const id of ids) if (!(await db.media.get(id))) await db.blobs.delete(id);
+}
+
+/** 계획 → 다녀온 기록 */
+export async function markVisited(id: string) {
+  await db.trips.update(id, { status: "confirmed", updatedAt: Date.now() });
 }
 
 export async function deleteTrip(id: string) {

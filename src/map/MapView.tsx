@@ -21,6 +21,7 @@ type Props = {
   onTap: (code: string, opts: { drillable: boolean; inFocus: boolean }) => void;
   onBackground: () => void;
   pins?: { lng: number; lat: number; name: string; tripId: string }[];
+  plans?: string[]; // 계획 지역 (점선)
   onPin?: (tripId: string) => void;
 };
 
@@ -170,7 +171,7 @@ export default function MapView(p: Props) {
       // 필요 없는 레이어 제거
       for (const l of active.current) {
         if (!want.some((w) => w.key === l.key)) {
-          for (const id of [`sel-${l.key}`, `line-${l.key}`, `fill-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
+          for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `fill-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
           if (m.getSource(`src-${l.key}`)) m.removeSource(`src-${l.key}`);
         }
       }
@@ -180,6 +181,7 @@ export default function MapView(p: Props) {
         m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
+        m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
         m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} });
       });
       // 깊이 순서 유지
@@ -188,7 +190,7 @@ export default function MapView(p: Props) {
         if (l.key === "world") for (const id of flagLayers.current.keys()) m.moveLayer(id, "ofm-water");
         m.moveLayer(`line-${l.key}`, "ofm-water");
       }
-      for (const l of want) m.moveLayer(`sel-${l.key}`);
+      for (const l of want) { m.moveLayer(`plan-${l.key}`); m.moveLayer(`sel-${l.key}`); }
       active.current = want;
       worldGeo.current = new Map(datas[0].features.map((f) => [f.properties!.code as string, {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
@@ -205,7 +207,7 @@ export default function MapView(p: Props) {
   useEffect(() => {
     ready.current?.then(() => flagColorsReady).then(() => { paint(); refreshLabels(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.visits, p.selected, p.pick, p.theme]);
+  }, [p.visits, p.selected, p.pick, p.theme, p.plans]);
 
   useEffect(() => {
     ready.current?.then(() => {
@@ -320,6 +322,11 @@ export default function MapView(p: Props) {
         for (let k = 0; k < flagOp.length; k += 2) if (flagOp[k] !== l.hide) want.set(flagOp[k] as string, flagOp[k + 1] as number);
         syncFlags(want);
       }
+
+      // 계획(가고 싶은 곳) 점선
+      m.setFilter(`plan-${l.key}`, ["in", ["get", "code"], lit(props.current.plans?.length ? props.current.plans.filter((c) => c !== l.hide) : [""])]);
+      m.setPaintProperty(`plan-${l.key}`, "line-color", primary);
+      m.setPaintProperty(`plan-${l.key}`, "line-width", 2);
 
       // 선택(여러 곳 선택 모드) + 현재 지역 테두리
       const sel = pick ? selected : [];

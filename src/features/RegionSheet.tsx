@@ -41,9 +41,12 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
         </div>
       }
     >
-      <button className="btn btn-primary" style={{ width: "100%", margin: "4px 0 10px" }} onClick={() => go({ edit: "new" })}>
-        <Plus size={18} /> {r.name}에 기록 남기기
-      </button>
+      <div style={{ display: "flex", gap: 8, margin: "4px 0 10px" }}>
+        <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => go({ edit: "new" })}>
+          <Plus size={18} /> 기록 남기기
+        </button>
+        <button className="btn" style={{ flex: 1 }} onClick={() => go({ edit: "plan" })}>여기 가 볼래요</button>
+      </div>
       {list.length === 0 ? (
         <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 14 }}>
           {childLayerUrl(code) ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}

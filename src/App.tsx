@@ -114,6 +114,8 @@ function Main() {
   );
 
   const empty = trips !== undefined && all.length === 0;
+  // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 점선
+  const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
 
   // 지금 보는 지역이 더 들어갈 수 없는 단계(동, 해외 나라)면 그 안의 가게 핀
   const pins = useMemo(() => {
@@ -135,6 +137,7 @@ function Main() {
         onTap={onTap}
         onBackground={() => {}}
         pins={picking ? [] : pins}
+        plans={planCodes}
         onPin={(id) => go({ trip: id })}
       />
 
@@ -193,7 +196,7 @@ function Main() {
       {route.tab === "timeline" && <Timeline trips={all} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
-      {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} />}
+      {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 
       {showTabs && !picking && (

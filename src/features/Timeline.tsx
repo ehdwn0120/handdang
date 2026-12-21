@@ -3,6 +3,7 @@ import TripCard from "./trips/TripCard";
 import { go } from "../lib/router";
 
 export default function Timeline({ trips }: { trips: TripFull[] }) {
+  const plans = trips.filter((t) => t.status === "draft").sort((a, b) => (a.startDate ?? "9").localeCompare(b.startDate ?? "9"));
   const years = new Map<string, TripFull[]>();
   for (const t of trips.filter((t) => t.status === "confirmed")) {
     const y = t.startDate?.slice(0, 4) ?? "날짜 없음";
@@ -12,6 +13,14 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
     <main className="page paper under-tabs">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>타임라인</h1></div>
+        {plans.length > 0 && (
+          <section className="year">
+            <h2 className="serif year-title">다가오는 여행<small>{plans.length}곳</small></h2>
+            <div className="card" style={{ padding: "2px 14px" }}>
+              {plans.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
+            </div>
+          </section>
+        )}
         {years.size === 0 && (
           <div className="card empty">
             <p>아직 여행이 없어요.</p>

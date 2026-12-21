@@ -5,7 +5,7 @@ import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPh
 import { PhotoPick, PhotoStrip, Lightbox } from "../photos/Photos";
 import { dayOf } from "../../lib/photo";
 import { fmtRange } from "../../lib/store";
-import { emptyDraft, usePrefs, useDraft, useStamps } from "../../lib/store";
+import { emptyDraft, nextWeekend, usePrefs, useDraft, useStamps } from "../../lib/store";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
 import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
@@ -87,9 +87,10 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 
   // 폼 열 때 초안 준비 (지도 선택 모드를 다녀와도 유지)
   useEffect(() => {
-    if (draft && (draft.id ?? "new") === editId) return;
-    if (editId === "new") {
+    if (draft && (draft.id ?? (draft.status === "draft" ? "plan" : "new")) === editId) return;
+    if (editId === "new" || editId === "plan") {
       const d = emptyDraft();
+      if (editId === "plan") [d.startDate, d.endDate, d.status] = [...nextWeekend(), "draft"];
       if (initialRegion && getRegion(initialRegion)) d.regionCodes = [initialRegion];
       setDraft(d);
       setTagText("");
@@ -97,7 +98,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       const t = trips.find((x) => x.id === editId);
       if (!t) return;
       setDraft({
-        id: t.id, title: t.title, startDate: t.startDate, endDate: t.endDate, memo: t.memo, tags: t.tags,
+        id: t.id, status: t.status, title: t.title, startDate: t.startDate, endDate: t.endDate, memo: t.memo, tags: t.tags,
         regionCodes: t.places.filter((p) => !p.poi).map((p) => p.regionCode),
         pois: t.places.filter((p) => p.poi).map((p) => ({ name: p.name, regionCode: p.regionCode, lat: p.lat, lng: p.lng, poi: p.poi! })),
         youtube: t.media.filter((m) => m.kind === "youtube").map((m) => ({ id: m.youtubeId!, start: m.startSeconds, url: m.url, title: m.title })),
@@ -154,6 +155,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
   const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
   const placeCount = draft.regionCodes.length + draft.pois.length;
+  const isPlan = draft.status === "draft";
 
   function addCity(c: City) {
     return addPoi({
@@ -235,7 +237,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), tags, author: author || "" });
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
     const fresh = [...new Set(allCodes)].filter((c) => !before.has(c));
-    if (fresh.length) pushStamp(fresh);
+    if (fresh.length && !isPlan) pushStamp(fresh);
     setDraft(null);
     setSaving(false);
     // 장소가 하나면 그 지역의 상위로, 여러 곳이면 공통 상위로 이동해서 칠해진 모습 보여 주기
@@ -257,13 +259,13 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       <div className="page-inner">
         <div className="page-bar">
           <button className="icon-btn" onClick={cancel} aria-label="닫기"><Back /></button>
-          <strong>{draft.id ? "기록 수정" : "새 기록"}</strong>
+          <strong>{isPlan ? (draft.id ? "계획 수정" : "가고 싶은 곳") : draft.id ? "기록 수정" : "새 기록"}</strong>
           <span style={{ width: 44 }} />
         </div>
 
         {/* 장소 */}
         <div className="field">
-          <span>어디 다녀왔어요? {placeCount > 0 && `· ${placeCount}곳`}</span>
+          <span>{isPlan ? "어디 가 볼까요?" : "어디 다녀왔어요?"} {placeCount > 0 && `· ${placeCount}곳`}</span>
           {placeCount > 0 && (
             <div className="place-chips" style={{ marginTop: 0 }}>
               {draft.pois.map((x) => (
@@ -495,7 +497,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 
       <div className="form-save">
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving || placeCount === 0} onClick={save}>
-          {placeCount === 0 ? "다녀온 곳을 하나 이상 골라 주세요" : "저장하고 지도에 칠하기"}
+          {placeCount === 0 ? (isPlan ? "가 볼 곳을 하나 이상 골라 주세요" : "다녀온 곳을 하나 이상 골라 주세요") : isPlan ? "계획 저장" : "저장하고 지도에 칠하기"}
         </button>
       </div>
     </div>

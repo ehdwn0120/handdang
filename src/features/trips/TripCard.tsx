@@ -19,6 +19,13 @@ export function coverOf(t: TripFull): string {
   return PATTERNS[h % PATTERNS.length];
 }
 
+/** 계획 꼬리표: D-3 / 오늘 / 지난 계획 */
+function dday(d: string | null) {
+  if (!d) return "계획";
+  const n = Math.round((new Date(d + "T00:00").getTime() - new Date(new Date().toDateString()).getTime()) / 864e5);
+  return n > 0 ? `D-${n}` : n === 0 ? "오늘" : "지난 계획";
+}
+
 export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }) {
   const yt = trip.media.filter((m) => m.kind === "youtube").length;
   const bl = trip.media.filter((m) => m.kind === "blog").length;
@@ -31,7 +38,7 @@ export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }
       </div>
       <div className="trip-card-body">
         <h4>
-          {trip.title} {trip.author && <span className="who">{trip.author}</span>}
+          {trip.title} {trip.status === "draft" && <span className="who plan-chip">{dday(trip.startDate)}</span>} {trip.author && <span className="who">{trip.author}</span>}
         </h4>
         <p className="muted">{fmtRange(trip.startDate, trip.endDate)}{places && ` · ${places}`}</p>
         {(yt > 0 || bl > 0 || photos.length > 0) && (

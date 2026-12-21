@@ -59,6 +59,16 @@ export const useStamps = create<StampState>((set) => ({
   done: (id) => set((s) => ({ stamps: s.stamps.filter((x) => x.id !== id) })),
 }));
 
+/** 다가오는 주말 [토, 일] (오늘이 주말이면 이번 주말) */
+export function nextWeekend(): [string, string] {
+  const d = new Date();
+  d.setDate(d.getDate() + (d.getDay() === 0 ? -1 : 6 - d.getDay()));
+  const f = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const sat = f(d);
+  d.setDate(d.getDate() + 1);
+  return [sat, f(d)];
+}
+
 export function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

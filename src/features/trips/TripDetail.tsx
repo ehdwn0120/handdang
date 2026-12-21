@@ -1,7 +1,8 @@
 import { blogAuthor, blogSite } from "../../lib/blog";
 import type { TripFull } from "../../data/repo";
 import { useState } from "react";
-import { addPhotos, deleteTrip, removePhoto } from "../../data/repo";
+import { addPhotos, computeVisits, deleteTrip, markVisited, removePhoto } from "../../data/repo";
+import { useStamps } from "../../lib/store";
 import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
 import { go } from "../../lib/router";
@@ -12,7 +13,8 @@ import MiniMap from "./MiniMap";
 import { getRegion } from "../../geo/regions";
 import { mapLinks } from "../../lib/poi";
 
-export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
+export default function TripDetail({ trip, all }: { trip: TripFull | undefined; all: TripFull[] }) {
+  const pushStamp = useStamps((s) => s.push);
   const [lb, setLb] = useState<number | null>(null);
   const [editPhotos, setEditPhotos] = useState(false);
   if (!trip) return null;
@@ -45,6 +47,19 @@ export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
         </div>
         {trip.tags.length > 0 && (
           <div className="tags" style={{ marginTop: 8 }}>{trip.tags.map((t) => <span className="tag" key={t}>#{t}</span>)}</div>
+        )}
+
+        {trip.status === "draft" && (
+          <button
+            className="btn btn-primary"
+            style={{ width: "100%", marginTop: 16 }}
+            onClick={async () => {
+              const before = computeVisits(all);
+              const fresh = [...new Set(trip.places.map((p) => p.regionCode))].filter((c) => !before.has(c));
+              await markVisited(trip.id);
+              if (fresh.length) pushStamp(fresh);
+            }}
+          >다녀왔어요 · 지도에 칠하기</button>
         )}
 
         {videos.length > 0 && (
@@ -93,7 +108,7 @@ export default function TripDetail({ trip }: { trip: TripFull | undefined }) {
           </>
         )}
 
-        <div className="section-label">다녀온 곳 {trip.places.length}</div>
+        <div className="section-label">{trip.status === "draft" ? "가 볼 곳" : "다녀온 곳"} {trip.places.length}</div>
         <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />
         {trip.places.filter((p) => p.poi).map((p) => (
           <div key={p.id} className="poi-card">
