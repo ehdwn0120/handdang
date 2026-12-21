@@ -1,7 +1,7 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { childrenOf, getRegion } from "../geo/regions";
+import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
@@ -52,6 +52,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [nopo, setNopo] = useState<Rec[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState<Rec | null>(null);
+  const [picking, setPicking] = useState(false); // 제목 아래 지역 이름 → 지역 바꾸기
   const [tourErr, setTourErr] = useState<string | null>(null); // 관광공사 실패 이유 (원인 찾는 동안 화면에 표시)
 
   const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
@@ -149,6 +150,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   }, [code, dates[0], dates[1]]);
 
   if (r && isCountry) return <PickSido />;
+  if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} onClose={() => setPicking(false)} />;
   if (!r || !at) return null;
 
   const toggle = (h: PoiHit) => setCart((c) => {
@@ -191,7 +193,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       <div className="page-inner">
         <div className="page-bar">
           <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
-          <div className="rec-title"><strong>어디 갈래요?</strong><span>{r.name}</span></div>
+          <button className="rec-title rec-title-btn" onClick={() => setPicking(true)} aria-label="지역 바꾸기"><strong>어디 갈래요?</strong><span>{placeLabel(r.code)} ▾</span></button>
           <span style={{ width: 44 }} />
         </div>
         <DatePick value={dates} onChange={setDates} />
@@ -235,21 +237,56 @@ function shortSido(n: string) {
   return fix[n] ?? n.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "");
 }
 
-/** 대한민국 전체에서 들어오면: 시도부터 고르기 */
-function PickSido() {
+/** 시군구 이름 줄이기: 수원시장안구 → 수원 장안구 */
+function shortSgg(n: string) {
+  const m = n.match(/^(.+?)시(.+구)$/);
+  return m ? `${m[1]} ${m[2]}` : n;
+}
+
+/** 제목 아래 지역 이름: 서울 / 서울 강남구 / (동은 이름 그대로) */
+function placeLabel(code: string) {
+  const r = getRegion(code);
+  if (!r) return "";
+  if (r.level === 1) return shortSido(r.name);
+  if (r.level === 2 && r.parent) return `${shortSido(getRegion(r.parent)?.name ?? "")} ${shortSgg(r.name)}`;
+  return r.name;
+}
+
+/** 지역 고르기: 시도 → 구·시·군 (고를 게 2곳 이하면 바로 시도 추천)
+ *  onClose 가 있으면 추천 화면 위에 덮어 쓰는 "지역 바꾸기" */
+function PickSido({ from, onClose }: { from?: string | null; onClose?: () => void }) {
+  const [sido, setSido] = useState<string | null>(from ?? null);
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
+  const sub = sido ? childrenOf(sido).sort((a, b) => a.code.localeCompare(b.code)) : [];
+  const pick = (c: string) => { onClose?.(); go({ region: c }, { replace: !!onClose }); };
+  const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : setSido(c));
+  const back = () => (sido && !from ? setSido(null) : onClose ? onClose() : history.back());
+  const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
   return (
-    <main className="page paper rec-page" aria-label="어디 갈래요?">
+    <main className={`page paper rec-page${onClose ? " rec-pick-over" : ""}`} aria-label="어디 갈래요?">
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
-          <div className="rec-title"><strong>어디 갈래요?</strong><span>대한민국</span></div>
+          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
+          <div className="rec-title"><strong>어디 갈래요?</strong><span>{sido ? sName : "대한민국"}</span></div>
           <span style={{ width: 44 }} />
         </div>
-        <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>가고 싶은 지역을 골라 주세요.</p>
-        <div className="sido-grid">
-          {list.map((x) => <button key={x.code} className="btn" onClick={() => go({ region: x.code })}>{shortSido(x.name)}</button>)}
-        </div>
+        {!sido ? (
+          <>
+            <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>가고 싶은 지역을 골라 주세요.</p>
+            <div className="sido-grid">
+              {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)}>{shortSido(x.name)}</button>)}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>{sName}에서 어디로 갈까요?</p>
+            <button className="btn btn-primary sido-all" onClick={() => pick(sido)}>{sName} 전체</button>
+            <div className="sido-grid">
+              {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}</button>)}
+            </div>
+            {from && <button className="btn sido-other" onClick={() => setSido(null)}>다른 시·도 고르기</button>}
+          </>
+        )}
       </div>
     </main>
   );

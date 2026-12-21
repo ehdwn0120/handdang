@@ -5,7 +5,8 @@ import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPh
 import { PhotoPick, PhotoStrip, Lightbox } from "../photos/Photos";
 import { dayOf } from "../../lib/photo";
 import { fmtRange } from "../../lib/store";
-import { emptyDraft, nextWeekend, usePrefs, useDraft, useStamps } from "../../lib/store";
+import { emptyDraft, nextWeekend, today, usePrefs, useDraft, useStamps } from "../../lib/store";
+import DatePick from "../DatePick";
 import { go } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
 import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
@@ -396,15 +397,10 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder={autoTitle(placeNames) || "예: 강릉 1박2일"} />
         </label>
 
-        <div className="row2" style={{ marginTop: 18 }}>
-          <label className="field">
-            <span>시작일</span>
-            <input className="input" type="date" value={draft.startDate ?? ""} onChange={(e) => patch({ startDate: e.target.value || null })} />
-          </label>
-          <label className="field">
-            <span>종료일 (당일이면 비워 둬요)</span>
-            <input className="input" type="date" value={draft.endDate ?? ""} min={draft.startDate ?? undefined} onChange={(e) => patch({ endDate: e.target.value || null })} />
-          </label>
+        <div className="field" style={{ marginTop: 18 }}>
+          <span>{draft.status === "draft" ? "언제 가요?" : "언제 다녀왔어요?"}</span>
+          <DatePick past={draft.status !== "draft"} value={[draft.startDate ?? today(), draft.endDate ?? draft.startDate ?? today()]}
+            onChange={([a, b]) => patch({ startDate: a, endDate: b !== a ? b : null })} />
         </div>
 
         {/* 유튜브 */}
