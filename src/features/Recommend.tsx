@@ -1,5 +1,5 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf, getRegion } from "../geo/regions";
 import { locate } from "../geo/locate";
@@ -7,7 +7,7 @@ import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { go } from "../lib/router";
 import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
-import { httpsImg, tour, type TourItem } from "../lib/tour";
+import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { Back, Check, Plus } from "../ui/bits";
 import PlaceSheet from "./PlaceSheet";
 import DatePick from "./DatePick";
@@ -248,11 +248,25 @@ function PickSido() {
 
 function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
+  // 사진 없는 카카오 가게: 블로그 후기 사진 (보일 때만 찾기)
+  const [img, setImg] = useState(rec.img ?? "");
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (rec.img || !box.current) return;
+    let live = true;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((u) => live && u && setImg(u));
+    }, { rootMargin: "200px" });
+    io.observe(box.current);
+    return () => { live = false; io.disconnect(); };
+  }, [rec.img, h.name, h.poi.address]);
   const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
   return (
-    <article className={`rec-card${on ? " on" : ""}`}>
-      <div className="rec-img" role="button" tabIndex={0} onClick={onOpen} style={rec.img ? { backgroundImage: `url(${rec.img})` } : undefined}>
-        {!rec.img && <span aria-hidden="true">{h.poi.source === "kakao" ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
+    <article ref={box} className={`rec-card${on ? " on" : ""}`}>
+      <div className="rec-img" role="button" tabIndex={0} onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
+        {!img && <span aria-hidden="true">{h.poi.source === "kakao" ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
         {been && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
       </div>

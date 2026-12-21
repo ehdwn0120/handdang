@@ -54,12 +54,27 @@ function reason(raw: string) {
 /** 관광공사 사진은 http 주소로 올 때가 있어서 https로 */
 export const httpsImg = (u?: string) => (u ? u.replace(/^http:/, "https:") : "");
 
-/** 카카오(다음) 블로그 검색 맨 위 글 — 서버 기능 blog를 거침 (REST 키는 서버에만) */
-export type BlogHit = { title: string; contents: string; url: string; blogname: string };
-export async function blogTop(query: string): Promise<BlogHit | null> {
-  const j = JSON.parse(await callFn("blog", { query }));
-  const d = j?.documents?.[0];
-  if (!d) return null;
-  const txt = (h: string) => new DOMParser().parseFromString(h, "text/html").body.textContent?.trim() ?? "";
-  return { title: txt(d.title), contents: txt(d.contents), url: String(d.url), blogname: txt(d.blogname ?? "") };
+/** 카카오(다음) 블로그 검색 — 서버 기능 blog를 거침 (REST 키는 서버에만). 같은 검색은 한 번만 */
+export type BlogHit = { title: string; contents: string; url: string; blogname: string; thumbnail: string };
+const blogCache = new Map<string, Promise<BlogHit[]>>();
+export function blogSearch(query: string): Promise<BlogHit[]> {
+  if (!blogCache.has(query)) {
+    const txt = (h: string) => new DOMParser().parseFromString(h ?? "", "text/html").body.textContent?.trim() ?? "";
+    const p = callFn("blog", { query }).then((raw) => (JSON.parse(raw)?.documents ?? []).map((d: Record<string, string>) => ({
+      title: txt(d.title), contents: txt(d.contents), url: String(d.url), blogname: txt(d.blogname), thumbnail: httpsImg(d.thumbnail),
+    })));
+    p.catch(() => blogCache.delete(query)); // 실패는 다음에 다시
+    blogCache.set(query, p);
+  }
+  return blogCache.get(query)!;
+}
+export const blogTop = (query: string) => blogSearch(query).then((xs) => xs[0] ?? null);
+
+/** 가게 사진: 제목에 가게 이름이 들어간 블로그 글의 대표 사진만 (엉뚱한 사진 막기) */
+export async function photoFor(name: string, area: string): Promise<string> {
+  const bare = (x: string) => x.replace(/\(.*?\)|\s|본점$|점$/g, "");
+  const n = bare(name);
+  if (n.length < 2) return "";
+  const xs = await blogSearch(`${area} ${name}`.trim()).catch(() => []);
+  return xs.find((x) => x.thumbnail && bare(x.title).includes(n))?.thumbnail ?? "";
 }

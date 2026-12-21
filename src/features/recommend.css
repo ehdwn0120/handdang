@@ -104,3 +104,6 @@
 .dp-grid button.edge::before { content: ""; position: absolute; inset: 2px calc(50% - 22px); border-radius: 12px; background: var(--primary); z-index: -1; }
 .dp-grid small { font-size: 9.5px; font-weight: 700; line-height: 1; }
 .dp-foot { padding: 10px 16px calc(var(--safe-bottom) + 12px); border-top: 1px solid var(--line); }
+.ps-thumb { width: 64px; height: 64px; flex: none; border-radius: 14px; object-fit: cover; margin-top: 4px; }
+.ps-head h2 { flex: 1; min-width: 0; }
+.ps-src { display: block; font-size: 11px; font-weight: 600; color: var(--ink-2); margin-top: 2px; }
