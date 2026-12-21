@@ -37,7 +37,11 @@ export default function RouteBox({ stops, fallback }: { stops: Stop[]; fallback:
     setAsk(null); setErr(null);
     const start = from === "home" && home ? { name: "집", ...home } : null;
     try {
-      if (app === "naver") openNaver(final.dest, final.via, start);
+      if (app === "naver") {
+        openNaver(final.dest, final.via, start);
+        // 앱이 열리면 이 화면이 가려짐. 그대로면 앱이 없는 것
+        setTimeout(() => { if (document.visibilityState === "visible") setErr("네이버 지도가 열리지 않았어요. 앱이 설치돼 있는지 확인하거나 설정에서 카카오내비로 바꿔 보세요."); }, 2500);
+      }
       else await openKakao(final.dest, final.via, start);
     } catch { setErr("카카오내비를 열지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
   }

@@ -61,7 +61,10 @@ export function openNaver(dest: Stop, via: Stop[], start?: Stop | null) {
   q.set("dlat", String(dest.lat)); q.set("dlng", String(dest.lng)); q.set("dname", dest.name);
   via.forEach((v, i) => { q.set(`v${i + 1}lat`, String(v.lat)); q.set(`v${i + 1}lng`, String(v.lng)); q.set(`v${i + 1}name`, v.name); });
   q.set("appname", location.origin + location.pathname);
-  location.href = `nmap://route/car?${q}`;
+  // 안드로이드 크롬은 nmap:// 를 막아서 intent 주소로 (앱이 없으면 플레이스토어로)
+  location.href = /Android/i.test(navigator.userAgent)
+    ? `intent://route/car?${q}#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end`
+    : `nmap://route/car?${q}`;
 }
 
 type KakaoSdk = { isInitialized(): boolean; init(k: string): void; Navi: { start(o: object): void } };

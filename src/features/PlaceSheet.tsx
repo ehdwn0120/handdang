@@ -1,0 +1,104 @@
+// 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
+import { Fragment, useEffect, useState } from "react";
+import { distM, fmtDist } from "../lib/here";
+import { tour } from "../lib/tour";
+import { Check, Plus } from "../ui/bits";
+import type { Rec } from "./Recommend";
+
+// 관광공사 상세 항목 (종류별)
+const INTRO: Record<string, [string, string][]> = {
+  "39": [["firstmenu", "대표 메뉴"], ["treatmenu", "메뉴"], ["opentimefood", "영업시간"], ["restdatefood", "쉬는 날"], ["reservationfood", "예약"], ["parkingfood", "주차"], ["packing", "포장"], ["infocenterfood", "문의"]],
+  "12": [["usetime", "이용 시간"], ["restdate", "쉬는 날"], ["parking", "주차"], ["expguide", "체험"], ["infocenter", "문의"]],
+  "15": [["eventplace", "장소"], ["playtime", "시간"], ["usetimefestival", "요금"], ["sponsor1", "주최"], ["sponsor1tel", "문의"]],
+};
+
+/** 관광공사 글은 <br>·&amp; 같은 HTML이 섞여 옴 → 글자만 */
+function plain(html?: string) {
+  if (!html) return "";
+  const d = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, "\n"), "text/html");
+  return (d.body.textContent ?? "").trim();
+}
+
+type Info = { overview: string; homepage: string; rows: [string, string][] };
+
+export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
+  rec: Rec; from: { lat: number; lng: number }; been: boolean; on: boolean; onToggle: () => void; onClose: () => void;
+}) {
+  const h = rec.hit;
+  const isTour = h.poi.source === "tour";
+  const [info, setInfo] = useState<Info | null>(null);
+  const [loading, setLoading] = useState(isTour);
+
+  useEffect(() => {
+    if (!isTour) return;
+    let live = true;
+    const id = h.poi.id, type = rec.tourType ?? "";
+    Promise.all([
+      tour("detailCommon2", { contentId: id }).catch(() => []),
+      INTRO[type] ? tour("detailIntro2", { contentId: id, contentTypeId: type }).catch(() => []) : Promise.resolve([]),
+    ]).then(([c, i]) => {
+      if (!live) return;
+      const common = (c[0] ?? {}) as unknown as Record<string, string>;
+      const intro = (i[0] ?? {}) as unknown as Record<string, string>;
+      const homepage = common.homepage?.match(/href="([^"]+)"/)?.[1] ?? "";
+      setInfo({
+        overview: plain(common.overview),
+        homepage: homepage.startsWith("http") ? homepage : "",
+        rows: (INTRO[type] ?? []).map(([k, l]) => [l, plain(intro[k])] as [string, string]).filter(([, v]) => v),
+      });
+      setLoading(false);
+    });
+    return () => { live = false; };
+  }, [h.poi.id, rec.tourType, isTour]);
+
+  const area = h.poi.address.split(" ").slice(0, 2).join(" ");
+  const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
+  const blogUrl = `https://m.search.naver.com/search.naver?where=m_blog&query=${encodeURIComponent(`${area} ${h.name}`.trim())}`;
+  const kind = h.poi.category.split(" > ").at(-1);
+
+  return (
+    <div className="ps-back" onClick={onClose}>
+      <section className="ps" role="dialog" aria-label={`${h.name} 정보`} onClick={(e) => e.stopPropagation()}>
+        <div className="ps-handle" aria-hidden />
+        {rec.img && <div className="ps-img" style={{ backgroundImage: `url(${rec.img})` }} />}
+        <div className="ps-head">
+          <h2>{h.name}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="닫기">✕</button>
+        </div>
+        <div className="ps-tags">
+          {rec.badge && <span className="rec-badge static">{rec.badge}</span>}
+          {been && <span className="rec-been static">가 봤어요</span>}
+          {kind && <span className="muted">{kind}</span>}
+          <span className="muted">{fmtDist(distM(from, h))}</span>
+        </div>
+
+        {rec.why && (
+          <div className="ps-why">
+            <b>이래서 골랐어요</b>
+            <p>{rec.why}{been ? " · 전에 가 본 곳이에요" : ""}</p>
+          </div>
+        )}
+
+        <dl className="ps-rows">
+          {rec.note && <><dt>기간</dt><dd>{rec.note}</dd></>}
+          {h.poi.address && <><dt>주소</dt><dd>{h.poi.address}</dd></>}
+          {h.poi.phone && <><dt>전화</dt><dd>{h.poi.phone}</dd></>}
+          {info?.rows.map(([l, v]) => <Fragment key={l}><dt>{l}</dt><dd>{v}</dd></Fragment>)}
+        </dl>
+        {loading && <p className="muted ps-wait">자세한 정보를 불러오는 중…</p>}
+        {info?.overview && <p className="ps-over">{info.overview}</p>}
+        {!isTour && <p className="muted ps-wait">메뉴·영업시간·리뷰는 카카오맵에서 볼 수 있어요.</p>}
+
+        <div className="ps-acts">
+          {h.poi.phone && <a className="btn" href={`tel:${h.poi.phone}`}>전화</a>}
+          <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{isTour ? "지도" : "카카오맵·리뷰"}</a>
+          <a className="btn" href={blogUrl} target="_blank" rel="noopener noreferrer">블로그 후기</a>
+          {info?.homepage && <a className="btn" href={info.homepage} target="_blank" rel="noopener noreferrer">홈페이지</a>}
+        </div>
+        <button className={`btn ${on ? "" : "btn-primary"}`} style={{ width: "100%", marginTop: 10 }} onClick={onToggle}>
+          {on ? <><Check size={16} /> 담았어요 (다시 누르면 빼기)</> : <><Plus size={16} /> 계획에 담기</>}
+        </button>
+      </section>
+    </div>
+  );
+}

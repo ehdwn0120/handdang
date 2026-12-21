@@ -1,7 +1,7 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
 import { useEffect, useMemo, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { getRegion } from "../geo/regions";
+import { childrenOf, getRegion } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
@@ -9,10 +9,12 @@ import { go } from "../lib/router";
 import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, tour, type TourItem } from "../lib/tour";
 import { Back, Check, Plus } from "../ui/bits";
+import PlaceSheet from "./PlaceSheet";
 import RouteBox from "./RouteBox";
 import "./recommend.css";
 
-type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string };
+/** why: 이 가게를 고른 이유 (실제 근거만) */
+export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string };
 type Nopo = { n: string; a: string; r: string[] };
 
 /** 백년가게 이름·주소로 카카오에서 찾기 (식당·카페만) */
@@ -27,10 +29,10 @@ async function findNopo(s: Nopo): Promise<PoiHit | null> {
 const key = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
 const ymd = (s: string) => s.replaceAll("-", "");
 
-function fromTour(t: TourItem, note?: string): Rec {
+function fromTour(t: TourItem, why: string, note?: string): Rec {
   return {
     img: httpsImg(t.firstimage),
-    note,
+    note, why, tourType: t.contenttypeid,
     hit: {
       name: t.title, lat: Number(t.mapy), lng: Number(t.mapx), country: "KR", caption: t.addr1 ?? "",
       poi: { source: "tour", id: t.contentid, address: t.addr1 ?? "", category: "", phone: t.tel ?? "", url: "" },
@@ -48,8 +50,10 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [cafe, setCafe] = useState<Rec[] | null>(null);
   const [nopo, setNopo] = useState<Rec[] | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState<Rec | null>(null);
 
-  const at = r ? { lng: r.center[0], lat: r.center[1] } : null;
+  const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
+  const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
   // 지역 크기에 맞춘 반경 (가운데 → 모서리), 1~20km
   const radius = r ? Math.min(20000, Math.max(1500, distM({ lng: r.bbox[0], lat: r.bbox[1] }, { lng: r.bbox[2], lat: r.bbox[3] }) / 2)) : 0;
 
@@ -72,25 +76,37 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   }, [trips]);
   const wasHere = (h: PoiHit) => mine.been.has(key(h)) || mine.been.has(h.name);
   // 같은 칸 안에서 자주 가는 종류를 앞으로 (원래 순서는 유지)
-  const byTaste = (xs: Rec[]) => xs.map((x, i) => ({ x, i, s: mine.top.some((k) => x.hit.poi.category.includes(k)) ? 0 : 1 }))
-    .sort((a, b) => a.s - b.s || a.i - b.i).map((o) => o.x);
+  const byTaste = (xs: Rec[]) => xs.map((x, i) => {
+    const k = mine.n >= 3 ? mine.top.find((k) => x.hit.poi.category.includes(k)) : undefined;
+    return { x: k ? { ...x, why: `두 분이 자주 가는 ${k}` } : x, i, s: k ? 0 : 1 };
+  }).sort((a, b) => a.s - b.s || a.i - b.i).map((o) => o.x);
+  const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 상위 ${i + 1}위` }));
 
   useEffect(() => {
     if (!at) return;
     const p = { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)) };
     setSpots(null); setFood(null); setCafe(null);
     tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
-      .then((xs) => setSpots(xs.map((t) => fromTour(t)))).catch((e) => { console.warn("tour", e); setSpots([]); });
-    if (hasKakao) {
-      searchKakaoCategory("FD6", at, radius).then((xs) => setFood(byTaste(xs.map((hit) => ({ hit }))))).catch(() => setFood([]));
-      searchKakaoCategory("CE7", at, radius).then((xs) => setCafe(byTaste(xs.map((hit) => ({ hit }))))).catch(() => setCafe([]));
-    } else { setFood([]); setCafe([]); }
+      .then((xs) => setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지")))).catch((e) => { console.warn("tour", e); setSpots([]); });
+    // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
+    Promise.all([
+      tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
+      hasKakao ? searchKakaoCategory("FD6", at, radius).then((xs) => byTaste(kakaoRecs(xs))).catch(() => [] as Rec[]) : Promise.resolve([] as Rec[]),
+    ]).then(([a, b]) => {
+      const out: Rec[] = [];
+      const seen = new Set<string>();
+      const add = (x?: Rec) => { const n = x?.hit.name.replace(/\s/g, ""); if (x && n && !seen.has(n)) { seen.add(n); out.push(x); } };
+      for (let i = 0; i < Math.max(a.length, b.length); i++) { add(a[i]); add(b[i]); }
+      setFood(out);
+    });
+    if (hasKakao) searchKakaoCategory("CE7", at, radius).then((xs) => setCafe(byTaste(kakaoRecs(xs)))).catch(() => setCafe([]));
+    else setCafe([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
   // 노포: 이 지역 백년가게 중 카카오에서 찾은 식당·카페 (최대 5곳, 32곳까지만 찾아봄)
   useEffect(() => {
-    if (!hasKakao) return setNopo([]);
+    if (!hasKakao || isCountry) return setNopo([]);
     let live = true;
     setNopo(null);
     (async () => {
@@ -98,7 +114,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       const here = all.filter((s) => s.r.some((c) => c.startsWith(code) || (c.length > 5 && code.startsWith(c)))).slice(0, 32);
       const found: Rec[] = [];
       for (let i = 0; i < here.length && found.length < 5; i += 4) {
-        for (const h of await Promise.all(here.slice(i, i + 4).map(findNopo))) if (h && found.length < 5) found.push({ hit: h, badge: "백년가게" });
+        for (const h of await Promise.all(here.slice(i, i + 4).map(findNopo))) if (h && found.length < 5) found.push({ hit: h, badge: "백년가게", why: "30년 넘게 이어 온 백년가게" });
       }
       if (live) setNopo(byTaste(found));
     })().catch(() => live && setNopo([]));
@@ -115,11 +131,12 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         .filter((t) => (t.eventstartdate ?? "") <= ymd(dates[1]) && (t.eventenddate ?? "99999999") >= ymd(dates[0]))
         .filter((t) => distM(at, { lng: Number(t.mapx), lat: Number(t.mapy) }) <= radius + 20000)
         .slice(0, 3)
-        .map((t) => fromTour(t, `${t.eventstartdate?.slice(4, 6)}.${t.eventstartdate?.slice(6)}–${t.eventenddate?.slice(4, 6)}.${t.eventenddate?.slice(6)}`))))
+        .map((t) => fromTour(t, "고른 날짜에 열리는 축제", `${t.eventstartdate?.slice(4, 6)}.${t.eventstartdate?.slice(6)}–${t.eventenddate?.slice(4, 6)}.${t.eventenddate?.slice(6)}`))))
       .catch(() => setFests([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, dates[0], dates[1]]);
 
+  if (r && isCountry) return <PickSido />;
   if (!r || !at) return null;
 
   const toggle = (h: PoiHit) => setCart((c) => {
@@ -150,7 +167,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         </div>
         {!list ? <p className="muted rec-wait">찾는 중…</p> : list.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p> : (
           <div className="rec-row">
-            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x.hit)} />)}
+            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x.hit)} onOpen={() => setOpen(x)} />)}
           </div>
         )}
       </section>
@@ -162,7 +179,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       <div className="page-inner">
         <div className="page-bar">
           <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
-          <strong>{r.name}{josa(r.name)} 어때요?</strong>
+          <div className="rec-title"><strong>어디 갈래요?</strong><span>{r.name}</span></div>
           <span style={{ width: 44 }} />
         </div>
         <div className="rec-dates">
@@ -182,25 +199,47 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       </div>
       <div className="form-save">
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
-          {cart.size ? `담은 곳 ${cart.size}곳으로 계획 만들기` : `${r.name}만 계획에 담기`}
+          {cart.size ? `담은 곳 ${cart.size}곳으로 계획 만들기` : "계획에 담기"}
         </button>
+      </div>
+      {open && <PlaceSheet rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open.hit)} onClose={() => setOpen(null)} />}
+    </main>
+  );
+}
+
+/** 대한민국 전체에서 들어오면: 시도부터 고르기 */
+function PickSido() {
+  const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
+  return (
+    <main className="page paper rec-page" aria-label="어디 갈래요?">
+      <div className="page-inner">
+        <div className="page-bar">
+          <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
+          <div className="rec-title"><strong>어디 갈래요?</strong><span>대한민국</span></div>
+          <span style={{ width: 44 }} />
+        </div>
+        <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>가고 싶은 지역을 골라 주세요.</p>
+        <div className="sido-grid">
+          {list.map((x) => <button key={x.code} className="btn" onClick={() => go({ region: x.code })}>{x.name}</button>)}
+        </div>
       </div>
     </main>
   );
 }
 
-function Card({ rec, on, been, from, onToggle }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void }) {
+function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
   const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
   return (
     <article className={`rec-card${on ? " on" : ""}`}>
-      <div className="rec-img" style={rec.img ? { backgroundImage: `url(${rec.img})` } : undefined}>
+      <div className="rec-img" role="button" tabIndex={0} onClick={onOpen} style={rec.img ? { backgroundImage: `url(${rec.img})` } : undefined}>
         {!rec.img && <span aria-hidden="true">{h.poi.source === "kakao" ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
         {been && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
       </div>
-      <div className="rec-body">
+      <div className="rec-body" role="button" tabIndex={0} onClick={onOpen}>
         <b>{h.name}</b>
+        {rec.why && <span className="rec-why">{rec.why}</span>}
         <span className="muted">{rec.note ?? [h.caption.split(" ").slice(0, 2).join(" "), fmtDist(distM(from, h))].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="rec-acts">
@@ -210,10 +249,4 @@ function Card({ rec, on, been, from, onToggle }: { rec: Rec; on: boolean; been: 
       </div>
     </article>
   );
-}
-
-/** 받침 있으면 '은', 없으면 '는' */
-function josa(w: string) {
-  const c = w.charCodeAt(w.length - 1) - 0xac00;
-  return c >= 0 && c < 11172 && c % 28 !== 0 ? "은" : "는";
 }

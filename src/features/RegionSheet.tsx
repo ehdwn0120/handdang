@@ -45,7 +45,9 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
         <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
         </button>
-        <button className="btn" style={{ flex: 1 }} onClick={() => go({ rec: true })}>여기는 어때요?</button>
+        {(code === "KR" || code.startsWith("KR-")) && (
+          <button className="btn" style={{ flex: 1 }} onClick={() => go({ rec: true })}>{code === "KR" ? "어디 갈래요?" : "여기는 어때요?"}</button>
+        )}
       </div>
       {list.length === 0 ? (
         <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 14 }}>

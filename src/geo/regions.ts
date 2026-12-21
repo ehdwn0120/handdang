@@ -32,6 +32,12 @@ export function getRegion(code: string | null | undefined): Region | null {
   return { code, name: r.n, parent: r.p, level: r.l, bbox: r.b as Region["bbox"], center: r.c as Region["center"] };
 }
 
+/** 바로 아래 지역들 */
+export function childrenOf(code: string): Region[] {
+  if (!index) return [];
+  return Object.keys(index).filter((c) => index![c].p === code).map((c) => getRegion(c)!);
+}
+
 /** 상위 → 자기 자신 순서의 코드 경로. 예: KR-11590 → [KR, KR-11, KR-11590] */
 export function pathOf(code: string): string[] {
   const out: string[] = [];
