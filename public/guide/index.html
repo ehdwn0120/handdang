@@ -58,7 +58,16 @@ footer{padding:36px 0 60px;color:var(--ink2);font-size:15px}
  .step{grid-template-columns:1fr;gap:14px}
  .step .shot,.step .pair{max-width:330px}
 }
-@media print{header .top,nav,.tabs,footer{display:none}.os[hidden]{display:block}#os-ios::before{content:"아이폰";display:block;font-size:24px;font-weight:800;margin:24px 0 0}#os-and::before{content:"갤럭시 · 안드로이드";display:block;font-size:24px;font-weight:800;margin:8px 0 0}.step,dt,dd,h2{break-inside:avoid}h2{break-after:avoid}section{border-bottom:0;padding-top:8px;break-before:page}#install{break-before:auto}header,.btn,.tip,.warn,.key{-webkit-print-color-adjust:exact;print-color-adjust:exact}.step .shot{max-width:210px;margin:0 auto}.step .pair{max-width:380px;margin:0 auto}header img{height:300px}h2+.lead{margin-bottom:8px}.step{padding:14px 0;gap:10px}}
+@media print{header .top,nav,.tabs,footer{display:none}.os[hidden]{display:block}
+body{font-size:16px;line-height:1.55}h2{font-size:28px}h3{font-size:19px;margin-bottom:4px}
+.ostitle{font-size:23px;font-weight:800;margin:18px 0 0}
+.keep,.step,dt,dd{break-inside:avoid}
+section{border-bottom:0;padding-top:8px;break-before:page}#install{break-before:page}
+header,.btn,.tip,.warn,.key{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header img{height:300px}h2+.lead{margin-bottom:6px}
+.step{grid-template-columns:minmax(0,1fr) 132px;gap:12px;padding:12px 0}
+.step>.shot{max-width:none;margin:0}.step .pair{grid-template-columns:1fr;max-width:none;margin:0;gap:8px}
+.tip,.warn{font-size:14.5px;padding:10px 12px}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 </head>
