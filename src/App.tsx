@@ -14,6 +14,7 @@ import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
 import Conquest from "./features/Conquest";
 import Nudge from "./features/Nudge";
+import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton, Tutorial } from "./features/Help";
 import StampOverlay from "./features/StampOverlay";
@@ -102,7 +103,7 @@ function Main() {
     useDraft.getState().setDraft(null);
   }, [route.edit]);
   const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen && !route.rec;
-  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.conq;
+  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.conq && !route.home;
 
   const stats = useMemo(() => {
     let countries = 0, sido = 0;
@@ -224,6 +225,8 @@ function Main() {
       {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 
+      {route.home && <HomeSearch />}
+
       {showTabs && !picking && (
         <nav className="tabs" aria-label="메뉴">
           <Tab on={route.tab === "map"} onClick={() => go({ tab: "map" })} icon={<MapIcon />} label="지도" />
@@ -233,7 +236,7 @@ function Main() {
       )}
 
       {showTabs && !picking && !showSheet && (
-        <HelpButton key={route.tab} bottom={route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 92px)"} />
+        <HelpButton key={route.tab} bottom={route.tab === "settings" ? undefined : route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 92px)"} />
       )}
       {author && <Tutorial />}
 

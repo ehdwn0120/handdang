@@ -58,6 +58,28 @@ export async function searchKakao(q: string, near?: { lat: number; lng: number }
   });
 }
 
+export type Addr = { name: string; address: string; lat: number; lng: number };
+
+/** 집 주소 찾기: 도로명·지번 주소가 먼저, 그다음 건물·아파트 이름 */
+export async function searchAddress(q: string): Promise<Addr[]> {
+  await loadKakao();
+  const s = window.kakao.maps.services;
+  const byAddr = new Promise<Addr[]>((res) => new s.Geocoder().addressSearch(q, (d: KakaoAddr[], st: string) =>
+    res(st !== s.Status.OK ? [] : d.map((a) => ({ name: a.road_address?.building_name ?? "", address: a.road_address?.address_name || a.address_name, lat: Number(a.y), lng: Number(a.x) })))));
+  const [a, b] = await Promise.all([byAddr, searchKakao(q)]);
+  const seen = new Set(a.map((x) => x.address));
+  return [...a, ...b.map((x) => ({ name: x.name, address: x.poi.address ?? "", lat: x.lat, lng: x.lng })).filter((x) => !seen.has(x.address))].slice(0, 12);
+}
+type KakaoAddr = { address_name: string; x: string; y: string; road_address: { address_name: string; building_name: string } | null };
+
+/** 좌표 → 주소 (없으면 빈 글자) */
+export async function addressAt(p: { lat: number; lng: number }): Promise<string> {
+  await loadKakao();
+  const s = window.kakao.maps.services;
+  return new Promise((res) => new s.Geocoder().coord2Address(p.lng, p.lat, (d: { road_address: { address_name: string } | null; address: { address_name: string } | null }[], st: string) =>
+    res(st === s.Status.OK ? d[0]?.road_address?.address_name ?? d[0]?.address?.address_name ?? "" : "")));
+}
+
 /** 카카오 분류 검색 (FD6 음식점, CE7 카페, AT4 관광명소) — 그 지점 반경 안, 정확도순 */
 export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4", at: { lat: number; lng: number }, radius: number): Promise<PoiHit[]> {
   await loadKakao();

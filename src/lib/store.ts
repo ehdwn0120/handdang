@@ -7,7 +7,7 @@ type Prefs = {
   theme: "system" | "light" | "dark";
   setAuthor: (a: string) => void;
   setTheme: (t: Prefs["theme"]) => void;
-  home: { lat: number; lng: number } | null; // 길 안내 출발지 '집'
+  home: { lat: number; lng: number; addr?: string } | null; // 길 안내 출발지 '집'
   nav: "naver" | "kakao" | null; // 처음 한 번 고르고 기억
   setHome: (h: Prefs["home"]) => void;
   setNav: (n: Prefs["nav"]) => void;

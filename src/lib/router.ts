@@ -11,6 +11,7 @@ export type Route = {
   rec: boolean; // 이 지역 추천 화면
   recap: string | null; // 연말 결산 (연도)
   conq: boolean; // 정복 현황
+  home: boolean; // 집 주소 찾기
 };
 
 function parse(hash: string): Route {
@@ -28,6 +29,7 @@ function parse(hash: string): Route {
     rec: q.get("rec") === "1",
     recap: q.get("recap"),
     conq: q.get("conq") === "1",
+    home: q.get("home") === "1",
   };
 }
 
@@ -40,6 +42,7 @@ export function format(r: Partial<Route>): string {
   if (r.rec) q.set("rec", "1");
   if (r.recap) q.set("recap", r.recap);
   if (r.conq) q.set("conq", "1");
+  if (r.home) q.set("home", "1");
   const s = q.toString();
   return `#${r.region ? `/r/${encodeURIComponent(r.region)}` : "/"}${s ? `?${s}` : ""}`;
 }

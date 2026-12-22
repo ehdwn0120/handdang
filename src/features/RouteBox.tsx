@@ -1,4 +1,5 @@
 // 추천 화면 '가는 길' 칸: 출발지 · 빠른 길/경치 좋은 길 · 내비로 넘기기
+import { go } from "../lib/router";
 import { useEffect, useState } from "react";
 import { getHere, type Here } from "../lib/here";
 import { findScenic, MAX_DETOUR, openKakao, openNaver, planStops, type Scenic, type Stop } from "../lib/route";
@@ -61,7 +62,7 @@ export default function RouteBox({ stops, fallback }: { stops: Stop[]; fallback:
           <button aria-pressed={from === "home"} onClick={() => setFrom("home")} disabled={!home}>집</button>
         </div>
       </div>
-      {!home && <p className="route-note">설정에서 집을 저장하면 집에서 출발할 수도 있어요.</p>}
+      {!home && <p className="route-note">집에서 출발하려면 <button className="link-btn" onClick={() => go({ home: true })}>집 주소 넣기</button></p>}
       {from === "here" && here === null && <p className="route-note">지금 위치를 알 수 없어요. 위치 권한을 켜 주세요.</p>}
       <div className="route-line">
         <span>길</span>
