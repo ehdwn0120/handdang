@@ -69,7 +69,13 @@
 .tut-top .link-btn { font-size: 16px; }
 .tut-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; min-height: 0; }
 .tut-strip::-webkit-scrollbar { display: none; }
-.tut-slide { flex: 0 0 100%; scroll-snap-align: center; display: grid; place-items: center; padding: 0 16px; min-height: 0; }
+.tut-slide { flex: 0 0 100%; scroll-snap-align: center; display: grid; place-items: center; padding: 0 22px; min-height: 0; }
 .tut-slide img { max-width: 100%; max-height: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 18px; background: #fff; box-shadow: var(--shadow); }
-.tut-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 12px 16px; }
+.tut-body { position: relative; min-height: 0; display: grid; }
+.tut-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(25,31,40,.45); color: #fff; font-size: 26px; line-height: 1; padding-bottom: 3px; }
+.tut-arrow.l { left: 6px; } .tut-arrow.r { right: 6px; }
+.tut-foot { display: grid; padding: 12px 16px; min-height: 76px; align-items: center; }
+.tut-foot p { text-align: center; color: var(--ink-2); font-size: 15px; }
 .tut-foot .btn { min-height: 52px; font-size: 17px; }
+/* 설치 안내 띠가 떠 있으면 ?를 그 위로 */
+body:has(.install-card) .help { bottom: calc(var(--tabbar-h) + 178px) !important; }

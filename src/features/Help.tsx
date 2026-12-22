@@ -48,16 +48,19 @@ export function Tutorial() {
         <span>{i + 1} / {CARDS.length}</span>
         <button className="link-btn" onClick={done}>건너뛰기</button>
       </div>
-      <div className="tut-strip" ref={strip}>
-        {CARDS.map((src, k) => (
-          <div className="tut-slide" key={src}>
-            <img src={src} alt={`안내 ${k + 1}`} loading={k < 2 ? "eager" : "lazy"} />
-          </div>
-        ))}
+      <div className="tut-body">
+        <div className="tut-strip" ref={strip}>
+          {CARDS.map((src, k) => (
+            <div className="tut-slide" key={src}>
+              <img src={src} alt={`안내 ${k + 1}`} loading={k < 2 ? "eager" : "lazy"} />
+            </div>
+          ))}
+        </div>
+        {i > 0 && <button className="tut-arrow l" aria-label="이전" onClick={() => to(i - 1)}>‹</button>}
+        {!last && <button className="tut-arrow r" aria-label="다음" onClick={() => to(i + 1)}>›</button>}
       </div>
       <div className="tut-foot">
-        <button className="btn" disabled={i === 0} onClick={() => to(i - 1)}>이전</button>
-        <button className="btn btn-primary" onClick={() => (last ? done() : to(i + 1))}>{last ? "시작하기" : "다음"}</button>
+        {last ? <button className="btn btn-primary" onClick={done}>시작하기</button> : <p>옆으로 밀어서 넘겨요</p>}
       </div>
     </div>
   );
