@@ -26,8 +26,31 @@ async function callFn(name: string, body: object): Promise<string> {
 }
 
 /** 관광공사 목록·상세. 실패하면 이유가 담긴 Error를 던짐 (화면에 작게 보여 주려고) */
+const DAY = 864e5;
+/** 성공한 관광공사 결과는 폰에 하루 저장 (같은 요청이면 바로) */
 export async function tour(op: string, params: Record<string, string>): Promise<TourItem[]> {
   if (!supabase) return [];
+  const k = `kimgane-tour:${op}:${JSON.stringify(params)}`;
+  try {
+    const c = JSON.parse(localStorage.getItem(k) ?? "null");
+    if (c && Date.now() - c.t < DAY) return c.v;
+  } catch { /* 깨진 저장값은 무시하고 새로 받기 */ }
+  const v = await tourFetch(op, params);
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { pruneTour(); }
+  return v;
+}
+
+/** 관광공사 저장분 비우기 (old=true면 하루 지난 것만). 저장 공간이 차면 전부 */
+function pruneTour(old = false) {
+  for (const key of Object.keys(localStorage)) {
+    if (!key.startsWith("kimgane-tour:")) continue;
+    if (old) { try { if (Date.now() - JSON.parse(localStorage.getItem(key)!).t < DAY) continue; } catch { /* 깨진 값은 지움 */ } }
+    localStorage.removeItem(key);
+  }
+}
+pruneTour(true);
+
+async function tourFetch(op: string, params: Record<string, string>): Promise<TourItem[]> {
   // 관광공사 오류는 XML로 와서 원문을 읽어야 이유를 알 수 있음
   const raw = await callFn("tour", { op, params });
   if (raw.trimStart().startsWith("<")) throw new Error(reason(raw));
