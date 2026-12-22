@@ -180,3 +180,4 @@ console.log(
   `done: ${world.features.length} countries, ${sidoS.features.length} sido, ${sggS.features.length} sgg, ${emdS.features.length} emd`,
 );
 await import("./build-jeju.mjs"); // 제주를 여행 구역 4개로
+await import("./build-adj.mjs"); // 맞닿은 동네 표

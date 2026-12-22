@@ -1,11 +1,12 @@
 // 새 버전이 올라오면 알아서 바꿈. 앱을 다시 볼 때마다 확인하고, 하던 일을 끊지 않을 때만 새로 고침
 import { currentRoute } from "./router";
+import { useCart } from "./cart";
 import { useDraft } from "./store";
 
 /** 새로 고쳐도 잃을 게 없는 화면인지: 쓰던 기록·담아 둔 곳·입력 칸·사진 고르기가 없을 때 */
 function idle() {
   const r = currentRoute();
-  return !useDraft.getState().draft && !r.edit && !r.trip && !r.rec && !r.pop && !document.querySelector("input, textarea, .dlg, .tut");
+  return !useDraft.getState().draft && !useCart.getState().picks.length && !r.edit && !r.trip && !r.rec && !r.pop && !document.querySelector("input, textarea, .dlg, .tut");
 }
 
 export function keepFresh() {

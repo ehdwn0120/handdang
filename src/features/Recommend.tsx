@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, pathOf } from "../geo/regions";
 import { locate } from "../geo/locate";
+import { keyOf, loadAdj, near, neighbors, tripAround, useCart } from "../lib/cart";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
@@ -10,6 +11,7 @@ import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { objJosa } from "../lib/josa";
 import { Back, Check, Plus } from "../ui/bits";
+import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
@@ -28,7 +30,7 @@ async function findNopo(s: Nopo): Promise<PoiHit | null> {
     && (bare(h.name).includes(bare(s.n)) || bare(s.n).includes(bare(h.name))));
   return h ? { ...h, caption: h.poi.category.split(" > ").at(-1) || "음식점" } : null;
 }
-const key = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
+const key = keyOf;
 const ymd = (s: string) => s.replaceAll("-", "");
 
 function fromTour(t: TourItem, why: string, note?: string): Rec {
@@ -45,8 +47,16 @@ function fromTour(t: TourItem, why: string, note?: string): Rec {
 export default function Recommend({ code, trips }: { code: string; trips: TripFull[] }) {
   const r = getRegion(code);
   const [dates, setDates] = useState<[string, string]>(nextWeekend);
-  const [carts, setCarts] = useState<Record<string, Map<string, PoiHit>>>({}); // 담은 곳은 지역마다 따로 (돌아오면 그대로)
-  const cart = carts[code] ?? new Map<string, PoiHit>();
+  const { picks, links, set: setPicks, link } = useCart();
+  const [, ready] = useState(false);
+  useEffect(() => { void loadAdj().then(() => ready(true)); }, []);
+  const trip = tripAround(code, picks, links); // 지금 보는 동네와 이어진 여행. 떨어진 지역에서 담은 것은 따로
+  const cart = new Map(picks.filter((p) => trip.has(p.code)).map((p) => [key(p.hit), p.hit]));
+  // 옆 동네로 옮기면 담은 곳이 없어도 이어짐
+  const last = useRef(code);
+  useEffect(() => { if (last.current !== code && near(last.current, code)) link(last.current, code); last.current = code; }, [code, link]);
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => { page.current?.scrollTo(0, 0); }, [code]); // 다른 동네는 맨 위부터
   const [spots, setSpots] = useState<Rec[] | null>(null);
   const [fests, setFests] = useState<Rec[] | null>(null);
   const [food, setFood] = useState<Rec[] | null>(null);
@@ -161,11 +171,10 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} over />;
   if (!r || !at) return null;
 
-  const toggle = (h: PoiHit) => setCarts((c) => {
-    const n = new Map(c[code]);
-    if (n.has(key(h))) n.delete(key(h)); else n.set(key(h), h);
-    return { ...c, [code]: n };
-  });
+  const toggle = ({ hit, img }: Rec) => setPicks(cart.has(key(hit)) ? picks.filter((p) => !(trip.has(p.code) && key(p.hit) === key(hit))) : [...picks, { hit, img, code }]);
+  const count = (c: string) => picks.filter((p) => p.code === c).length;
+  const others = [...trip].filter((c) => c !== code && count(c));
+  const nearby = neighbors(code).filter((c) => !others.includes(c));
 
   async function savePlan() {
     setSaving(true);
@@ -175,6 +184,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       pois.push({ name: h.name, regionCode: rc ?? code, lat: h.lat, lng: h.lng, poi: h.poi });
     }
     useDraft.getState().setDraft({ ...emptyDraft(), status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
+    setPicks(picks.filter((p) => !trip.has(p.code)));
     go({ rec: false, edit: "plan" }, { replace: true });
   }
 
@@ -191,8 +201,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           {moreTerm && <a href={more(moreTerm)} target="_blank" rel="noopener noreferrer">더 보기 ›</a>}
         </div>
         {!list ? <p className="muted rec-wait">찾는 중…</p> : list.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.{tourErr && <><br /><small>관광공사 응답: {tourErr}</small></>}</p> : (
-          <div className="rec-row">
-            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x.hit)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
+          <div className="rec-row" key={code}>
+            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
           </div>
         )}
       </section>
@@ -200,7 +210,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   };
 
   return (
-    <main className="page paper rec-page" aria-label={`${r.name} 추천`}>
+    <main ref={page} className={`page paper rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
       <div className="page-inner">
         <div className="page-bar">
           <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
@@ -208,6 +218,16 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           <span style={{ width: 44 }} />
         </div>
         <DatePick value={dates} onChange={setDates} />
+        {others.length + nearby.length > 0 && (
+          <nav className="near" aria-label="옆 동네">
+            <div className="near-row" key={code}>
+              <span className="near-now" aria-current="page">{nearName(code, code)}{count(code) > 0 && <i>{count(code)}</i>}</span>
+              {others.map((c) => <button key={c} className="has" onClick={() => go({ region: c })}>{nearName(c, code)}<i>{count(c)}</i></button>)}
+              {nearby.map((c) => <button key={c} onClick={() => go({ region: c })}>{nearName(c, code)}</button>)}
+            </div>
+            <p>옆 동네로 옮겨도 담은 곳은 그대로예요</p>
+          </nav>
+        )}
         {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
         {section("이 날짜에 열리는 축제", fests)}
@@ -218,12 +238,20 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         <RouteBox key={code} stops={[...cart.values()].map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))} code={code} middle={{ name: r.name, ...at }} />
         <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순)</p>
       </div>
-      <div className="form-save">
+      <div className={`form-save${picks.length ? " with-cart" : ""}`}>
+        {picks.length > 0 && (
+          <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
+            <b>담은 곳</b>
+            <span>{cart.size ? [code, ...others].filter(count).map((c) => `${nearName(c, code)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span>
+            <em>보기 ›</em>
+          </button>
+        )}
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
           {cart.size ? `담은 곳 ${cart.size}곳으로 계획 만들기` : "계획에 담기"}
         </button>
       </div>
-      {open && <PlaceSheet key={key(open.hit)} rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open.hit)} onClose={back} />}
+      {pop === "cart" && <CartSheet code={code} trip={trip} />}
+      {open && <PlaceSheet key={key(open.hit)} rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open)} onClose={back} />}
     </main>
   );
 }
@@ -247,6 +275,17 @@ export function shortSido(n: string) {
 function shortSgg(n: string) {
   const m = n.match(/^(.+?)시(.+구)$/);
   return m ? `${m[1]} ${m[2]}` : n;
+}
+
+/** 옆 동네 줄에 쓰는 짧은 이름. 같은 시 안의 구는 구 이름만 (수원 영통구 → 영통구) */
+function nearName(c: string, from: string) {
+  const [a, b] = [c, from].map((x) => shortSgg(getRegion(x)?.name ?? "").split(" "));
+  return a.length > 1 && !c.startsWith("KR-50") && a[0] === b[0] ? a[1] : a.join(" ");
+}
+/** 담은 곳 묶음 이름: 경기 수원 권선구 / 예산군 광시면 */
+export function placeName(c: string) {
+  const r = getRegion(c);
+  return r?.level === 3 && r.parent && !c.startsWith("KR-50") ? `${shortSgg(getRegion(r.parent)?.name ?? "")} ${r.name}` : placeLabel(c);
 }
 
 /** 제목 아래 지역 이름: 서울 / 서울 강남구 / (동은 이름 그대로) */

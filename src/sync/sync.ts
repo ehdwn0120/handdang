@@ -2,6 +2,7 @@
 // 이 기기의 IndexedDB가 먼저(오프라인에서도 기록 가능), 서버는 둘이 나눠 갖는 사본.
 //  1) 사진 파일 올리기 → 2) 바뀐 행 올리기(push) → 3) 서버에서 그 뒤로 바뀐 행 받기(pull)
 // 같은 행을 둘이 고치면 updatedAt이 더 나중인 쪽이 남음 (서버 트리거 keep_newest도 같은 규칙).
+import { useCart } from "../lib/cart";
 import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/db";
@@ -171,6 +172,7 @@ export async function deleteAccount(action: "delete_me" | "delete_family") {
   localStorage.removeItem(OWNER);
   localStorage.removeItem(FAMILY);
   usePrefs.setState({ author: "", home: null });
+  useCart.getState().set([]);
   await db.delete();
   await supabase!.auth.signOut().catch(() => {});
   location.reload();
@@ -408,6 +410,7 @@ export async function clearLocal() {
   localStorage.removeItem(OWNER);
   localStorage.removeItem(FAMILY);
   usePrefs.setState({ author: "", home: null });
+  useCart.getState().set([]);
 }
 
 /** 로그인한 계정이 이 폰 기록의 주인인지. 처음이면 주인으로 적음 */
