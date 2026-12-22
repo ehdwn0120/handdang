@@ -242,6 +242,7 @@ export default function MapView(p: Props) {
       return;
     }
     let [w, s, e, n] = r.bbox;
+    if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
     if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
     m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
   }

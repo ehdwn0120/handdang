@@ -49,13 +49,34 @@ export function pathOf(code: string): string[] {
   return out;
 }
 
+// 제주만 시군구(제주시·서귀포시) 대신 여행 구역 4개로 들어감: 제주 → 동쪽 → 성산읍 (scripts/build-jeju.mjs)
+const JEJU_ZONES: Record<string, string> = { "KR-50N": "공항·동문시장", "KR-50E": "성산·우도", "KR-50S": "서귀포·중문", "KR-50W": "애월·협재" };
+const JEJU_SGG = /^KR-50\d{3}$/;
+
+/** 기록에 적는 지역 경로. 제주 읍면동은 공식 시군구도 함께 (정복 현황, 예전 버전 앱에서도 맞게) */
+export function placePath(code: string): string[] {
+  const p = pathOf(code);
+  if (/^KR-50\d{8}$/.test(code) && p.length > 2) p.splice(2, 0, code.slice(0, 8));
+  return p;
+}
+
 /** 하위 행정구역 파일 (한국: 시도·시군구·동, 해외: 1차 행정구역) */
 export function childLayerUrl(code: string): string | null {
   if (code === "KR") return `${base}geo/kr/sido.json`;
+  if (code === "KR-50") return `${base}geo/kr/sgg/KR-50-zones.json`;
+  if (JEJU_SGG.test(code)) return null; // 지도에서는 구역으로 들어감
+  if (JEJU_ZONES[code]) return `${base}geo/kr/emd/${code}.json`;
   if (/^KR-\d{2}$/.test(code)) return `${base}geo/kr/sgg/${code}.json`;
   if (/^KR-\d{5}$/.test(code)) return `${base}geo/kr/emd/${code}.json`;
   if (index?.[code]?.a) return `${base}geo/world/a1/${code}.json`; // 해외: 나라 → 1차 행정구역(일본 현 등)
   return null;
+}
+
+/** 이 지역의 모양이 들어 있는 파일 */
+export function shapeUrl(code: string): string | null {
+  if (JEJU_SGG.test(code)) return `${base}geo/kr/sgg/KR-50.json`;
+  const p = getRegion(code)?.parent;
+  return p ? childLayerUrl(p) : WORLD_URL;
 }
 
 export const WORLD_URL = `${base}geo/world/admin0.json`;
@@ -69,6 +90,7 @@ export function loadGeo(url: string): Promise<FeatureCollection> {
 export function levelLabel(code: string): string {
   if (!code.startsWith("KR")) return code.includes("-") ? "광역 지역" : "나라";
   if (code === "KR") return "나라";
+  if (JEJU_ZONES[code]) return JEJU_ZONES[code];
   const d = code.slice(3).length;
   return d === 2 ? "시·도" : d === 5 ? "시·군·구" : "읍·면·동";
 }
@@ -91,7 +113,7 @@ export function searchRegions(q: string, limit = 12): Region[] {
 
 /** "서울특별시 동작구" 같은 상위 포함 짧은 설명 */
 export function regionCaption(code: string): string {
-  const p = pathOf(code).slice(0, -1).filter((c) => c !== "KR");
+  const p = placePath(code).slice(0, -1).filter((c) => c !== "KR" && !JEJU_ZONES[c]);
   return p.map((c) => getRegion(c)?.name).filter(Boolean).join(" ");
 }
 

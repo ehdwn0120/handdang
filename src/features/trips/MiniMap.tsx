@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
-import { childLayerUrl, getRegion, loadGeo, WORLD_URL } from "../../geo/regions";
+import { getRegion, loadGeo, shapeUrl } from "../../geo/regions";
 
 /** 여행 장소를 작은 SVG 지도로 (WebGL 지도를 하나 더 띄우지 않음 — iOS 메모리 절약) */
 export default function MiniMap({ codes, pins = [] }: { codes: string[]; pins?: { lng: number; lat: number; name: string }[] }) {
@@ -15,7 +15,7 @@ export default function MiniMap({ codes, pins = [] }: { codes: string[]; pins?: 
       for (const code of codes) {
         const r = getRegion(code);
         if (!r) continue;
-        const url = r.parent ? childLayerUrl(r.parent) : WORLD_URL;
+        const url = shapeUrl(code);
         if (!url) continue;
         const fc: FeatureCollection = await loadGeo(url);
         for (const f of fc.features) {

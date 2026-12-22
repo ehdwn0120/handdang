@@ -28,6 +28,11 @@ export async function locate(lng: number, lat: number, country: string | null): 
   if (!country) country = hit(await loadGeo(WORLD_URL), lng, lat);
   if (!country) return null;
   if (!getRegion(country)) return null;
+  // 제주 본섬에서 떨어진 섬은 단순화한 경계에 없음
+  if (country === "KR" && lng > 126 && lng < 127) {
+    if (lat > 33.85 && lat < 34) return "KR-5011032000"; // 추자도
+    if (lat < 33.19) return "KR-5013025000"; // 마라도·가파도 (대정읍)
+  }
   let code = country;
   for (;;) {
     const url = childLayerUrl(code);

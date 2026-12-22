@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, type Media, type Place, type Poi, type Trip } from "./db";
-import { pathOf, getRegion, childLayerUrl } from "../geo/regions";
+import { placePath, getRegion, childLayerUrl } from "../geo/regions";
 import { locate } from "../geo/locate";
 
 export type TripFull = Trip & { places: Place[]; media: Media[] };
@@ -9,6 +9,8 @@ export type TripFull = Trip & { places: Place[]; media: Media[] };
 export function useAllTrips(): TripFull[] | undefined {
   return useLiveQuery(async () => {
     const [trips, places, media] = await Promise.all([db.trips.toArray(), db.places.toArray(), db.media.toArray()]);
+    // 제주 구역이 생기기 전에 쓴 기록도 구역에 들어가게, 저장된 경로 대신 지금 경로로 읽음
+    for (const p of places) if (/^KR-50\d{8}$/.test(p.regionCode)) p.regionPath = placePath(p.regionCode);
     const pBy = group(places.filter((p) => !p.deletedAt), (p) => p.tripId);
     const mBy = group(media.filter((m) => !m.deletedAt && m.tripId), (m) => m.tripId!);
     return trips
@@ -105,9 +107,9 @@ export async function saveTrip(input: TripInput): Promise<string> {
     const keyOf = (p: { regionCode: string; poi?: Poi | null }) => (p.poi ? `${p.poi.source}:${p.poi.id}` : `r:${p.regionCode}`);
     const want = new Map<string, Omit<Place, "id" | "tripId" | "updatedAt" | "deletedAt">>();
     for (const code of input.regionCodes)
-      want.set(`r:${code}`, { regionCode: code, regionPath: pathOf(code), name: getRegion(code)?.name ?? code, lat: null, lng: null, visitedOn: null, memo: "", poi: null });
+      want.set(`r:${code}`, { regionCode: code, regionPath: placePath(code), name: getRegion(code)?.name ?? code, lat: null, lng: null, visitedOn: null, memo: "", poi: null });
     for (const d of input.pois)
-      want.set(keyOf(d), { regionCode: d.regionCode, regionPath: pathOf(d.regionCode), name: d.name, lat: d.lat, lng: d.lng, visitedOn: null, memo: "", poi: d.poi });
+      want.set(keyOf(d), { regionCode: d.regionCode, regionPath: placePath(d.regionCode), name: d.name, lat: d.lat, lng: d.lng, visitedOn: null, memo: "", poi: d.poi });
     const have = new Set<string>();
     for (const p of oldPlaces) {
       const k = keyOf(p);
@@ -250,6 +252,6 @@ export async function relocateOverseas() {
     const r = getRegion(p.regionCode);
     if (!r || r.level !== 0 || p.regionCode === "KR" || !childLayerUrl(p.regionCode)) continue;
     const code = await locate(p.lng, p.lat, p.regionCode).catch(() => null);
-    if (code && code !== p.regionCode) await db.places.update(p.id, { regionCode: code, regionPath: pathOf(code), updatedAt: now });
+    if (code && code !== p.regionCode) await db.places.update(p.id, { regionCode: code, regionPath: placePath(code), updatedAt: now });
   }
 }

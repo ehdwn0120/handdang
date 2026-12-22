@@ -1,7 +1,7 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { childrenOf, getRegion, pathOf } from "../geo/regions";
+import { childLayerUrl, childrenOf, getRegion, pathOf } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
@@ -248,6 +248,7 @@ function placeLabel(code: string) {
   const r = getRegion(code);
   if (!r) return "";
   if (r.level === 1) return shortSido(r.name);
+  if (code.startsWith("KR-50")) return r.name; // 제주 동쪽 …
   if (r.level === 2 && r.parent) return `${shortSido(getRegion(r.parent)?.name ?? "")} ${shortSgg(r.name)}`;
   return r.name;
 }
@@ -257,7 +258,7 @@ function placeLabel(code: string) {
 function PickSido({ from, onClose }: { from?: string | null; onClose?: () => void }) {
   const [sido, setSido] = useState<string | null>(from ?? null);
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
-  const sub = sido ? childrenOf(sido).sort((a, b) => a.code.localeCompare(b.code)) : [];
+  const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
   const pick = (c: string) => { onClose?.(); go({ region: c }, { replace: !!onClose }); };
   const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : setSido(c));
   const back = () => (sido && !from ? setSido(null) : onClose ? onClose() : history.back());
