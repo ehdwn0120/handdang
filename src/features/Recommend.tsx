@@ -8,6 +8,7 @@ import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
+import { objJosa } from "../lib/josa";
 import { Back, Check, Plus } from "../ui/bits";
 import PlaceSheet from "./PlaceSheet";
 import DatePick from "./DatePick";
@@ -213,7 +214,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         {section("노포 · 백년가게", nopo, "백년가게")}
         {section("식당", food, "맛집")}
         {section("카페", cafe, "카페")}
-        <RouteBox stops={[...cart.values()].map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))} fallback={{ name: r.name, ...at }} />
+        <RouteBox key={code} stops={[...cart.values()].map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))} code={code} middle={{ name: r.name, ...at }} />
         <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순)</p>
       </div>
       <div className="form-save">
@@ -233,11 +234,6 @@ function kindOf(category: string): string | null {
   if (/호텔|모텔|펜션|리조트|숙박|게스트하우스|캠핑|민박|hotel|hostel/i.test(k)) return null;
   if (/장소|관광|명소|공원|place|tourism|attraction|viewpoint/i.test(k)) return "명소";
   return k.split(",").at(-1)!;
-}
-/** 받침 있으면 '을', 없으면 '를' */
-function objJosa(w: string) {
-  const c = w.charCodeAt(w.length - 1) - 0xac00;
-  return c >= 0 && c < 11172 && c % 28 !== 0 ? "을" : "를";
 }
 
 /** 버튼용 짧은 시도 이름: 서울특별시 → 서울, 충청북도 → 충북, 전남광주통합특별시 → 전남·광주 */

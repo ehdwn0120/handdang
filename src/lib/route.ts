@@ -2,6 +2,8 @@
 // 시간은 직선거리 × 1.3 ÷ 시속 60km로 어림 (그래서 항상 '약')
 import { distM, type Here } from "./here";
 import { searchKakao } from "./poi";
+import { callFn } from "./tour";
+import { getRegion } from "../geo/regions";
 
 export type Stop = { name: string; lat: number; lng: number };
 export type Scenic = Stop & { kind: string; min: number };
@@ -42,16 +44,92 @@ export async function findScenic(o: Here, t: Here): Promise<Scenic[]> {
   return out.sort((a, b) => rank(a) - rank(b) || a.min - b.min).slice(0, 3);
 }
 
-/** 들를 곳 순서: 출발지에서 가까운 순, 가장 먼 곳이 도착지. 경유지는 3곳까지 */
-export function planStops(from: Here, stops: Stop[], fallback: Stop, scenic?: Stop | null) {
-  const all = [...stops];
-  if (!all.length) all.push(fallback);
-  all.sort((a, b) => distM(from, a) - distM(from, b));
-  const dest = all.pop()!;
-  let via = all;
-  if (scenic) via = [scenic, ...via.slice(0, 2)].sort((a, b) => distM(from, a) - distM(from, b));
-  const dropped = Math.max(0, all.length - (scenic ? 2 : 3));
-  return { dest, via: via.slice(0, 3), dropped };
+export const idOf = (s: Here) => `${s.lat},${s.lng}`;
+
+/** 출발지에서 모두 도는 짧은 순서 (직선거리 기준). 1·2등을 돌려주고, 진짜 도로 비교는 review에서 */
+export function bestOrders(from: Here, stops: Stop[]): Stop[][] {
+  if (stops.length > 7) { // 너무 많으면 가까운 곳부터 차례로
+    const left = [...stops], out: Stop[] = [];
+    for (let at = from; left.length; at = out.at(-1)!) out.push(left.splice(left.reduce((b, x, i) => (distM(at, x) < distM(at, left[b]) ? i : b), 0), 1)[0]);
+    return [out];
+  }
+  const found: { d: number; o: Stop[] }[] = [];
+  const walk = (at: Here, d: number, done: Stop[], left: Stop[]) => {
+    if (!left.length) {
+      found.push({ d, o: done });
+      if (found.length > 2) found.sort((a, b) => a.d - b.d).pop();
+      return;
+    }
+    left.forEach((x, i) => walk(x, d + distM(at, x), [...done, x], left.filter((_, k) => k !== i)));
+  };
+  walk(from, 0, [], stops);
+  return found.sort((a, b) => a.d - b.d).map((f) => f.o);
+}
+
+type Leg = { m: number; s: number };
+const roads = new Map<string, Promise<Leg[]>>();
+/** 실제 도로 거리·시간 (서버 기능 route → 카카오). 같은 길은 앱을 켜 둔 동안 한 번만 물어봄 */
+function road(points: Here[]): Promise<Leg[]> {
+  const k = points.map(idOf).join("|");
+  if (!roads.has(k)) {
+    const late = new Promise<never>((_, no) => setTimeout(() => no(new Error("오래 걸림")), 8000));
+    const p = Promise.race([callFn("route", { points: points.map((x) => [x.lng, x.lat]) }).then((t) => JSON.parse(t).legs as Leg[]), late]);
+    p.catch(() => roads.delete(k)); // 실패는 다음에 다시
+    roads.set(k, p);
+  }
+  return roads.get(k)!;
+}
+const sum = (ls: Leg[]) => ls.reduce((a, l) => a + l.s, 0) / 60;
+
+/** 이만큼(분) 돌아가면 '빼고 가기', 한 번에 이만큼 달리면 '중간에 들르기'를 권함 */
+const FAR = 30, LONG = 60;
+export type Tip = { kind: "far"; stop: Stop; min: number } | { kind: "rest"; stop: Stop; min: number; from: string; to: string; leg: number };
+export type Review = { order: Stop[]; legs: Leg[]; tips: Tip[] };
+
+/** 동선 검토: 진짜 도로로 가장 빠른 순서 + 조언 최대 2개. fixed면 순서는 그대로 두고 시간만. 도로 시간을 못 받으면 Error */
+export async function review(from: Here, stops: Stop[], fixed: boolean, scenic?: Stop | null): Promise<Review> {
+  const tried = await Promise.all((fixed ? [stops] : bestOrders(from, stops)).map(async (order) => ({ order, legs: await road([from, ...order]) })));
+  const { order, legs } = tried.reduce((a, b) => (sum(b.legs) < sum(a.legs) ? b : a));
+  const at = (i: number): Here => (i < 0 ? from : order[i]);
+  const detour = (i: number) => distM(at(i - 1), order[i]) + (i + 1 < order.length ? distM(order[i], order[i + 1]) - distM(at(i - 1), order[i + 1]) : 0);
+
+  const far = async (): Promise<Tip | null> => {
+    if (order.length < 2) return null;
+    const own = scenic ? order.findIndex((s) => idOf(s) === idOf(scenic)) : -1;
+    const i = own >= 0 ? own : order.reduce((b, _, k) => (detour(k) > detour(b) ? k : b), 0);
+    const min = Math.round(sum(legs) - sum(await road([from, ...order.filter((_, k) => k !== i)])));
+    return min >= (own >= 0 ? 1 : FAR) ? { kind: "far", stop: order[i], min } : null;
+  };
+  const rest = async (): Promise<Tip | null> => {
+    const i = legs.reduce((b, l, k) => (l.s > legs[b].s ? k : b), 0);
+    if (scenic || legs[i].s < LONG * 60) return null;
+    const s = (await findScenic(at(i - 1), order[i])).find((x) => !order.some((o) => idOf(o) === idOf(x)));
+    if (!s) return null;
+    const min = Math.max(1, Math.round(sum(await road([from, ...order.slice(0, i), s, ...order.slice(i)])) - sum(legs)));
+    return min > FAR ? null : { kind: "rest", stop: s, min, from: i ? order[i - 1].name : "출발지", to: order[i].name, leg: Math.round(legs[i].s / 60) };
+  };
+  const tips = await Promise.all([far(), rest()].map((p) => p.catch(() => null))); // 조언은 못 받아도 순서·시간은 보여 줌
+  return { order, legs, tips: tips.filter((t) => t !== null) };
+}
+
+export const fmtMin = (x: number) => {
+  const m = Math.max(1, Math.round(x)), h = Math.floor(m / 60);
+  return h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${m}분`;
+};
+
+const ZONE_SPOT: Record<string, string> = { "KR-50N": "제주시청", "KR-50E": "성산일출봉", "KR-50S": "서귀포시청", "KR-50W": "협재해수욕장" };
+/** 담은 곳이 없을 때 갈 곳: 군청·구청·시청·도청, 읍면동은 행정복지센터. 제주 구역은 대표 장소. 못 찾으면 null */
+export async function findOffice(code: string): Promise<Stop | null> {
+  const r = getRegion(code);
+  if (!r) return null;
+  const small = /^KR-\d{10}$/.test(code);
+  const up = small ? getRegion(code.slice(0, 8))?.name : r.level === 2 ? getRegion(r.parent)?.name : "";
+  const q = ZONE_SPOT[code] ?? `${up ?? ""} ${r.name}${small ? " 행정복지센터" : "청"}`.trim();
+  const [w, s, e, n] = r.bbox, edge = 0.02;
+  const h = (await searchKakao(q)).find((x) => (ZONE_SPOT[code] ? x.name.includes(q)
+    : /(시|군|구|도)청$|행정복지센터|주민센터|(읍|면|동)사무소/.test(x.poi.category)
+      && (x.name === `${r.name}청` || (x.lng > w - edge && x.lng < e + edge && x.lat > s - edge && x.lat < n + edge)))); // 옹진군청처럼 지역 밖에 있는 곳은 이름으로
+  return h ? { name: h.name.replace(/\s*\(.*?\)/g, ""), lat: h.lat, lng: h.lng } : null;
 }
 
 /** 네이버 지도 앱 (출발지 없으면 지금 위치에서) */
