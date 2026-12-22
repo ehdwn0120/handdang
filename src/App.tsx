@@ -84,6 +84,7 @@ function Main() {
   const draft = useDraft((s) => s.draft);
   const toggleRegion = useDraft((s) => s.toggleRegion);
   const author = usePrefs((s) => s.author);
+  const home = usePrefs((s) => s.home);
   const stamps = useStamps((s) => s.stamps);
 
   const [snap, setSnap] = useState<Snap>("peek");
@@ -159,6 +160,7 @@ function Main() {
         onBackground={() => {}}
         pins={picking ? [] : pins}
         plans={planCodes}
+        home={home}
         onPin={(id) => go({ trip: id })}
       />
 

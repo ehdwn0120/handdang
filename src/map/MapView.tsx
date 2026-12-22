@@ -22,6 +22,7 @@ type Props = {
   onBackground: () => void;
   pins?: { lng: number; lat: number; name: string; tripId: string }[];
   plans?: string[]; // 계획 지역 (점선)
+  home?: { lat: number; lng: number } | null; // 내 집 표시
   onPin?: (tripId: string) => void;
 };
 
@@ -108,6 +109,7 @@ export default function MapView(p: Props) {
   const ready = useRef<Promise<void> | null>(null);
   const active = useRef<LayerSpec[]>([]);
   const labels = useRef<maplibregl.Marker[]>([]);
+  const homeMarker = useRef<maplibregl.Marker | null>(null);
   const worldGeo = useRef<Map<string, { geom: GeoJSON.Geometry; at: [number, number] | null }>>(new Map());
   const flagLayers = useRef<Map<string, number>>(new Map()); // 레이어 id → 투명도
   const props = useRef(p);
@@ -380,17 +382,30 @@ export default function MapView(p: Props) {
 
   /** 겹치는 라벨 숨기기 (우선순위: 방문 많은 곳 → 큰 지역) */
   function declutter() {
-    const placed: DOMRect[] = [];
+    const house = homeMarker.current?.getElement().getBoundingClientRect();
+    const placed: DOMRect[] = house ? [house] : [];
     const hits = (r: { left: number; right: number; top: number; bottom: number }) =>
       placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top);
+    const onHouse = (r: DOMRect, off: { x: number; y: number }) => !!house &&
+      r.left - off.x < house.right && r.right - off.x > house.left && r.top - off.y < house.bottom && r.bottom - off.y > house.top;
     // 국기 배지는 겹치면 옆으로 살짝 비켜서 보여 줌 (그래도 겹치면 숨김)
     const nudges: [number, number][] = [[0, 0], [26, -8], [-26, -8], [0, -28], [26, 18], [-26, 18], [0, 28]];
-    for (const mk of labels.current) {
+    /** 집 표시의 위·아래·오른쪽·왼쪽에 바로 붙는 자리 */
+    const besideHouse = (r: DOMRect, off: { x: number; y: number }): [number, number][] => {
+      const up = house!.top - 1 - (r.bottom - off.y), down = house!.bottom + 1 - (r.top - off.y);
+      const right = house!.right + 3 - (r.left - off.x), left = house!.left - 3 - (r.right - off.x);
+      const at: [number, number][] = [[0, up], [0, down], [right, 0], [left, 0], [right, up / 2], [left, up / 2], [right, down / 2], [left, down / 2]];
+      return at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); // 가장 조금 움직이는 자리부터
+    };
+    // 집 표시와 겹치는 이름은 맨 뒤로 → 다른 이름의 자리를 빼앗지 않고 남은 자리로 비켜 감
+    const last = (mk: maplibregl.Marker) => Number(onHouse(mk.getElement().getBoundingClientRect(), mk.getOffset()));
+    for (const mk of house ? [...labels.current].sort((a, b) => last(a) - last(b)) : labels.current) {
       const el = mk.getElement();
       const off = mk.getOffset();
       const r0 = el.getBoundingClientRect();
       if (r0.width === 0) { el.classList.add("is-hidden"); continue; }
-      const tries = el.classList.contains("map-badge") ? nudges : [[0, 0] as [number, number]];
+      const tries = el.classList.contains("map-badge") ? nudges : onHouse(r0, off) ? besideHouse(r0, off) // 집 표시와 겹치는 이름만 비켜 줌
+        : [[0, 0] as [number, number]];
       let ok: [number, number] | null = null;
       for (const [dx, dy] of tries) {
         const r = { left: r0.left - off.x + dx, right: r0.right - off.x + dx, top: r0.top - off.y + dy, bottom: r0.bottom - off.y + dy };
@@ -406,6 +421,22 @@ export default function MapView(p: Props) {
     m.on("moveend", f);
     return () => { m.off("moveend", f); };
   }, []);
+
+  // 내 집. 세계 지도에서는 국기와 겹쳐서 나라 안으로 들어왔을 때만. 눌러도 아래 지역이 눌리게 함
+  const [hLat, hLng] = p.region && p.home ? [p.home.lat, p.home.lng] : [null, null];
+  useEffect(() => {
+    if (hLat == null || hLng == null) return;
+    const d = document.createElement("div");
+    d.className = "map-home";
+    d.setAttribute("role", "img");
+    d.setAttribute("aria-label", "우리 집");
+    d.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2.5 11.2a1 1 0 0 0 .7 1.8H5v6.5A1.5 1.5 0 0 0 6.5 21H10v-5h4v5h3.5a1.5 1.5 0 0 0 1.5-1.5V13h1.8a1 1 0 0 0 .7-1.8Z"/></svg>`;
+    const mk = new maplibregl.Marker({ element: d, anchor: "center" }).setLngLat([hLng, hLat]).addTo(map.current!);
+    homeMarker.current = mk;
+    declutter();
+    return () => { mk.remove(); homeMarker.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hLat, hLng]);
 
   // 가게 핀 (동 단계, 해외는 나라 단계)
   const pinMarkers = useRef<maplibregl.Marker[]>([]);
