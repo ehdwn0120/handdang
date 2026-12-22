@@ -2,6 +2,7 @@
 //  국내: 카카오 로컬 (카카오맵 JS SDK, 도메인을 등록한 JavaScript 키 — 브라우저에 노출되는 용도의 키)
 //  해외: OpenStreetMap Photon (키 불필요). 구글 Places는 키를 받으면 추가
 import type { Poi } from "../data/db";
+import { distM } from "./here";
 
 export type PoiHit = { name: string; lat: number; lng: number; country: string; poi: Poi; caption: string };
 
@@ -101,6 +102,21 @@ export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4" | "PK6", a
 
 /** 이름 견주기용: 빈칸과 끝의 "본점"을 뺌 */
 export const squash = (t: string) => t.replace(/\s*본점$/, "").replace(/\s+/g, "");
+/** 이름 견주기: 괄호·기호까지 뺌 */
+export const plain = (t: string) => squash(t.replace(/[([].*?[)\]]/g, "")).replace(/[^가-힣a-z0-9]/gi, "").toLowerCase();
+/** 앞에 붙은 지역 이름까지 뺌 ("부여 부소산성" → "부소산성"). where: 주소나 시군구 이름 */
+export function bareName(name: string, where = ""): string {
+  let t = plain(name);
+  for (const w of where.split(" ").slice(0, 3)) {
+    const root = w.replace(/(특별자치|특별|광역)?[시도군구읍면동]$/, "");
+    if (root.length > 1 && t.startsWith(root) && t.length > root.length + 1) t = t.slice(root.length);
+  }
+  return t;
+}
+/** 화면에 부를 짧은 이름: 괄호 설명 뺌 */
+export const nick = (name: string) => name.replace(/\s*[([].*?[)\]]/g, "").trim() || name;
+/** 같은 곳인지 (번호가 같거나, 이름이 같고 1km 안) */
+export const samePlace = (a: PoiHit, b: PoiHit) => (a.poi.source === b.poi.source && a.poi.id === b.poi.id) || (bareName(a.name, a.poi.address) === bareName(b.name, b.poi.address) && distM(a, b) < 1000);
 const lots = new Map<string, Promise<PoiHit | null>>();
 /** 걸어갈 만한(500m) 주차장 하나: 가게 이름이 붙은 곳 → 공영 → 가장 가까운 곳. 같은 가게는 한 번만 찾음 */
 export function parkingNear(h: PoiHit): Promise<PoiHit | null> {

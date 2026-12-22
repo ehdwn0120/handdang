@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { keyOf, useCart, type Pick } from "../lib/cart";
 import { objJosa } from "../lib/josa";
+import type { PoiHit } from "../lib/poi";
 import { back, go } from "../lib/router";
 import { photoFor } from "../lib/tour";
 import { X } from "../ui/bits";
@@ -45,18 +46,23 @@ export default function CartSheet({ code, trip }: { code: string; trip: Set<stri
 
 function Row({ p, onRemove }: { p: Pick; onRemove: () => void }) {
   const h = p.hit;
-  const [img, setImg] = useState(p.img ?? "");
-  useEffect(() => {
-    if (p.img) return;
-    let live = true;
-    void photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((ph) => live && ph && setImg(ph.uri)); // 카드에서 이미 찾은 사진이면 바로
-    return () => { live = false; };
-  }, [p.img, h.name, h.poi.address]);
   return (
     <li>
-      <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && "📍"}</span>
+      <Thumb hit={h} img={p.img} />
       <span className="cart-name"><b>{h.name}</b><small>{h.poi.category.split(" > ").at(-1) || h.poi.address}</small></span>
       <button className="icon-btn" onClick={onRemove} aria-label={`${h.name} 빼기`}><X size={18} /></button>
     </li>
   );
+}
+
+/** 작은 사진. 없으면 찾아 옴 (카드에서 이미 찾은 사진이면 바로) */
+export function Thumb({ hit: h, img: own }: { hit: PoiHit; img?: string }) {
+  const [img, setImg] = useState(own ?? "");
+  useEffect(() => {
+    if (own) return;
+    let live = true;
+    void photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((ph) => live && ph && setImg(ph.uri));
+    return () => { live = false; };
+  }, [own, h.name, h.poi.address]);
+  return <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && "📍"}</span>;
 }

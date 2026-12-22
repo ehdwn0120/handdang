@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, pathOf } from "../geo/regions";
 import { locate } from "../geo/locate";
-import { keyOf, loadAdj, near, neighbors, tripAround, useCart } from "../lib/cart";
+import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
+import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, type Course, type Rel, type Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
@@ -13,12 +14,13 @@ import { objJosa } from "../lib/josa";
 import { Back, Check, Plus } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
+import CourseRow from "./CourseRow";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
 import "./recommend.css";
 
 /** why: 이 가게를 고른 이유 (실제 근거만) */
-export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string };
+export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string; from?: PoiHit }; // from: 가까운(이어서 가는) 담은 곳. 거리를 여기서부터 잼
 type Nopo = { n: string; a: string; r: string[] };
 
 /** 백년가게 이름·주소로 카카오에서 찾기 (식당·카페만) */
@@ -51,7 +53,32 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [, ready] = useState(false);
   useEffect(() => { void loadAdj().then(() => ready(true)); }, []);
   const trip = tripAround(code, picks, links); // 지금 보는 동네와 이어진 여행. 떨어진 지역에서 담은 것은 따로
-  const cart = new Map(picks.filter((p) => trip.has(p.code)).map((p) => [key(p.hit), p.hit]));
+  const mineNow = picks.filter((p) => trip.has(p.code));
+  const inCart = (h: PoiHit) => findPick(mineNow, h);
+
+  // 코스 추천 재료: 이 여행 동네들의 이어서 많이 가는 곳, 담은 곳 근처
+  const [rels, setRels] = useState<Rel[] | null>(null);
+  const [relErr, setRelErr] = useState("");
+  const [extra, setExtra] = useState<Record<string, Tagged[]>>({}); // 담은 곳마다
+  const [courses, setCourses] = useState<Course[] | null>(null);
+  const [byNear, setByNear] = useState(true); // 가까운 순 ↔ 추천순
+  const places = [...new Set([code, ...mineNow.map((p) => p.code)])].join();
+  useEffect(() => {
+    let live = true;
+    Promise.all(places.split(",").map((c) => relations(c).catch((e) => { console.warn("related", e); if (live) setRelErr(String(e.message ?? e)); return [] as Rel[]; })))
+      .then((xs) => live && setRels(xs.flat()));
+    return () => { live = false; };
+  }, [places]);
+  const pickKeys = mineNow.map((p) => key(p.hit)).join();
+  useEffect(() => {
+    if (!hasKakao || !rels) return;
+    let live = true;
+    for (const p of mineNow.slice(-6)) { // 많이 담아도 최근 6곳까지만 찾아봄
+      void Promise.all([partners(p, rels).catch(() => []), nearPick(p.hit).catch(() => [])]).then((x) => live && setExtra((o) => ({ ...o, [key(p.hit)]: x.flat() })));
+    }
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickKeys, rels]);
   // 옆 동네로 옮기면 담은 곳이 없어도 이어짐
   const last = useRef(code);
   useEffect(() => { if (last.current !== code && near(last.current, code)) link(last.current, code); last.current = code; }, [code, link]);
@@ -132,6 +159,17 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
+  // 처음 가는 지역의 추천 코스: 이동 기록으로, 없으면 가까운 곳끼리
+  const spotKey = spots?.map((x) => key(x.hit)).join();
+  useEffect(() => {
+    setCourses(null); // 다른 지역 코스가 남지 않게
+    if (!spots || !rels || !hasKakao) return;
+    let live = true;
+    realCourses(rels, spots).then((xs) => (xs.length ? xs : nearCourses(spots))).then((xs) => live && setCourses(xs)).catch(() => live && setCourses([]));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spotKey, code, rels === null]);
+
   // 노포: 이 지역 백년가게 중 카카오에서 찾은 식당·카페 (최대 5곳, 32곳까지만 찾아봄)
   useEffect(() => {
     if (!hasKakao || isCountry) return setNopo([]);
@@ -171,7 +209,9 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} over />;
   if (!r || !at) return null;
 
-  const toggle = ({ hit, img }: Rec) => setPicks(cart.has(key(hit)) ? picks.filter((p) => !(trip.has(p.code) && key(p.hit) === key(hit))) : [...picks, { hit, img, code }]);
+  const toggle = ({ hit, img }: Rec, kind: Kind) => { const had = inCart(hit); setPicks(had ? picks.filter((p) => p !== had) : [...picks, { hit, img, code, kind }]); };
+  const near1 = pickKeys.split(",").flatMap((k) => extra[k] ?? []);
+  const sorted = (list: Rec[] | null, kind: Kind, only = false) => list && (byNear ? byPicks(list, kind, mineNow, near1, only) : list);
   const count = (c: string) => picks.filter((p) => p.code === c).length;
   const others = [...trip].filter((c) => c !== code && count(c));
   const nearby = neighbors(code).filter((c) => !others.includes(c));
@@ -179,7 +219,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   async function savePlan() {
     setSaving(true);
     const pois = [];
-    for (const h of cart.values()) {
+    for (const { hit: h } of mineNow) {
       const rc = await locate(h.lng, h.lat, "KR").catch(() => null);
       pois.push({ name: h.name, regionCode: rc ?? code, lat: h.lat, lng: h.lng, poi: h.poi });
     }
@@ -188,21 +228,27 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     go({ rec: false, edit: "plan" }, { replace: true });
   }
 
+  const lists: [Rec[] | null, Kind][] = [[fests, "spot"], [sorted(spots, "spot"), "spot"], [sorted(nopo, "food", true), "food"], [sorted(food, "food"), "food"], [sorted(cafe, "cafe"), "cafe"]];
   // 지금 이 지역 목록에 있는 가게만 열림 (다른 지역 가게가 남지 않게)
-  const open = pop?.startsWith("place:") ? [fests, spots, nopo, food, cafe].flatMap((l) => l ?? []).find((x) => `place:${key(x.hit)}` === pop) : undefined;
+  const open = pop?.startsWith("place:")
+    ? [...lists.flatMap(([l, kind]) => (l ?? []).map((rec) => ({ rec, kind }))), ...(courses ?? []).flatMap((c) => c.recs)].find((x) => `place:${key(x.rec.hit)}` === pop) : undefined;
 
   const more = (term: string) => `https://map.kakao.com/?q=${encodeURIComponent(`${r.name} ${term}`)}`;
-  const section = (title: string, list: Rec[] | null, moreTerm?: string, hideEmpty = true) => {
+  const section = (title: string, n: number, moreTerm?: string, hideEmpty = true) => {
+    const [list, kind] = lists[n];
     if (list && list.length === 0 && hideEmpty) return null;
+    const canSort = n > 0 && mineNow.some((p) => p.kind !== kind);
+    const shown = list && list.filter((x, i) => i < 5 || inCart(x.hit)); // 담은 카드는 밀려나도 보이게
     return (
       <section className="rec-sec">
         <div className="rec-head">
           <h3>{title}</h3>
+          {canSort && <button className="rec-sort" onClick={() => setByNear(!byNear)} aria-label={`${byNear ? "추천순" : "가까운 순"}으로 바꾸기`}>{byNear ? "가까운 순" : "추천순"} ⇅</button>}
           {moreTerm && <a href={more(moreTerm)} target="_blank" rel="noopener noreferrer">더 보기 ›</a>}
         </div>
-        {!list ? <p className="muted rec-wait">찾는 중…</p> : list.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.{tourErr && <><br /><small>관광공사 응답: {tourErr}</small></>}</p> : (
-          <div className="rec-row" key={code}>
-            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
+        {!shown ? <p className="muted rec-wait">찾는 중…</p> : shown.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.{tourErr && <><br /><small>관광공사 응답: {tourErr}</small></>}</p> : (
+          <div className="rec-row" key={`${code} ${key(shown[0].hit)}`}>{/* 앞에 새 추천이 오면 줄을 처음부터 보여 줌 */}
+            {shown.map((x) => <Card key={key(x.hit)} rec={x} on={!!inCart(x.hit)} been={wasHere(x.hit)} from={x.from ?? at} onToggle={() => toggle(x, kind)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
           </div>
         )}
       </section>
@@ -230,28 +276,34 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         )}
         {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
-        {section("이 날짜에 열리는 축제", fests)}
-        {section("꼭 가 볼 곳", spots, "가볼만한곳", false)}
-        {section("노포 · 백년가게", nopo, "백년가게")}
-        {section("식당", food, "맛집")}
-        {section("카페", cafe, "카페")}
-        <RouteBox key={code} stops={[...cart.values()].map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))} code={code} middle={{ name: r.name, ...at }} />
-        <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순)</p>
+        {hasKakao && <CourseRow name={callName(code)} courses={courses} inCart={(h) => !!inCart(h)}
+          onOpen={(x) => go({ pop: `place:${key(x.rec.hit)}` })}
+          onAll={(c, on) => {
+            const rest = picks.filter((p) => !mineNow.includes(p) || !c.recs.some((x) => inCart(x.rec.hit) === p));
+            setPicks(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec.hit)).map((x) => ({ hit: x.rec.hit, img: x.rec.img, kind: x.kind, code }))] : rest);
+          }} />}
+        {section("이 날짜에 열리는 축제", 0)}
+        {section("꼭 가 볼 곳", 1, "가볼만한곳", false)}
+        {section("노포 · 백년가게", 2, "백년가게")}
+        {section("식당", 3, "맛집")}
+        {section("카페", 4, "카페")}
+        <RouteBox key={code} stops={mineNow.map(({ hit: h }) => ({ name: h.name, lat: h.lat, lng: h.lng }))} code={code} middle={{ name: r.name, ...at }} />
+        <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순) · 함께 많이 가는 곳: 한국관광공사, 티맵 이동 기록{relErr && <><br />이동 기록 응답: {relErr}</>}</p>
       </div>
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
         {picks.length > 0 && (
           <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
             <b>담은 곳</b>
-            <span>{cart.size ? [code, ...others].filter(count).map((c) => `${nearName(c, code)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span>
+            <span>{mineNow.length ? [code, ...others].filter(count).map((c) => `${nearName(c, code)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span>
             <em>보기 ›</em>
           </button>
         )}
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
-          {cart.size ? `담은 곳 ${cart.size}곳으로 계획 만들기` : "계획에 담기"}
+          {mineNow.length ? `담은 곳 ${mineNow.length}곳으로 계획 만들기` : "계획에 담기"}
         </button>
       </div>
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
-      {open && <PlaceSheet key={key(open.hit)} rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open)} onClose={back} />}
+      {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={open.rec.from ?? at} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
     </main>
   );
 }
@@ -365,8 +417,8 @@ function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean
       </div>
       <div className="rec-body" role="button" tabIndex={0} onClick={onOpen}>
         <b>{h.name}</b>
-        {rec.why && <span className="rec-why">{rec.why}</span>}
-        <span className="muted">{rec.note ?? [h.caption.split(" ").slice(0, 2).join(" "), fmtDist(distM(from, h))].filter(Boolean).join(" · ")}</span>
+        {rec.why && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
+        <span className="muted">{rec.note ?? [h.caption.split(" ").slice(0, 2).join(" "), `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="rec-acts">
         {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}

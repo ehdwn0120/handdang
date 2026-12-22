@@ -2,11 +2,15 @@
 import { create } from "zustand";
 import { getRegion, pathOf } from "../geo/regions";
 import { distM } from "./here";
-import type { PoiHit } from "./poi";
+import { samePlace, type PoiHit } from "./poi";
 
+export type Kind = "spot" | "food" | "cafe";
 /** code: 담을 때 보고 있던 동네 */
-export type Pick = { hit: PoiHit; code: string; img?: string };
+export type Pick = { hit: PoiHit; code: string; kind: Kind; img?: string };
 export const keyOf = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
+
+/** 담은 곳 중 이 가게 (관광공사·카카오에서 따로 온 같은 곳도) */
+export const findPick = (picks: Pick[], h: PoiHit) => picks.find((p) => samePlace(p.hit, h));
 
 type CartState = {
   picks: Pick[];
