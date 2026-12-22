@@ -84,3 +84,8 @@ R2 버킷은 **비공개**로 둔다. 앱은 R2 키를 갖지 않는다. 새 Edg
 - R2 가격: https://developers.cloudflare.com/r2/pricing/
 - Supabase 사용량 초과: https://supabase.com/kb/faqs/platform/exceed-egress-quota
 - Supabase egress: https://supabase.com/docs/guides/storage/serving/bandwidth
+
+## 상태 (2026-12-22)
+- 옮기기 완료 표시됨. 단, 첫 버전의 옮기기는 원본을 못 받아도 "옮김"으로 적을 수 있었음.
+- **Supabase 원본을 지우기 전에** 설정 → 동기화 → [사진 빠짐없는지 확인]이 "모두 있어요"인지 볼 것 (photo 함수 op `verify`).
+- 한도: 가족 1GB, 전체 9GB (photo 함수가 올리기 전에 확인, SQL `photo-limits.sql`). 지운 사진은 30일 뒤 삭제(op `purge`).

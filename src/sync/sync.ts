@@ -72,10 +72,12 @@ export async function syncNow(): Promise<void> {
       useSync.setState({ phase: "syncing", error: null });
       try {
         await checkMember();
-        await uploadPhotos();
+        const photoErr = await uploadPhotos(); // 사진이 안 올라가도 글은 계속 맞춤
         await push();
         await pull();
         useSync.setState({ lastSync: Date.now() });
+        if (photoErr) throw photoErr;
+        void purgeDaily();
         await setPending("idle");
       } catch (e) {
         const msg = (e as Error)?.message ?? String(e);
@@ -112,7 +114,7 @@ async function checkMember() {
   if (me.family_id && code) localStorage.removeItem(INVITE); // 이미 가족이 있으면 초대는 쓰지 않음
   if (!me.family_id && code) {
     const { error } = await supabase!.rpc("accept_invite", { p_code: code });
-    localStorage.removeItem(INVITE);
+    if (!error || !/fetch|network/i.test(error.message)) localStorage.removeItem(INVITE); // 인터넷이 끊긴 거면 초대 코드를 남겨 두고 다음에 다시
     if (error) throw new Error(error.message);
     me = await rpc<MyInfo>("my_info");
   }
@@ -153,6 +155,8 @@ export async function deleteAccount(action: "delete_me" | "delete_family") {
   if (!j.ok) throw new Error(j.error ?? "지우지 못했어요");
   stopSync();
   resetCursors();
+  localStorage.removeItem(OWNER);
+  usePrefs.setState({ author: "", home: null });
   await db.delete();
   await supabase!.auth.signOut().catch(() => {});
   location.reload();
@@ -226,36 +230,54 @@ async function pathOf(mediaId: string) {
   return (await db.media.get(mediaId))?.storagePath || `${mediaId}.jpg`;
 }
 
-async function photoFn(op: "put" | "get", keys: string[]): Promise<Record<string, string>> {
-  const { data, error } = await supabase!.functions.invoke("photo", { body: { op, keys } });
-  if (error || !data?.urls) throw new Error(`사진 주소 받기 실패: ${error?.message ?? data?.error ?? ""}`);
-  return data.urls;
+async function photoOp<T>(body: object): Promise<T> {
+  const { data, error } = await supabase!.functions.invoke("photo", { body });
+  if (!error) return data as T;
+  const why = await (error as { context?: Response }).context?.json?.().catch(() => null);
+  throw new Error(why?.error ?? `사진 서버: ${error.message}`);
 }
+const photoFn = (op: "put" | "get", keys: string[]) => photoOp<{ urls: Record<string, string> }>({ op, keys }).then((d) => d.urls);
 
-async function uploadPhotos() {
+const ROUND = 20; // 한 번에 이만큼 올리고 글을 맞춘 뒤 이어서 (서버가 용량을 제때 셀 수 있게)
+/** 안 올라간 사진 올리기. 실패하면 이유를 돌려줌 (던지지 않음: 글 동기화는 계속돼야 하므로) */
+async function uploadPhotos(): Promise<Error | null> {
   const pending: PhotoBlob[] = await db.blobs.where("uploaded").equals(0).toArray();
   const fam = useMe.getState().me?.family_id;
-  if (!fam) return;
+  if (!fam) return null;
+  let done = 0;
+  let failed: Error | null = null;
   for (const b of pending) {
     const m = await db.media.get(b.id);
     if (!m) continue; // 저장 안 한 초안 사진
     if (m.deletedAt) { await db.blobs.delete(b.id); continue; }
+    if (done >= ROUND) { if (!failed) again = true; break; }
     const type = (b.full ?? b.thumb).type || "image/jpeg";
-    let path = m.storagePath || "";
-    if (!path.startsWith(R2)) { // 아직 서버에 없는 사진 → R2로
-      path = `${R2}${fam}/${b.id}.${type === "image/webp" ? "webp" : "jpg"}`;
-      await db.media.update(b.id, { storagePath: path, updatedAt: Date.now() }); // 바로 다음 push에서 올라감
-    }
-    const key = path.slice(R2.length);
-    const urls = await photoFn("put", b.full ? [key, thumbOf(key)] : [thumbOf(key)]);
-    const put = async (k: string, body: Blob) => {
-      const r = await fetch(urls[k], { method: "PUT", body, headers: { "content-type": type } });
-      if (!r.ok) throw new Error(`사진 올리기 실패: ${r.status}`);
-    };
-    if (b.full) await put(key, b.full);
-    await put(thumbOf(key), b.thumb);
+    const key = m.storagePath?.startsWith(R2) ? m.storagePath.slice(R2.length) : `${fam}/${b.id}.${type === "image/webp" ? "webp" : "jpg"}`;
+    let urls: Record<string, string>;
+    try { urls = await photoFn("put", b.full ? [key, thumbOf(key)] : [thumbOf(key)]); }
+    catch (e) { return e as Error; } // 주소를 못 받으면(용량 초과·서버 고장) 나머지도 마찬가지
+    try {
+      const put = async (k: string, body: Blob) => {
+        const r = await fetch(urls[k], { method: "PUT", body, headers: { "content-type": type } });
+        if (!r.ok) throw new Error(`사진 올리기 실패: ${r.status}`);
+      };
+      if (b.full) await put(key, b.full);
+      await put(thumbOf(key), b.thumb);
+    } catch (e) { failed = e as Error; continue; } // 이 사진만 다음에 다시
+    // "r2:"는 파일이 진짜 올라간 뒤에만 적음 → 바로 다음 push에서 올라감
+    if (m.storagePath !== R2 + key) await db.media.update(b.id, { storagePath: R2 + key, updatedAt: Date.now() });
     await db.blobs.update(b.id, { uploaded: 1, full: null });
+    done++;
   }
+  return failed;
+}
+
+/** 지운 지 30일 넘은 사진 파일을 서버에서 정리 (하루 한 번) */
+async function purgeDaily() {
+  const k = "kimgane-purge", day = new Date().toDateString();
+  if (localStorage.getItem(k) === day) return;
+  localStorage.setItem(k, day);
+  await photoOp({ op: "purge" }).catch((e) => console.warn("purge", e));
 }
 
 /** 크게 보기용 원본 주소 */
@@ -294,11 +316,9 @@ export async function signedUrl(path: string): Promise<string | null> {
 }
 
 /** 관리자: 옛 사진을 R2로 옮기기 (한 번에 20장) */
-export async function migratePhotos(): Promise<{ moved: number; failed: string[]; left: number }> {
-  const { data, error } = await supabase!.functions.invoke("photo", { body: { op: "migrate" } });
-  if (error || data?.error) throw new Error(error?.message ?? data.error);
-  return data;
-}
+export const migratePhotos = () => photoOp<{ moved: number; failed: string[]; left: number }>({ op: "migrate" });
+/** 관리자: 사진이 새 저장소에 진짜 다 있는지 확인하고 빠진 건 다시 가져오기 */
+export const verifyPhotos = () => photoOp<{ checked: number; repaired: number; missing: number }>({ op: "verify" });
 
 /** 썸네일은 받아서 이 기기에 저장해 둠 (오프라인에서도 보이게) */
 export async function fetchThumb(mediaId: string): Promise<Blob | null> {
@@ -349,7 +369,47 @@ export function stopSync() {
   useSync.setState({ phase: "off" });
 }
 
-/** 로그아웃할 때: 다음 로그인에서 처음부터 다시 받도록 */
-export function resetCursors() {
+/** 다음 로그인에서 처음부터 다시 받도록 */
+function resetCursors() {
   for (const t of TABLES) localStorage.removeItem(cursorKey(t));
+}
+
+// ───────── 이 폰의 기록은 한 계정 것만 ─────────
+const OWNER = "kimgane-owner"; // 이 폰에 있는 기록의 주인(user id)
+
+/** 아직 서버에 안 올라간 것 (기록 행 + 사진) */
+export async function unsent(): Promise<number> {
+  const trips = await db.trips.where("dirty").equals(1).count();
+  const rest = (await db.places.where("dirty").equals(1).count()) + (await db.media.where("dirty").equals(1).count());
+  let photos = 0;
+  for (const b of await db.blobs.where("uploaded").equals(0).toArray()) { const m = await db.media.get(b.id); if (m && !m.deletedAt) photos++; }
+  return Math.max(trips, rest ? 1 : 0) + photos;
+}
+
+/** 이 폰에 저장된 기록·사진·이름·집 위치를 비움 (화면 설정은 그대로) */
+export async function clearLocal() {
+  await Promise.all([db.trips.clear(), db.places.clear(), db.media.clear(), db.blobs.clear()]);
+  resetCursors();
+  signed.clear();
+  localStorage.removeItem(OWNER);
+  usePrefs.setState({ author: "", home: null });
+}
+
+/** 로그인한 계정이 이 폰 기록의 주인인지. 처음이면 주인으로 적음 */
+export function isOwner(uid: string) {
+  const o = localStorage.getItem(OWNER);
+  if (!o) localStorage.setItem(OWNER, uid);
+  return !o || o === uid;
+}
+
+/** 로그아웃된 폰인데 주인 표시가 없으면(예전 버전에서 로그아웃) '모름'으로 → 다음 로그인 때 비우고 시작 */
+export const markLoggedOut = () => { if (!localStorage.getItem(OWNER)) localStorage.setItem(OWNER, "?"); };
+
+/** 로그아웃: 서버에서 먼저 로그아웃하고(실패하면 아무것도 안 지움) 이 폰의 기록을 비움 */
+export async function leave() {
+  const { error } = await supabase!.auth.signOut({ scope: "local" }); // 이 폰만 (다른 폰은 그대로)
+  if (error) throw new Error("인터넷에 연결한 뒤 다시 로그아웃해 주세요.");
+  stopSync();
+  await running?.catch(() => {}); // 하던 동기화가 끝난 뒤에 비움
+  await clearLocal();
 }

@@ -20,8 +20,9 @@ import StampOverlay from "./features/StampOverlay";
 import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
-import { hasSupabase } from "./sync/supabase";
-import { saveMyName, startSync, stopSync } from "./sync/sync";
+import { hasSupabase, supabase } from "./sync/supabase";
+import { clearLocal, isOwner, markLoggedOut, saveMyName, startSync, stopSync, unsent } from "./sync/sync";
+import { ask } from "./lib/Dialog";
 import "./app.css";
 
 export default function App() {
@@ -30,13 +31,27 @@ export default function App() {
   const session = useSession();
   useEffect(() => { loadIndex().then(() => { setReady(true); void relocateOverseas(); }); }, []);
   const uid = session?.user.id;
+  // 이 폰에 다른 계정의 기록이 남아 있으면 비운 뒤에 시작 (가족끼리 섞이지 않게)
+  useEffect(() => { if (hasSupabase && session === null) markLoggedOut(); }, [session]);
+  const [mine, setMine] = useState<string | null>(null);
   useEffect(() => {
-    if (!uid) return;
-    startSync();
-    return () => stopSync();
+    if (!uid) return setMine(null);
+    let off = false;
+    void (async () => {
+      if (!isOwner(uid)) {
+        const n = await unsent();
+        if (n && !(await ask({ title: "다른 계정의 기록이 남아 있어요", message: `아직 서버에 안 올라간 것이 ${n}개 있어요. 계속하면 이 폰에서 지워져요.`, ok: "지우고 계속", danger: true }))) return void supabase!.auth.signOut({ scope: "local" });
+        await clearLocal();
+        isOwner(uid);
+      }
+      if (off) return;
+      setMine(uid);
+      startSync();
+    })();
+    return () => { off = true; stopSync(); };
   }, [uid]);
   if (hasSupabase && session === null) return <Login />;
-  if (!ready || session === undefined) return <div className="boot paper"><Seal size={72} /></div>;
+  if (!ready || session === undefined || (uid && mine !== uid)) return <div className="boot paper"><Seal size={72} /></div>;
   return <><Main /><InstallPrompt /></>;
 }
 
@@ -182,7 +197,7 @@ function Main() {
               ))}
             </div>
           </div>
-          <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={20} /> 기록</button>
+          <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />기록</button>
         </div>
       )}
 
@@ -218,7 +233,7 @@ function Main() {
       )}
 
       {showTabs && !picking && !showSheet && (
-        <HelpButton key={route.tab} bottom={route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 76px)"} />
+        <HelpButton key={route.tab} bottom={route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 92px)"} />
       )}
       {author && <Tutorial />}
 

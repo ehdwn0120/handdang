@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, toast } from "../lib/Dialog";
-import { useSession, signOut } from "../sync/auth";
+import { useSession } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, makeInvite, migratePhotos, photoUsage, saveMyName, syncNow, useMe, useSync, type Usage } from "../sync/sync";
+import { deleteAccount, familyNames, leave, makeInvite, migratePhotos, photoUsage, saveMyName, syncNow, unsent, useMe, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
@@ -24,7 +24,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     setMig("옮기는 중…");
     try {
       let r; let moved = 0; const failed = new Set<string>();
-      do { r = await migratePhotos(); moved += r.moved; r.failed.forEach((f) => failed.add(f)); setMig(`옮기는 중… ${moved}장 옮김, ${r.left}장 남음`); }
+      do { r = await migratePhotos(); moved += r.moved; r.failed.forEach((f) => failed.add(f)); setMig(`${moved}장 옮김, ${r.left}장 남음…`); }
       while (r.left > failed.size && r.moved > 0);
       setMig(`${moved}장 옮겼어요${r.left ? ` · ${r.left}장은 실패 (다시 눌러 보세요)` : " · 끝"}`);
       photoUsage().then(setUsage);
@@ -50,8 +50,26 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   async function remove(action: "delete_me" | "delete_family") {
     const what = action === "delete_me" ? "내 계정을" : "가족 전체 기록과 사진, 가족 구성원을";
     if (!(await ask({ title: `${what} 지울까요?`, message: "되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
-    if (!(await ask({ title: "정말 지울까요?", message: "먼저 '백업 → 내보내기'로 저장해 두는 걸 권해요.", ok: "그래도 지우기", danger: true }))) return;
+    if (!(await ask({ title: "정말 지울까요?", message: "'백업 → 내보내기' 파일에는 글만 들어가요. 사진은 따로 저장해 두세요.", ok: "그래도 지우기", danger: true }))) return;
     try { await deleteAccount(action); } catch (x) { setFamMsg((x as Error).message); toast((x as Error).message); }
+  }
+
+  async function logout() {
+    await syncNow(); // 안 올라간 게 있으면 먼저 올려 봄
+    const n = await unsent();
+    const ok = await ask(n
+      ? { title: `아직 안 올라간 것이 ${n}개 있어요`, message: "지금 로그아웃하면 이 폰에서 지워지고 되돌릴 수 없어요. 인터넷을 확인하고 잠시 뒤에 하는 걸 권해요.", ok: "그래도 로그아웃", danger: true }
+      : { title: "로그아웃할까요?", message: "이 폰에서는 기록이 비워지고, 다시 로그인하면 그대로 돌아와요.", ok: "로그아웃" });
+    if (ok) await leave().catch((x) => toast((x as Error).message));
+  }
+
+  async function verify() {
+    setMig("확인하는 중…");
+    try {
+      let r; let fixed = 0;
+      do { r = await verifyPhotos(); fixed += r.repaired; } while (r.repaired && r.missing); // 한 번에 20장씩 다시 가져옴
+      setMig(`${r.checked}장 확인 · ${fixed ? `${fixed}장 다시 가져옴 · ` : ""}${r.missing ? `${r.missing}장은 파일이 없어요` : "모두 있어요"}`);
+    } catch (x) { setMig((x as Error).message); }
   }
 
   async function doExport() {
@@ -68,48 +86,10 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>설정</h1></div>
 
-        <section className="card set-card">
-          <h3>동기화</h3>
-          {!hasSupabase ? (
-            <p className="muted">서버가 아직 연결되지 않아 이 기기에만 저장돼요.</p>
-          ) : (
-            <>
-              <p className="sync-line">
-                <span className={`sync-dot sync-${sync.phase}`} aria-hidden />
-                {syncLabel(sync.phase, sync.pending, sync.lastSync)}
-              </p>
-              {sync.error && sync.phase === "error" && <p className="hint">{sync.error}</p>}
-              {usage && (
-                <p className={usage.mine >= FAMILY_LIMIT * 0.9 ? "hint" : "muted"}>
-                  우리 가족 사진 {fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}
-                  {usage.all != null && <><br />전체 가족 {fmtBytes(usage.all)} / 10GB (무료)</>}
-                  {usage.supa != null && <><br />옛 저장소에 남은 파일 {fmtBytes(usage.supa)} / 1GB</>}
-                </p>
-              )}
-              {usage?.left != null && (usage.left > 0 || mig) && (
-                <div style={{ marginTop: 8 }}>
-                  <button className="btn" onClick={() => void migrate()} disabled={mig?.startsWith("옮기는")}>옛 사진 새 저장소로 옮기기 ({usage.left}장)</button>
-                  {mig && <p className="muted" style={{ marginTop: 6 }}>{mig}</p>}
-                </div>
-              )}
-              <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
-                <button className="btn" onClick={() => void syncNow()} disabled={sync.phase === "syncing"}>지금 맞추기</button>
-                <span className="muted" style={{ fontSize: 13, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{session?.user.email}</span>
-                <button className="link-btn" onClick={async () => { if (await ask({ title: "로그아웃할까요?", message: "이 기기의 기록은 그대로 남아요.", ok: "로그아웃" })) void signOut(); }}>로그아웃</button>
-              </div>
-            </>
-          )}
-        </section>
-
-        {mode && (
-          <section className="card set-card">
-            <h3>홈 화면에 설치</h3>
-            <p className="muted">아이콘을 눌러 앱처럼 열고, 인터넷이 없어도 지도와 기록을 볼 수 있어요.</p>
-            <button className="btn" style={{ marginTop: 10 }} onClick={() => (mode === "android" ? void promptInstall() : setGuide(true))}>
-              {mode === "android" ? "설치하기" : "설치 방법 보기"}
-            </button>
-          </section>
+        {sync.phase === "error" && (
+          <button className="sync-alert" onClick={() => void syncNow()}><b>기록을 맞추지 못했어요</b><br />{sync.error} · 눌러서 다시 하기</button>
         )}
+
         {guide && mode && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
 
         <section className="card set-card">
@@ -172,9 +152,19 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{homeMsg ?? (home ? "집이 저장돼 있어요" : "집이 아직 없어요")}</p>
         </section>
 
+        {mode && (
+          <section className="card set-card">
+            <h3>홈 화면에 설치</h3>
+            <p className="muted">아이콘을 눌러 앱처럼 열고, 인터넷이 없어도 지도와 기록을 볼 수 있어요.</p>
+            <button className="btn" style={{ marginTop: 10 }} onClick={() => (mode === "android" ? void promptInstall() : setGuide(true))}>
+              {mode === "android" ? "설치하기" : "설치 방법 보기"}
+            </button>
+          </section>
+        )}
+
         <section className="card set-card">
           <h3>백업</h3>
-          <p className="muted">모든 기록을 JSON 파일로 저장하거나, 저장해 둔 파일을 불러와요. 같은 기록은 더 최근 것으로 합쳐져요.</p>
+          <p className="muted">기록을 파일로 저장하거나, 저장해 둔 파일을 불러와요. <b>사진은 파일에 들어가지 않아요.</b></p>
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             <button className="btn" onClick={doExport}>내보내기</button>
             <button className="btn" onClick={() => file.current?.click()}>가져오기</button>
@@ -195,6 +185,38 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           {msg && <p className="hint" style={{ marginTop: 8 }}>{msg}</p>}
         </section>
 
+        <section className="card set-card">
+          <h3>동기화</h3>
+          {!hasSupabase ? (
+            <p className="muted">서버가 아직 연결되지 않아 이 기기에만 저장돼요.</p>
+          ) : (
+            <>
+              <p className="sync-line">
+                <span className={`sync-dot sync-${sync.phase}`} aria-hidden />
+                {syncLabel(sync.phase, sync.pending, sync.lastSync)}
+              </p>
+              {usage && (
+                <p className={usage.mine >= FAMILY_LIMIT * 0.9 ? "hint" : "muted"}>
+                  우리 가족 사진 {fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}
+                  {usage.all != null && <><br />전체 가족 {fmtBytes(usage.all)} / 10GB (무료)</>}
+                  {usage.supa != null && <><br />옛 저장소에 남은 파일 {fmtBytes(usage.supa)} / 1GB</>}
+                </p>
+              )}
+              {usage?.left != null && (
+                <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {usage.left > 0 && <button className="btn" onClick={() => void migrate()} disabled={mig?.endsWith("…")}>옛 사진 옮기기 ({usage.left}장)</button>}
+                  <button className="btn" onClick={() => void verify()} disabled={mig?.endsWith("…")}>사진 빠짐없는지 확인</button>
+                  {mig && <p className="muted" style={{ width: "100%" }}>{mig}</p>}
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <button className="btn" onClick={() => void syncNow()} disabled={sync.phase === "syncing"}>지금 맞추기</button>
+                <span className="muted" style={{ fontSize: 13, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{session?.user.email}</span>
+                <button className="link-btn" onClick={() => void logout()}>로그아웃</button>
+              </div>
+            </>
+          )}
+        </section>
 
         {session && (
           <section className="card set-card">

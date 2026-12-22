@@ -7,14 +7,15 @@ const useDlg = create<{ ask: Ask | null; toast: string | null }>(() => ({ ask: n
 
 /** 확인 시트. 폰의 뒤로가기는 화면을 옮기지 않고 시트만 닫음(= 취소) */
 export function ask(o: Ask): Promise<boolean> {
-  if (useDlg.getState().ask) return Promise.resolve(false);
-  return new Promise((done) => {
+  if (useDlg.getState().ask) return open; // 이미 떠 있으면 그 답을 같이 기다림
+  return open = new Promise((done) => {
     history.pushState({ dlg: 1 }, "");
     window.addEventListener("popstate", () => { useDlg.setState({ ask: null }); done(answer); }, { once: true });
     answer = false;
     useDlg.setState({ ask: o });
   });
 }
+let open: Promise<boolean> = Promise.resolve(false);
 let answer = false;
 let closing = false;
 const close = (v: boolean) => {

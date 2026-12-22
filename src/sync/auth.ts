@@ -25,10 +25,6 @@ export async function verifyCode(email: string, token: string) {
   if (error) throw new Error(authMessage(error.message, error.status));
 }
 
-export async function signOut() {
-  await supabase!.auth.signOut();
-}
-
 function authMessage(msg: string, status?: number): string {
   const m = msg.toLowerCase();
   if (m.includes("signups not allowed") || m.includes("user not found") || m.includes("not allowed for otp"))

@@ -48,25 +48,39 @@ Deno.serve(async (req) => {
 
 /** 가족의 사진 파일을 지우고 가족을 지움 (기록·구성원·초대는 DB가 함께 지움). 실패하면 이유 */
 async function wipeFamily(admin: ReturnType<typeof createClient>, fam: string): Promise<string | null> {
-  const { data: media, error } = await admin.from("media").select("id, storage_path").eq("family_id", fam).eq("kind", "photo");
-  if (error) return error.message;
-  const names: string[] = [];
-  const r2Keys: string[] = [];
-  for (const m of (media ?? []) as { id: string; storage_path: string | null }[]) {
-    const p = m.storage_path ?? `${m.id}.jpg`;
-    const pair = (x: string) => [x, x.replace(/(\.\w+)$/, "_t$1")];
-    if (p.startsWith("r2:")) r2Keys.push(...pair(p.slice(3)));
-    else names.push(...pair(p));
-    // 옮긴 사진은 Supabase에 원본이 남아 있을 수 있어서 같이 지움
-    if (p.startsWith("r2:")) names.push(...pair(p.slice(3)), ...pair(`${m.id}.jpg`));
+  // R2: 가족 폴더를 통째로 (기록에 적힌 경로를 믿지 않음 → 다른 가족 파일을 건드릴 수 없음)
+  for (;;) {
+    const u = new URL(r2Url(""));
+    u.searchParams.set("list-type", "2");
+    u.searchParams.set("prefix", fam + "/");
+    const r = await r2.fetch(u.toString());
+    if (!r.ok) return `사진 목록 받기 실패(R2 ${r.status})`;
+    const keys = [...(await r.text()).matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]);
+    if (!keys.length) break;
+    for (let i = 0; i < keys.length; i += 25) {
+      const rs = await Promise.all(keys.slice(i, i + 25).map((k) => r2.fetch(r2Url(k), { method: "DELETE" })));
+      const bad = rs.find((x) => !x.ok && x.status !== 404);
+      if (bad) return `사진 지우기 실패(R2 ${bad.status})`;
+    }
   }
-  for (const k of r2Keys) {
-    const r = await r2.fetch(r2Url(k), { method: "DELETE" });
-    if (!r.ok && r.status !== 404) return `사진 지우기 실패(R2 ${r.status})`;
+  // 옛 저장소(Supabase): 가족 폴더 + 아주 옛날 "사진ID.jpg"
+  const box = admin.storage.from("photos");
+  for (;;) {
+    const { data, error } = await box.list(fam, { limit: 100 });
+    if (error) return `사진 목록 받기 실패: ${error.message}`;
+    if (!data?.length) break;
+    const r = await box.remove(data.map((f) => `${fam}/${f.name}`));
+    if (r.error || !r.data?.length) return `사진 지우기 실패: ${r.error?.message ?? ""}`;
   }
-  for (let i = 0; i < names.length; i += 100) {
-    const r = await admin.storage.from("photos").remove(names.slice(i, i + 100));
-    if (r.error) return `사진 지우기 실패: ${r.error.message}`;
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin.from("media").select("id").eq("family_id", fam).eq("kind", "photo").order("id").range(from, from + 999);
+    if (error) return error.message;
+    const names = (data ?? []).flatMap((m) => [`${m.id}.jpg`, `${m.id}_t.jpg`]);
+    for (let i = 0; i < names.length; i += 100) {
+      const r = await box.remove(names.slice(i, i + 100));
+      if (r.error) return `사진 지우기 실패: ${r.error.message}`;
+    }
+    if ((data?.length ?? 0) < 1000) break;
   }
   const r = await admin.from("families").delete().eq("id", fam);
   return r.error?.message ?? null;

@@ -32,7 +32,11 @@
 .legend span { display: flex; align-items: center; gap: 4px; }
 .legend i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
 
-.fab { flex: none; min-height: 52px; border-radius: 18px; padding: 0 18px; font-size: 16px; box-shadow: var(--shadow); }
+.fab {
+  flex: none; align-self: center; width: 66px; height: 66px; padding: 0; border-radius: 50%;
+  flex-direction: column; gap: 1px; font-size: 12.5px;
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--primary) 55%, transparent);
+}
 
 .tabs {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 25; height: var(--tabbar-h);
@@ -110,3 +114,6 @@
 .invite-box { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--paper-2); display: grid; gap: 8px; font-size: 13.5px; }
 .invite-box .input { background: var(--card); font-size: 13px; }
 .btn.danger { color: var(--seal); }
+
+.sync-alert { width: 100%; text-align: left; border: 0; border-radius: 16px; padding: 13px 16px; margin-top: 12px; background: color-mix(in srgb, var(--seal) 10%, var(--card)); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.sync-alert b { color: var(--seal); }
