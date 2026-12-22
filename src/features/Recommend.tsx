@@ -45,7 +45,8 @@ function fromTour(t: TourItem, why: string, note?: string): Rec {
 export default function Recommend({ code, trips }: { code: string; trips: TripFull[] }) {
   const r = getRegion(code);
   const [dates, setDates] = useState<[string, string]>(nextWeekend);
-  const [cart, setCart] = useState<Map<string, PoiHit>>(new Map());
+  const [carts, setCarts] = useState<Record<string, Map<string, PoiHit>>>({}); // 담은 곳은 지역마다 따로 (돌아오면 그대로)
+  const cart = carts[code] ?? new Map<string, PoiHit>();
   const [spots, setSpots] = useState<Rec[] | null>(null);
   const [fests, setFests] = useState<Rec[] | null>(null);
   const [food, setFood] = useState<Rec[] | null>(null);
@@ -160,10 +161,10 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} over />;
   if (!r || !at) return null;
 
-  const toggle = (h: PoiHit) => setCart((c) => {
-    const n = new Map(c);
+  const toggle = (h: PoiHit) => setCarts((c) => {
+    const n = new Map(c[code]);
     if (n.has(key(h))) n.delete(key(h)); else n.set(key(h), h);
-    return n;
+    return { ...c, [code]: n };
   });
 
   async function savePlan() {
