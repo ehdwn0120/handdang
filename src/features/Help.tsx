@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { KAKAO, mailHref } from "../lib/diag";
 import { copyDiag } from "../ui/Crash";
+import { Question, X } from "../ui/bits";
 
 const CARDS = Array.from({ length: 20 }, (_, i) => `./guide/cards/${String(i + 1).padStart(2, "0")}.jpg`);
 const SEEN = "kimgane-tutorial";
@@ -23,7 +24,7 @@ export function HelpButton({ bottom }: { bottom?: string }) {
           </div>
         )}
         <button className="help-btn" aria-label={open ? "도움말 닫기" : "도움말"} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "✕" : "?"}
+          {open ? <X size={19} /> : <Question size={21} />}
         </button>
       </div>
     </>
