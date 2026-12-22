@@ -80,8 +80,8 @@ export async function addressAt(p: { lat: number; lng: number }): Promise<string
     res(st === s.Status.OK ? d[0]?.road_address?.address_name ?? d[0]?.address?.address_name ?? "" : "")));
 }
 
-/** 카카오 분류 검색 (FD6 음식점, CE7 카페, AT4 관광명소) — 그 지점 반경 안, 정확도순 */
-export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4", at: { lat: number; lng: number }, radius: number): Promise<PoiHit[]> {
+/** 카카오 분류 검색 (FD6 음식점, CE7 카페, AT4 관광명소는 정확도순, PK6 주차장은 가까운 순) — 그 지점 반경 안 */
+export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4" | "PK6", at: { lat: number; lng: number }, radius: number): Promise<PoiHit[]> {
   await loadKakao();
   const k = window.kakao.maps;
   return new Promise((res) => {
@@ -95,8 +95,25 @@ export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4", at: { lat
           category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
         },
       })));
-    }, { location: new k.LatLng(at.lat, at.lng), radius: Math.round(radius), sort: k.services.SortBy.ACCURACY, size: 15 });
+    }, { location: new k.LatLng(at.lat, at.lng), radius: Math.round(radius), sort: code === "PK6" ? k.services.SortBy.DISTANCE : k.services.SortBy.ACCURACY, size: 15 });
   });
+}
+
+/** 이름 견주기용: 빈칸과 끝의 "본점"을 뺌 */
+export const squash = (t: string) => t.replace(/\s*본점$/, "").replace(/\s+/g, "");
+const lots = new Map<string, Promise<PoiHit | null>>();
+/** 걸어갈 만한(500m) 주차장 하나: 가게 이름이 붙은 곳 → 공영 → 가장 가까운 곳. 같은 가게는 한 번만 찾음 */
+export function parkingNear(h: PoiHit): Promise<PoiHit | null> {
+  const k = `${h.lat},${h.lng}`;
+  if (!lots.has(k)) {
+    const p = searchKakaoCategory("PK6", h, 500).then((xs) => {
+      const ok = xs.filter((x) => !/전용|직원|거주자|아파트|전기차|충전/.test(x.name));
+      return ok.find((x) => squash(x.name).includes(squash(h.name))) ?? ok.find((x) => x.name.includes("공영")) ?? ok[0] ?? null;
+    });
+    p.catch(() => lots.delete(k)); // 실패는 다음에 다시
+    lots.set(k, p);
+  }
+  return lots.get(k)!;
 }
 
 type PhotonFeature = {

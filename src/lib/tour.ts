@@ -1,5 +1,6 @@
 // 한국관광공사 관광정보 — Supabase 서버 기능(tour)을 거쳐서 부름 (키는 서버에만)
 import { supabase } from "../sync/supabase";
+import { squash } from "./poi";
 
 export type TourItem = {
   contentid: string; contenttypeid: string; title: string; addr1?: string; tel?: string;
@@ -78,13 +79,13 @@ function reason(raw: string) {
 export const httpsImg = (u?: string) => (u ? u.replace(/^http:/, "https:") : "");
 
 /** 카카오(다음) 블로그 검색 — 서버 기능 blog를 거침 (REST 키는 서버에만). 같은 검색은 한 번만 */
-export type BlogHit = { title: string; contents: string; url: string; blogname: string; thumbnail: string };
+export type BlogHit = { title: string; contents: string; url: string; blogname: string; thumbnail: string; datetime?: string };
 const blogCache = new Map<string, Promise<BlogHit[]>>();
 export function blogSearch(query: string): Promise<BlogHit[]> {
   if (!blogCache.has(query)) {
     const txt = (h: string) => new DOMParser().parseFromString(h ?? "", "text/html").body.textContent?.trim() ?? "";
     const p = callFn("blog", { query }).then((raw) => (JSON.parse(raw)?.documents ?? []).map((d: Record<string, string>) => ({
-      title: txt(d.title), contents: txt(d.contents), url: String(d.url), blogname: txt(d.blogname), thumbnail: httpsImg(d.thumbnail),
+      title: txt(d.title), contents: txt(d.contents), url: String(d.url), blogname: txt(d.blogname), thumbnail: httpsImg(d.thumbnail), datetime: d.datetime,
     })));
     p.catch(() => blogCache.delete(query)); // 실패는 다음에 다시
     blogCache.set(query, p);
@@ -92,6 +93,26 @@ export function blogSearch(query: string): Promise<BlogHit[]> {
   return blogCache.get(query)!;
 }
 export const blogTop = (query: string) => blogSearch(query).then((xs) => xs[0] ?? null);
+
+/** 블로그 후기에서 주차·예약 이야기가 나온 문장 하나. 가게 이름이 있는 글만 (다른 가게 이야기 막기) */
+export type Say = { text: string; url: string; year: string };
+const SAY = {
+  주차: /(?<!\d\s?)주차(?!별)/, // "3주차", "주차별"은 다른 뜻
+  예약: /예약/,
+};
+const USEFUL = /가능|불가|없|있|무료|유료|필수|않|안 |어려|힘들|편하|넉넉|넓|좁|추천|했|하고|하면|받/;
+export async function blogSays(name: string, area: string, word: keyof typeof SAY): Promise<Say | null> {
+  for (const d of await blogSearch(`${area} ${name} ${word}`.trim().slice(0, 100))) {
+    if (!squash(d.title + d.contents).includes(squash(name))) continue;
+    const s = d.contents.split(/(?<=[.!?~])\s+|\n|\.{2,}|…/).map((x) => x.trim()).find((x) => SAY[word].test(x) && USEFUL.test(x));
+    if (!s) continue;
+    // 긴 문장은 그 말 앞뒤만
+    const at = s.search(SAY[word]), from = s.length > 70 && at > 25 ? s.lastIndexOf(" ", at - 15) + 1 : 0;
+    const cut = s.slice(from, from + 68);
+    return { text: `${from ? "…" : ""}${cut}${from + 68 < s.length ? "…" : ""}`, url: d.url, year: d.datetime?.slice(0, 4) ?? "" };
+  }
+  return null;
+}
 
 /** 가게 사진: 다음 이미지 검색 (서버 기능 blog, kind=image). 한 번 찾은 건 다시 안 부름
  *  1순위 카카오맵 사진, 없으면 가로이고 너비 400px 넘는 사진만 (영수증·메뉴판은 대개 세로라 걸러짐) */

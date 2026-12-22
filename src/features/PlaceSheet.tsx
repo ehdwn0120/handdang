@@ -1,7 +1,8 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { blogTop, photoFor, tour, type BlogHit, type Photo } from "../lib/tour";
+import { parkingNear, type PoiHit } from "../lib/poi";
+import { blogSays, blogTop, photoFor, tour, type BlogHit, type Photo, type Say } from "../lib/tour";
 import { Check, Plus } from "../ui/bits";
 import type { Rec } from "./Recommend";
 
@@ -87,6 +88,38 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
 
   const type = rec.tourType ?? "";
   const briefKeys = isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
+  // 관광공사 정보에 주차·예약이 없으면: 근처 주차장 + 블로그 후기에서 찾기
+  const [found, setFound] = useState<{ lot: PoiHit | null; 주차: Say | null; 예약: Say | null } | null>(null);
+  const lacks = (l: string) => !loading && briefKeys.some(([k, x]) => x === l && !info?.intro[k]);
+  const needPark = lacks("주차"), needBook = lacks("예약");
+  useEffect(() => {
+    let live = true;
+    setFound(null);
+    const no = () => null;
+    if (needPark || needBook) Promise.all([
+      needPark ? parkingNear(h).catch(no) : null,
+      needPark ? blogSays(h.name, area, "주차").catch(no) : null,
+      needBook ? blogSays(h.name, area, "예약").catch(no) : null,
+    ]).then(([lot, park, book]) => live && setFound({ lot, 주차: park, 예약: book }));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [h.poi.id, area, needPark, needBook]);
+
+  /** 세 줄 요약의 한 칸. 보여 줄 게 없으면 null → 줄을 숨김 */
+  function brief(k: string, l: string) {
+    if (loading) return "…";
+    if (info?.intro[k]) return info.intro[k];
+    if (l !== "주차" && l !== "예약") return <span className="muted">정보 없음</span>;
+    if (!found) return "…";
+    const say = found[l], lot = l === "주차" ? found.lot : null;
+    if (!say && !lot) return l === "예약" && h.poi.phone ? <a className="ps-say" href={`tel:${h.poi.phone}`}>전화로 물어보기 ›</a> : null;
+    return <>
+      {lot && <a className="ps-say" href={(lot.poi.url || `https://map.kakao.com/link/map/${encodeURIComponent(lot.name)},${lot.lat},${lot.lng}`).replace(/^http:/, "https:")} target="_blank" rel="noopener noreferrer">
+        가까운 주차장: {lot.name} · {fmtDist(distM(h, lot))} ›</a>}
+      {say && <a className="ps-say" href={say.url} target="_blank" rel="noopener noreferrer">“{say.text}” <small>블로그 후기{say.year && ` ${say.year}년`} ›</small></a>}
+    </>;
+  }
+
   const oneLine = info?.overview ? firstLine(info.overview) : blog?.contents ? firstLine(blog.contents) : "";
   const rows = (INTRO[type] ?? []).filter(([k]) => !briefKeys.some(([b]) => b === k))
     .map(([k, l]) => [l, info?.intro[k] ?? ""] as [string, string]).filter(([, v]) => v);
@@ -129,11 +162,10 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
         </dl>
 
         <div className="ps-brief">
-          {briefKeys.map(([k, l]) => (
-            <p key={l}><b>{l}</b><span className={k && info?.intro[k] ? "" : "muted"}>
-              {!isTour ? "카카오맵에서 확인해 주세요" : loading ? "…" : info?.intro[k] || "정보 없음"}
-            </span></p>
-          ))}
+          {briefKeys.map(([k, l]) => {
+            const v = brief(k, l);
+            return v && <p key={l}><b>{l}</b><span>{v}</span></p>;
+          })}
           <p><b>한줄</b><span className={oneLine ? "" : "muted"}>
             {oneLine || (loading || blog === undefined ? "…" : "아직 소개가 없어요")}
             {!info?.overview && blog?.contents && <small> · 블로그 후기</small>}
