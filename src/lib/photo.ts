@@ -1,4 +1,4 @@
-// 사진 준비: HEIC → JPEG, 긴 변 2048px로 줄이기, 썸네일 480px, EXIF(촬영 시각·위치) 읽기
+// 사진 준비: HEIC → JPEG, 긴 변 1600px로 줄여 WebP(안 되는 폰은 JPEG)로, 썸네일 480px, EXIF(촬영 시각·위치) 읽기
 import exifr from "exifr";
 
 export type Prepared = {
@@ -12,7 +12,7 @@ export type Prepared = {
   lng: number | null;
 };
 
-const FULL = 2048;
+const FULL = 1600;
 const THUMB = 480;
 
 const isHeic = (f: File) => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
@@ -53,7 +53,11 @@ async function resize(bmp: ImageBitmap, max: number, quality: number): Promise<B
   const ctx = c.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bmp, 0, 0, w, h);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("사진을 줄이지 못했어요"))), "image/jpeg", quality));
+  const enc = (type: string) => new Promise<Blob | null>((res) => c.toBlob(res, type, quality));
+  // WebP를 못 만드는 브라우저는 PNG로 돌려줌 → 그때는 JPEG
+  const b = (await enc("image/webp").then((x) => (x?.type === "image/webp" ? x : null))) ?? (await enc("image/jpeg"));
+  if (!b) throw new Error("사진을 줄이지 못했어요");
+  return b;
 }
 
 /** 촬영 시각 → YYYY-MM-DD (기기 시간대) */

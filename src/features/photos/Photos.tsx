@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid } from "../../data/db";
 import type { DraftPhoto } from "../../data/repo";
 import { preparePhoto } from "../../lib/photo";
-import { fetchThumb, photoPath, signedUrl } from "../../sync/sync";
+import { fetchThumb, fullUrl } from "../../sync/sync";
 import { hasSupabase } from "../../sync/supabase";
 import { Plus, X } from "../../ui/bits";
 import "./photos.css";
@@ -83,7 +83,7 @@ export function Lightbox({ ids, index, onClose }: { ids: string[]; index: number
     const b = local?.full ?? null;
     if (b) { const u = URL.createObjectURL(b); setSrc(u); return () => URL.revokeObjectURL(u); }
     let off = false;
-    signedUrl(photoPath(id)).then((u) => {
+    fullUrl(id).then((u) => {
       if (off) return;
       if (u) setSrc(u);
       else if (local?.thumb) setSrc(URL.createObjectURL(local.thumb));

@@ -17,7 +17,7 @@ import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
 import { hasSupabase } from "./sync/supabase";
-import { startSync, stopSync } from "./sync/sync";
+import { saveMyName, startSync, stopSync } from "./sync/sync";
 import "./app.css";
 
 export default function App() {
@@ -260,14 +260,17 @@ function PickBar({ region, selected }: { region: string | null; selected: string
 }
 
 function WhoAmI() {
-  const setAuthor = usePrefs((s) => s.setAuthor);
+  const [name, setName] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const save = () => { if (name.trim()) saveMyName(name).catch((e) => setErr(e.message)); };
   return (
-    <div className="who-ask card" role="dialog" aria-label="누가 쓰나요">
-      <p><b>이 휴대폰은 누가 쓰나요?</b> <span className="muted">기록에 작게 표시돼요</span></p>
-      <div style={{ display: "flex", gap: 8 }}>
-        <button className="btn btn-sm" onClick={() => setAuthor("남편")}>남편</button>
-        <button className="btn btn-sm" onClick={() => setAuthor("아내")}>아내</button>
+    <form className="who-ask card" role="dialog" aria-label="이름 정하기" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <p><b>가족에게 보일 이름을 정해 주세요</b> <span className="muted">기록에 작게 표시돼요</span></p>
+      <div style={{ display: "flex", gap: 8, width: "100%" }}>
+        <input className="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 동주, 엄마" />
+        <button className="btn btn-sm btn-primary" disabled={!name.trim()}>저장</button>
       </div>
-    </div>
+      {err && <p className="hint">{err}</p>}
+    </form>
   );
 }

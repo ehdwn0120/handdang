@@ -52,7 +52,7 @@ export default function Login() {
       <div className="login-card card">
         <Seal size={64} />
         <h1 className="serif">김가네 대동여지도</h1>
-        <p className="muted">우리 둘만 보는 여행 지도예요.</p>
+        <p className="muted">{localStorage.getItem("kimgane-invite") ? "초대받으셨어요! 이메일로 로그인하면 가족 지도에 들어가요." : "우리 가족만 보는 여행 지도예요."}</p>
 
         {step === "email" ? (
           <form onSubmit={(e) => { e.preventDefault(); void send(); }}>

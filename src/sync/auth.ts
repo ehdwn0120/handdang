@@ -14,9 +14,9 @@ export function useSession(): Session | null | undefined {
   return s;
 }
 
-/** 이메일로 6자리 코드 보내기. 새 계정은 만들지 않음 (두 사람 계정은 대시보드에서 미리 만들어 둠) */
+/** 이메일로 6자리 코드 보내기. 초대 링크로 들어온 사람만 새 계정을 만듦 */
 export async function sendCode(email: string) {
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: !!localStorage.getItem("kimgane-invite") } });
   if (error) throw new Error(authMessage(error.message, error.status));
 }
 
@@ -32,7 +32,7 @@ export async function signOut() {
 function authMessage(msg: string, status?: number): string {
   const m = msg.toLowerCase();
   if (m.includes("signups not allowed") || m.includes("user not found") || m.includes("not allowed for otp"))
-    return "등록된 이메일이 아니에요. 우리 두 사람 이메일만 들어올 수 있어요.";
+    return "등록된 이메일이 아니에요. 처음이면 가족에게 받은 초대 링크로 열어 주세요.";
   if (status === 429 || m.includes("rate limit") || m.includes("security purposes"))
     return "코드를 너무 자주 요청했어요. 잠시 뒤(1분쯤) 다시 해 주세요.";
   if (m.includes("expired") || m.includes("invalid")) return "코드가 맞지 않거나 시간이 지났어요. 새 코드를 받아 주세요.";

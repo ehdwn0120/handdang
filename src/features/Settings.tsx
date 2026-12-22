@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSession, signOut } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
-import { photoUsage, syncNow, useSync } from "../sync/sync";
+import { deleteAccount, familyNames, makeInvite, photoUsage, saveMyName, syncNow, useMe, useSync } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
@@ -10,17 +10,37 @@ import { getHere } from "../lib/here";
 import { Seal } from "../ui/bits";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
-  const { author, setAuthor, theme, setTheme, home, setHome, nav, setNav } = usePrefs();
+  const { author, theme, setTheme, home, setHome, nav, setNav } = usePrefs();
   const [homeMsg, setHomeMsg] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const session = useSession();
   const sync = useSync();
-  const [usage, setUsage] = useState<number | null>(null);
+  const [usage, setUsage] = useState<{ mine: number; all: number | null } | null>(null);
   useEffect(() => { if (session) photoUsage().then(setUsage); }, [session, sync.lastSync]);
+  const me = useMe((s) => s.me);
+  const [names, setNames] = useState<{ name: string; owner: boolean }[]>([]);
+  useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
+  const [name, setName] = useState(author);
+  useEffect(() => setName(author), [author]);
+  const [nameMsg, setNameMsg] = useState<string | null>(null);
+  const [invite, setInvite] = useState<{ url: string; newFamily: boolean } | null>(null);
+  const [famMsg, setFamMsg] = useState<string | null>(null);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
   const [guide, setGuide] = useState(false);
+
+  async function newInvite(newFamily: boolean) {
+    setFamMsg(null);
+    try { setInvite({ url: await makeInvite(newFamily), newFamily }); } catch (x) { setFamMsg((x as Error).message); }
+  }
+
+  async function remove(action: "delete_me" | "delete_family") {
+    const what = action === "delete_me" ? "내 계정을" : "가족 전체 기록과 사진, 가족 구성원을";
+    if (!confirm(`${what} 지울까요? 되돌릴 수 없어요.`)) return;
+    if (!confirm("정말 지울까요? 먼저 '백업 → 내보내기'로 저장해 두는 걸 권해요.")) return;
+    try { await deleteAccount(action); } catch (x) { setFamMsg((x as Error).message); alert((x as Error).message); }
+  }
 
   async function doExport() {
     const blob = await exportJSON();
@@ -47,7 +67,12 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 {syncLabel(sync.phase, sync.pending, sync.lastSync)}
               </p>
               {sync.error && sync.phase === "error" && <p className="hint">{sync.error}</p>}
-              {usage != null && <p className="muted">사진 저장 공간 {fmtBytes(usage)} / 1GB (무료)</p>}
+              {usage && (
+                <p className={usage.mine >= FAMILY_LIMIT * 0.9 ? "hint" : "muted"}>
+                  우리 가족 사진 {fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}
+                  {usage.all != null && <><br />전체 가족 {fmtBytes(usage.all)} / 1GB (무료)</>}
+                </p>
+              )}
               <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <button className="btn" onClick={() => void syncNow()} disabled={sync.phase === "syncing"}>지금 맞추기</button>
                 <span className="muted" style={{ fontSize: 13, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{session?.user.email}</span>
@@ -69,15 +94,36 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         {guide && mode && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
 
         <section className="card set-card">
-          <h3>이 휴대폰을 쓰는 사람</h3>
-          <p className="muted">기록에 작게 표시돼요.</p>
-          <div className="seg">
-            {["남편", "아내"].map((n) => (
-              <button key={n} aria-pressed={author === n} onClick={() => setAuthor(n)}>{n}</button>
-            ))}
-          </div>
-          <input className="input" style={{ marginTop: 8 }} value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="직접 쓰기 (예: 이름)" />
+          <h3>내 이름</h3>
+          <p className="muted">가족에게 보이고 기록에 작게 표시돼요. 바꾸면 내가 쓴 기록에도 함께 바뀌어요.</p>
+          <form style={{ display: "flex", gap: 8, marginTop: 8 }} onSubmit={async (e) => {
+            e.preventDefault();
+            try { await saveMyName(name); setNameMsg("저장했어요"); } catch (x) { setNameMsg((x as Error).message); }
+          }}>
+            <input className="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 동주, 엄마" />
+            <button className="btn" disabled={!name.trim() || name.trim() === author}>저장</button>
+          </form>
+          {nameMsg && <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{nameMsg}</p>}
         </section>
+
+        {me?.family_id && (
+          <section className="card set-card">
+            <h3>우리 가족</h3>
+            <p className="muted">{names.map((n) => n.name + (n.owner ? " (가족장)" : "")).join(" · ") || "불러오는 중…"}</p>
+            <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              {me.role === "owner" && <button className="btn" onClick={() => newInvite(false)}>가족 초대 링크</button>}
+              {(me.admin || me.open_signup) && <button className="btn" onClick={() => newInvite(true)}>새 가족 초대 링크</button>}
+            </div>
+            {invite && (
+              <div className="invite-box">
+                <p><b>{invite.newFamily ? "새 가족을 만드는 링크" : "우리 가족에 들어오는 링크"}</b> · 7일 동안 한 번만 쓸 수 있어요</p>
+                <input className="input" readOnly value={invite.url} onFocus={(e) => e.target.select()} />
+                <button className="btn btn-primary" style={{ width: "100%", marginTop: 8 }} onClick={() => void share(invite.url)}>보내기</button>
+              </div>
+            )}
+            {famMsg && <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>{famMsg}</p>}
+          </section>
+        )}
 
         <section className="card set-card">
           <h3>화면</h3>
@@ -131,6 +177,19 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         </section>
 
 
+        {session && (
+          <section className="card set-card">
+            <h3>계정</h3>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button className="btn" onClick={() => void remove("delete_me")}>내 계정 지우기</button>
+              {me?.role === "owner" && <button className="btn danger" onClick={() => void remove("delete_family")}>가족 전체 지우기</button>}
+            </div>
+            <p className="muted" style={{ marginTop: 6, fontSize: 13 }}>
+              내 계정을 지우면 로그인만 사라지고 가족 기록은 남아요 (가족에 나 혼자면 기록·사진까지 지워져요).
+            </p>
+          </section>
+        )}
+
         <div className="about">
           <Seal size={52} />
           <p className="serif" style={{ fontWeight: 700 }}>김가네 대동여지도</p>
@@ -141,12 +200,21 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   );
 }
 
+const FAMILY_LIMIT = 300 * 1024 * 1024; // 가족마다 사진 300MB (넘으면 안내만)
+
+async function share(url: string) {
+  const text = "김가네 대동여지도에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
+  if (navigator.share) { await navigator.share({ title: "가족 지도 초대", text, url }).catch(() => {}); return; }
+  await navigator.clipboard?.writeText(url).catch(() => {});
+  alert("링크를 복사했어요. 카톡에 붙여 넣어 보내 주세요.");
+}
+
 function syncLabel(phase: string, pending: number, last: number | null) {
   if (phase === "syncing") return "맞추는 중…";
   if (phase === "offline") return pending ? `인터넷 연결을 기다리는 중 (${pending}건 대기)` : "오프라인 — 연결되면 자동으로 맞춰요";
   if (phase === "error") return "맞추지 못했어요";
   if (pending) return `올릴 것 ${pending}건`;
-  return last ? `둘 다 같아요 · ${ago(last)}` : "준비 중";
+  return last ? `모두 같아요 · ${ago(last)}` : "준비 중";
 }
 function ago(t: number) {
   const s = Math.round((Date.now() - t) / 1000);

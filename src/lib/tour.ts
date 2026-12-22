@@ -8,7 +8,7 @@ export type TourItem = {
 };
 
 /** 우리 서버 기능(Supabase Edge Function) 부르기 → 응답 원문. 실패하면 이유가 담긴 Error */
-async function callFn(name: string, body: object): Promise<string> {
+export async function callFn(name: string, body: object): Promise<string> {
   if (!supabase) throw new Error("서버 연결 없음");
   const { data: { session } } = await supabase.auth.getSession();
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/${name}`, {

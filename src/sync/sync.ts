@@ -6,6 +6,8 @@ import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/db";
 import { supabase } from "./supabase";
+import { usePrefs } from "../lib/store";
+import { callFn } from "../lib/tour";
 
 type TableName = "trips" | "places" | "media";
 const TABLES: TableName[] = ["trips", "places", "media"];
@@ -87,15 +89,79 @@ export async function syncNow(): Promise<void> {
   return running;
 }
 
-let member = false;
-/** members에 없는 계정이면 아무것도 올리거나 받지 않음 (RLS가 막지만, 화면에 이유를 보여 주려고) */
+// ───────── 내 가족 ─────────
+export type MyInfo = { family_id: string | null; role: "owner" | "member" | null; name: string; admin: boolean; open_signup: boolean };
+export const useMe = create<{ me: MyInfo | null }>(() => ({ me: null }));
+const INVITE = "kimgane-invite";
+export const pendingInvite = () => localStorage.getItem(INVITE);
+/** 초대 링크(?invite=코드)로 들어오면 코드를 기억해 두고 주소에서 지움 */
+export function captureInvite() {
+  const u = new URL(location.href);
+  const c = u.searchParams.get("invite");
+  if (!c) return;
+  if (/^[0-9a-f]{32}$/.test(c)) localStorage.setItem(INVITE, c);
+  u.searchParams.delete("invite");
+  history.replaceState(null, "", u.pathname + u.search + u.hash);
+}
+
+/** 가족이 없는 계정이면 아무것도 올리거나 받지 않음 (RLS가 막지만, 화면에 이유를 보여 주려고). 초대 코드가 있으면 여기서 들어감 */
 async function checkMember() {
-  if (member) return;
-  const { data: u } = await supabase!.auth.getSession();
-  const { data, error } = await supabase!.from("members").select("user_id").eq("user_id", u.session?.user.id ?? "");
+  if (useMe.getState().me?.family_id) return;
+  let me = await rpc<MyInfo>("my_info");
+  const code = pendingInvite();
+  if (me.family_id && code) localStorage.removeItem(INVITE); // 이미 가족이 있으면 초대는 쓰지 않음
+  if (!me.family_id && code) {
+    const { error } = await supabase!.rpc("accept_invite", { p_code: code });
+    localStorage.removeItem(INVITE);
+    if (error) throw new Error(error.message);
+    me = await rpc<MyInfo>("my_info");
+  }
+  useMe.setState({ me });
+  if (!me.family_id) throw new Error("아직 가족에 들어가 있지 않아요. 가족에게 초대 링크를 받아 열어 주세요.");
+  // 새 휴대폰: 서버에 정해 둔 내 이름을 그대로 씀
+  if (me.name && !usePrefs.getState().author) usePrefs.getState().setAuthor(me.name);
+}
+
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase!.rpc(fn, args);
   if (error) throw new Error(error.message);
-  if (!data?.length) throw new Error("이 계정은 아직 등록되지 않았어요. Supabase에서 members에 추가해 주세요.");
-  member = true;
+  return data as T;
+}
+
+/** 내 이름 저장. 이 휴대폰에서 쓰던 이름(예: '남편')으로 쓴 기록의 작성자도 바꿈 */
+export async function saveMyName(name: string) {
+  const old = usePrefs.getState().author;
+  if (supabase && useMe.getState().me?.family_id) {
+    await rpc("set_my_name", { p_name: name, p_old: old || null });
+    useMe.setState((s) => ({ me: s.me && { ...s.me, name: name.trim() } }));
+  }
+  usePrefs.getState().setAuthor(name.trim());
+  await withRemote(async () => { if (old) await db.trips.filter((t) => t.author === old).modify({ author: name.trim() }); }).catch(() => {});
+  scheduleSync(0);
+}
+
+/** 우리 가족 구성원 이름 */
+export async function familyNames(): Promise<{ name: string; owner: boolean }[]> {
+  const { data } = await supabase!.from("members").select("display_name, role").order("created_at");
+  return (data ?? []).map((m) => ({ name: m.display_name || "이름 없음", owner: m.role === "owner" }));
+}
+
+/** 계정 지우기 / 가족 전체 지우기 → 이 기기 기록도 지우고 로그아웃 */
+export async function deleteAccount(action: "delete_me" | "delete_family") {
+  const raw = await callFn("account", { action });
+  const j = JSON.parse(raw || "{}");
+  if (!j.ok) throw new Error(j.error ?? "지우지 못했어요");
+  stopSync();
+  resetCursors();
+  await db.delete();
+  await supabase!.auth.signOut().catch(() => {});
+  location.reload();
+}
+
+/** 초대 링크 만들기 (newFamily: 새 가족 — 앱 주인만) */
+export async function makeInvite(newFamily: boolean) {
+  const code = await rpc<string>("create_invite", { p_new_family: newFamily });
+  return `${location.origin}${location.pathname}?invite=${code}`;
 }
 
 async function setPending(phase: SyncState["phase"]) {
@@ -152,25 +218,40 @@ async function pull() {
 }
 
 // ───────── 사진 ─────────
-export const photoPath = (mediaId: string) => `${mediaId}.jpg`;
-export const thumbPath = (mediaId: string) => `${mediaId}_t.jpg`;
+// 새 사진은 "가족ID/사진ID.webp"(또는 .jpg), 옛 사진은 "사진ID.jpg". 썸네일은 확장자 앞에 _t
+const thumbOf = (p: string) => p.replace(/(\.\w+)$/, "_t$1");
+async function pathOf(mediaId: string) {
+  return (await db.media.get(mediaId))?.storagePath || `${mediaId}.jpg`;
+}
 
 async function uploadPhotos() {
   const pending: PhotoBlob[] = await db.blobs.where("uploaded").equals(0).toArray();
+  const fam = useMe.getState().me?.family_id;
   for (const b of pending) {
     const m = await db.media.get(b.id);
     if (!m) continue; // 저장 안 한 초안 사진
     if (m.deletedAt) { await db.blobs.delete(b.id); continue; }
+    const type = (b.full ?? b.thumb).type || "image/jpeg";
+    let path = m.storagePath || `${b.id}.jpg`;
+    if (fam && !path.includes("/")) {
+      path = `${fam}/${b.id}.${type === "image/webp" ? "webp" : "jpg"}`;
+      await db.media.update(b.id, { storagePath: path, updatedAt: Date.now() }); // 바로 다음 push에서 올라감
+    }
     const store = supabase!.storage.from("photos");
-    const opts = { contentType: "image/jpeg", upsert: true, cacheControl: "31536000" };
+    const opts = { contentType: type, upsert: true, cacheControl: "31536000" };
     if (b.full) {
-      const r = await store.upload(photoPath(b.id), b.full, opts);
+      const r = await store.upload(path, b.full, opts);
       if (r.error) throw new Error(`사진 올리기 실패: ${r.error.message}`);
     }
-    const r2 = await store.upload(thumbPath(b.id), b.thumb, opts);
+    const r2 = await store.upload(thumbOf(path), b.thumb, opts);
     if (r2.error) throw new Error(`사진 올리기 실패: ${r2.error.message}`);
     await db.blobs.update(b.id, { uploaded: 1, full: null });
   }
+}
+
+/** 크게 보기용 원본 주소 */
+export async function fullUrl(mediaId: string) {
+  return signedUrl(await pathOf(mediaId));
 }
 
 const signed = new Map<string, { url: string; exp: number }>();
@@ -187,7 +268,7 @@ export async function signedUrl(path: string): Promise<string | null> {
 
 /** 썸네일은 받아서 이 기기에 저장해 둠 (오프라인에서도 보이게) */
 export async function fetchThumb(mediaId: string): Promise<Blob | null> {
-  const url = await signedUrl(thumbPath(mediaId));
+  const url = await signedUrl(thumbOf(await pathOf(mediaId)));
   if (!url) return null;
   const res = await fetch(url).catch(() => null);
   if (!res?.ok) return null;
@@ -196,10 +277,11 @@ export async function fetchThumb(mediaId: string): Promise<Blob | null> {
   return blob;
 }
 
-export async function photoUsage(): Promise<number | null> {
+/** 우리 가족 사진 용량, 앱 주인이면 전체 합계도 */
+export async function photoUsage(): Promise<{ mine: number; all: number | null } | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase.rpc("photo_usage");
-  return error ? null : Number(data);
+  const [a, b] = await Promise.all([supabase.rpc("photo_usage"), supabase.rpc("photo_usage_all")]);
+  return a.error ? null : { mine: Number(a.data), all: b.data == null ? null : Number(b.data) };
 }
 
 // ───────── 시작 / 정지 ─────────
@@ -222,7 +304,7 @@ export function startSync() {
 }
 
 export function stopSync() {
-  member = false;
+  useMe.setState({ me: null });
   setLocalWriteListener(null);
   if (channel) { void supabase?.removeChannel(channel); channel = null; }
   document.removeEventListener("visibilitychange", onFocus);

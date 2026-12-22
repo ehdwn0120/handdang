@@ -107,3 +107,6 @@
 .sync-offline { background: #f59e0b; }
 .sync-error { background: #f04452; }
 @keyframes ph-pulse { 50% { opacity: .4; } }
+.invite-box { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--paper-2); display: grid; gap: 8px; font-size: 13.5px; }
+.invite-box .input { background: var(--card); font-size: 13px; }
+.btn.danger { color: var(--seal); }
