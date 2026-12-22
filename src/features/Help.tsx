@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
-const EMAIL = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
-const KAKAO = import.meta.env.VITE_CONTACT_KAKAO as string | undefined;
+import { KAKAO, mailHref } from "../lib/diag";
+import { copyDiag } from "../ui/Crash";
+
 const CARDS = Array.from({ length: 20 }, (_, i) => `./guide/cards/${String(i + 1).padStart(2, "0")}.jpg`);
 const SEEN = "kimgane-tutorial";
 
 /** 오른쪽 아래 ? 버튼: 가이드 보기 · 이메일 문의 · 오픈채팅 문의 */
 export function HelpButton({ bottom }: { bottom: string }) {
   const [open, setOpen] = useState(false);
+  const mail = open ? mailHref() : null;
   return (
     <>
       {open && <div className="help-dim" onClick={() => setOpen(false)} />}
@@ -15,8 +17,9 @@ export function HelpButton({ bottom }: { bottom: string }) {
         {open && (
           <div className="help-menu card" role="menu">
             <a role="menuitem" href="./guide/index.html">📖 가이드 보기</a>
-            {EMAIL && <a role="menuitem" href={`mailto:${EMAIL}?subject=${encodeURIComponent("여행 지도 문의")}`}>✉️ 이메일로 문의</a>}
-            {KAKAO && <a role="menuitem" href={KAKAO} target="_blank" rel="noopener">💬 카카오톡으로 문의</a>}
+            {mail && <a role="menuitem" href={mail}>✉️ 이메일로 문의</a>}
+            {KAKAO && <a role="menuitem" href={KAKAO} target="_blank" rel="noopener" onClick={copyDiag}>💬 카카오톡으로 문의</a>}
+            <a role="menuitem" href="./privacy.html">🔒 개인정보 안내</a>
           </div>
         )}
         <button className="help-btn" aria-label={open ? "도움말 닫기" : "도움말"} aria-expanded={open} onClick={() => setOpen(!open)}>

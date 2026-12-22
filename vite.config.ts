@@ -1,10 +1,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { execSync } from "node:child_process";
+
+// 문의·설정 화면에 보이는 버전: 날짜-커밋
+const version = (() => { try { return execSync("git log -1 --format=%cd-%h --date=format:%Y.%m.%d").toString().trim(); } catch { return "개발"; } })();
 
 // base './' + 해시 라우팅 → GitHub Pages / Vercel / Netlify 어디에 올려도 경로 그대로 동작
 export default defineConfig({
   base: "./",
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
     VitePWA({
@@ -14,7 +19,7 @@ export default defineConfig({
       manifest: {
         name: "김가네 대동여지도",
         short_name: "대동여지도",
-        description: "우리 둘이 다녀온 곳을 지도에 칠하는 여행 일지",
+        description: "우리 가족이 다녀온 곳을 지도에 칠하는 여행 일지",
         lang: "ko",
         start_url: "./",
         scope: "./",

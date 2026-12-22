@@ -4,14 +4,17 @@ import "./index.css";
 import App from "./App";
 import { DialogRoot } from "./lib/Dialog";
 import { captureInstallEvents } from "./lib/install";
+import { captureErrors } from "./lib/diag";
+import { Crash } from "./ui/Crash";
 import { captureInvite } from "./sync/sync";
 
+captureErrors();
 captureInstallEvents();
 captureInvite();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Crash><App /></Crash>
     <DialogRoot />
   </StrictMode>,
 );

@@ -8,6 +8,7 @@ import { db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/d
 import { supabase } from "./supabase";
 import { usePrefs } from "../lib/store";
 import { callFn } from "../lib/tour";
+import { noteError } from "../lib/diag";
 
 type TableName = "trips" | "places" | "media";
 const TABLES: TableName[] = ["trips", "places", "media"];
@@ -82,6 +83,7 @@ export async function syncNow(): Promise<void> {
       } catch (e) {
         const msg = (e as Error)?.message ?? String(e);
         console.warn("sync", e);
+        if (navigator.onLine) noteError("동기화", e);
         useSync.setState({ error: msg });
         await setPending(/fetch|network|offline/i.test(msg) ? "offline" : "error");
         break;
@@ -106,9 +108,12 @@ export function captureInvite() {
   history.replaceState(null, "", u.pathname + u.search + u.hash);
 }
 
+const FAMILY = "kimgane-family"; // 이 폰에 있는 기록이 어느 가족 것인지
+let checkedAt = 0;
 /** 가족이 없는 계정이면 아무것도 올리거나 받지 않음 (RLS가 막지만, 화면에 이유를 보여 주려고). 초대 코드가 있으면 여기서 들어감 */
 async function checkMember() {
-  if (useMe.getState().me?.family_id) return;
+  // 내보내졌는지 알 수 있게 10분마다 다시 물어봄
+  if (useMe.getState().me?.family_id && Date.now() - checkedAt < 10 * 60_000) return;
   let me = await rpc<MyInfo>("my_info");
   const code = pendingInvite();
   if (me.family_id && code) localStorage.removeItem(INVITE); // 이미 가족이 있으면 초대는 쓰지 않음
@@ -118,6 +123,11 @@ async function checkMember() {
     if (error) throw new Error(error.message);
     me = await rpc<MyInfo>("my_info");
   }
+  // 가족에서 내보내졌거나 다른 가족으로 옮겼으면 이 폰에 남은 이전 가족 기록을 비움
+  const before = localStorage.getItem(FAMILY);
+  if (before && before !== me.family_id) await clearLocal();
+  if (me.family_id) localStorage.setItem(FAMILY, me.family_id);
+  checkedAt = Date.now();
   useMe.setState({ me });
   if (!me.family_id) throw new Error("아직 가족에 들어가 있지 않아요. 가족에게 초대 링크를 받아 열어 주세요.");
   // 새 휴대폰: 서버에 정해 둔 내 이름을 그대로 씀
@@ -143,10 +153,13 @@ export async function saveMyName(name: string) {
 }
 
 /** 우리 가족 구성원 이름 */
-export async function familyNames(): Promise<{ name: string; owner: boolean }[]> {
-  const { data } = await supabase!.from("members").select("display_name, role").order("created_at");
-  return (data ?? []).map((m) => ({ name: m.display_name || "이름 없음", owner: m.role === "owner" }));
+export async function familyNames(): Promise<{ id: string; name: string; owner: boolean }[]> {
+  const { data } = await supabase!.from("members").select("user_id, display_name, role").order("created_at");
+  return (data ?? []).map((m) => ({ id: m.user_id, name: m.display_name || "이름 없음", owner: m.role === "owner" }));
 }
+
+/** 가족장: 구성원 내보내기 (그 사람이 쓴 기록은 가족에 남음) */
+export const removeMember = (id: string) => rpc<void>("remove_member", { p_user: id });
 
 /** 계정 지우기 / 가족 전체 지우기 → 이 기기 기록도 지우고 로그아웃 */
 export async function deleteAccount(action: "delete_me" | "delete_family") {
@@ -156,6 +169,7 @@ export async function deleteAccount(action: "delete_me" | "delete_family") {
   stopSync();
   resetCursors();
   localStorage.removeItem(OWNER);
+  localStorage.removeItem(FAMILY);
   usePrefs.setState({ author: "", home: null });
   await db.delete();
   await supabase!.auth.signOut().catch(() => {});
@@ -196,11 +210,12 @@ async function push() {
 async function pull() {
   for (const t of TABLES) {
     const table = db[t] as any;
-    let cursor = localStorage.getItem(cursorKey(t)) ?? "1970-01-01T00:00:00Z";
+    const saved = localStorage.getItem(cursorKey(t)) ?? "1970-01-01T00:00:00Z";
+    // 커밋 순서가 뒤바뀐 행을 놓치지 않게 첫 쪽만 1분 겹쳐서 읽음 (같은 행을 다시 받아도 결과는 같음).
+    // 다음 쪽부터는 받은 데서 이어 감 → 1분 안에 1,000개 넘게 바뀌어도 빠지지 않음
+    let since = new Date(new Date(saved).getTime() - 60_000).toISOString();
     for (;;) {
-      // 커밋 순서가 뒤바뀐 행을 놓치지 않게 1분 겹쳐서 읽음 (같은 행을 다시 받아도 결과는 같음)
-      const since = new Date(new Date(cursor).getTime() - 60_000).toISOString();
-      const { data, error } = await supabase!.from(t).select("*").gt("synced_at", since).order("synced_at").limit(1000);
+      const { data, error } = await supabase!.from(t).select("*").gte("synced_at", since).order("synced_at").limit(1000);
       if (error) throw new Error(`${t} 받기 실패: ${error.message}`);
       if (!data?.length) break;
       await withRemote(async () => {
@@ -213,10 +228,9 @@ async function pull() {
         }
       });
       const last = data[data.length - 1].synced_at as string;
-      const advanced = last > cursor;
-      cursor = last;
-      localStorage.setItem(cursorKey(t), cursor);
-      if (data.length < 1000 || !advanced) break;
+      if (new Date(last) > new Date(saved)) localStorage.setItem(cursorKey(t), last);
+      if (data.length < 1000 || last === since) break;
+      since = last;
     }
   }
 }
@@ -392,6 +406,7 @@ export async function clearLocal() {
   resetCursors();
   signed.clear();
   localStorage.removeItem(OWNER);
+  localStorage.removeItem(FAMILY);
   usePrefs.setState({ author: "", home: null });
 }
 

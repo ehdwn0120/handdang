@@ -117,3 +117,13 @@
 
 .sync-alert { width: 100%; text-align: left; border: 0; border-radius: 16px; padding: 13px 16px; margin-top: 12px; background: color-mix(in srgb, var(--seal) 10%, var(--card)); color: var(--ink); font-size: 14px; line-height: 1.5; }
 .sync-alert b { color: var(--seal); }
+.fam-list { list-style: none; padding: 0; margin: 4px 0 0; }
+.fam-list li { display: flex; justify-content: space-between; align-items: center; min-height: 40px; font-size: 15px; }
+.fam-list small { font-size: 12.5px; color: var(--ink-2); }
+.fam-list .link-btn { color: var(--ink-2); font-size: 13.5px; min-height: 40px; }
+.about a { color: inherit; }
+.crash { position: fixed; inset: 0; background: var(--paper); display: flex; flex-direction: column; justify-content: center; gap: 10px; max-width: 420px; margin: 0 auto; padding: 24px; }
+.crash h1 { font-size: 24px; letter-spacing: -.3px; }
+.crash p { color: var(--ink-2); font-size: 15.5px; line-height: 1.6; margin-bottom: 14px; word-break: keep-all; }
+.crash .btn { min-height: 54px; font-size: 16px; text-decoration: none; color: inherit; }
+.crash .btn-primary { color: var(--on-primary); }

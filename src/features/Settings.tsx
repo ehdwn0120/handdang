@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, leave, makeInvite, migratePhotos, photoUsage, saveMyName, syncNow, unsent, useMe, useSync, verifyPhotos, type Usage } from "../sync/sync";
+import { deleteAccount, familyNames, leave, makeInvite, migratePhotos, photoUsage, removeMember, saveMyName, syncNow, unsent, useMe, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { getHere } from "../lib/here";
 import { Seal } from "../ui/bits";
+import { VERSION } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { author, theme, setTheme, home, setHome, nav, setNav } = usePrefs();
@@ -31,7 +32,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     } catch (x) { setMig((x as Error).message); }
   }
   const me = useMe((s) => s.me);
-  const [names, setNames] = useState<{ name: string; owner: boolean }[]>([]);
+  const [names, setNames] = useState<{ id: string; name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
   const [name, setName] = useState(author);
   useEffect(() => setName(author), [author]);
@@ -41,6 +42,11 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
   const [guide, setGuide] = useState(false);
+
+  async function kick(n: { id: string; name: string }) {
+    if (!(await ask({ title: `'${n.name}' 님을 내보낼까요?`, message: "이제 우리 가족 기록을 볼 수 없어요. 그동안 쓴 기록은 가족에 남아요.", ok: "내보내기", danger: true }))) return;
+    try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast((x as Error).message); }
+  }
 
   async function newInvite(newFamily: boolean) {
     setFamMsg(null);
@@ -108,7 +114,15 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         {me?.family_id && (
           <section className="card set-card">
             <h3>우리 가족</h3>
-            <p className="muted">{names.map((n) => n.name + (n.owner ? " (가족장)" : "")).join(" · ") || "불러오는 중…"}</p>
+            {!names.length && <p className="muted">불러오는 중…</p>}
+            <ul className="fam-list">
+              {names.map((n) => (
+                <li key={n.id}>
+                  <span>{n.name}{n.id === session?.user.id && " (나)"}</span>
+                  {n.owner ? <small>가족장</small> : me.role === "owner" && <button className="link-btn" onClick={() => void kick(n)}>내보내기</button>}
+                </li>
+              ))}
+            </ul>
             <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
               {me.role === "owner" && <button className="btn" onClick={() => newInvite(false)}>가족 초대 링크</button>}
               {(me.admin || me.open_signup) && <button className="btn" onClick={() => newInvite(true)}>새 가족 초대 링크</button>}
@@ -235,6 +249,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           <Seal size={52} />
           <p className="serif" style={{ fontWeight: 700 }}>김가네 대동여지도</p>
           <p className="muted">행정동 경계 {geoVersion.replace(/(\d{4})(\d{2})(\d{2})/, "$1.$2.$3")} 기준 (vuski/admdongkor) · 국가 경계 Natural Earth</p>
+          <p className="muted">버전 {VERSION} · <a href="./privacy.html">개인정보 안내</a></p>
         </div>
       </div>
     </main>
