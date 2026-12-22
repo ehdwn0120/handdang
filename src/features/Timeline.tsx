@@ -9,10 +9,15 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
     const y = t.startDate?.slice(0, 4) ?? "날짜 없음";
     (years.get(y) ?? years.set(y, []).get(y)!).push(t);
   }
+  const month = new Date().getMonth();
+  const recapYear = new Date().getFullYear() - (month === 0 ? 1 : 0);
   return (
     <main className="page paper under-tabs">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>타임라인</h1></div>
+        {(month === 11 || month === 0) && (
+          <button className="recap-banner" onClick={() => go({ recap: String(recapYear) })}>{recapYear}년 결산 보기 <span>›</span></button>
+        )}
         {plans.length > 0 && (
           <section className="year">
             <h2 className="serif year-title">다가오는 여행<small>{plans.length}곳</small></h2>
@@ -29,7 +34,9 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
         )}
         {[...years].map(([y, ts]) => (
           <section key={y} className="year">
-            <h2 className="serif year-title">{y}<small>{ts.length}번</small></h2>
+            <h2 className="serif year-title">
+              {/^\d{4}$/.test(y) ? <button className="year-title-btn" onClick={() => go({ recap: y })}>{y}<small>{ts.length}번 · 결산 ›</small></button> : <>{y}<small>{ts.length}번</small></>}
+            </h2>
             <div className="card" style={{ padding: "2px 14px" }}>
               {ts.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
             </div>

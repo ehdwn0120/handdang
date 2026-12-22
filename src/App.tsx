@@ -11,6 +11,9 @@ import TripDetail from "./features/trips/TripDetail";
 import TripForm from "./features/trips/TripForm";
 import Recommend from "./features/Recommend";
 import Timeline from "./features/Timeline";
+import RecapPage from "./features/Recap";
+import Conquest from "./features/Conquest";
+import Nudge from "./features/Nudge";
 import Settings from "./features/Settings";
 import StampOverlay from "./features/StampOverlay";
 import Login from "./features/Login";
@@ -83,7 +86,7 @@ function Main() {
     useDraft.getState().setDraft(null);
   }, [route.edit]);
   const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen && !route.rec;
-  const showTabs = !formOpen && !route.trip && !route.rec;
+  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.conq;
 
   const stats = useMemo(() => {
     let countries = 0, sido = 0;
@@ -161,15 +164,17 @@ function Main() {
         <WhoAmI />
       )}
 
+      {author && !empty && route.tab === "map" && !region && !formOpen && !route.trip && !picking && !route.rec && <Nudge trips={all} />}
+
       {/* 아래: 요약 + 범례 + ＋기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock">
           <div className="dock-card card">
-            <div className="dock-stats">
+            <button className="dock-stats dock-stats-btn" onClick={() => go({ conq: true })} aria-label="얼마나 가 봤는지 보기">
               <Stat n={stats.countries} label="나라" />
               <Stat n={stats.sido} label="시·도" />
               <Stat n={stats.trips} label="여행" />
-            </div>
+            </button>
             <div className="legend" aria-label="방문 횟수 범례">
               {["1", "2", "3–4", "5+"].map((l, i) => (
                 <span key={l}><i style={{ background: legendColor, opacity: STEP_OPACITY[i + 1] }} />{l}</span>
@@ -197,6 +202,8 @@ function Main() {
       {route.tab === "timeline" && <Timeline trips={all} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
+      {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={all} />}
+      {route.conq && <Conquest trips={all} countries={stats.countries} />}
       {route.rec && region && !formOpen && <Recommend code={region} trips={all} />}
       {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}

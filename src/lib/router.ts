@@ -9,6 +9,8 @@ export type Route = {
   tab: "map" | "timeline" | "settings";
   pick: boolean; // 지도에서 여러 곳 선택 모드
   rec: boolean; // 이 지역 추천 화면
+  recap: string | null; // 연말 결산 (연도)
+  conq: boolean; // 정복 현황
 };
 
 function parse(hash: string): Route {
@@ -24,6 +26,8 @@ function parse(hash: string): Route {
     tab: tab === "timeline" || tab === "settings" ? tab : "map",
     pick: q.get("pick") === "1",
     rec: q.get("rec") === "1",
+    recap: q.get("recap"),
+    conq: q.get("conq") === "1",
   };
 }
 
@@ -34,6 +38,8 @@ export function format(r: Partial<Route>): string {
   if (r.edit) q.set("edit", r.edit);
   if (r.pick) q.set("pick", "1");
   if (r.rec) q.set("rec", "1");
+  if (r.recap) q.set("recap", r.recap);
+  if (r.conq) q.set("conq", "1");
   const s = q.toString();
   return `#${r.region ? `/r/${encodeURIComponent(r.region)}` : "/"}${s ? `?${s}` : ""}`;
 }

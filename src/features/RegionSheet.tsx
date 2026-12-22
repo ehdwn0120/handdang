@@ -5,6 +5,8 @@ import { go } from "../lib/router";
 import Sheet, { type Snap } from "../ui/Sheet";
 import TripCard from "./trips/TripCard";
 import { Plus } from "../ui/bits";
+import { conquest } from "../lib/stats";
+import { Bar } from "./Conquest";
 
 type Props = {
   code: string;
@@ -21,6 +23,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
   if (!r) return null;
   const list = trips.filter((t) => t.status === "confirmed" && t.places.some((p) => p.regionPath.includes(code)));
   const cap = regionCaption(code);
+  const cq = code === "KR" || /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   return (
     <Sheet
       snap={snap}
@@ -41,6 +44,12 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
         </div>
       }
     >
+      {cq && (
+        <button className="rs-conq dock-stats-btn" onClick={() => go({ conq: true })}>
+          <span>{code === "KR" ? "전국 시군구" : `${r.name} 시군구`} {cq.total}곳 중 <b>{cq.got}곳</b></span>
+          <span style={{ width: 90 }}><Bar got={cq.got} total={cq.total} /></span>
+        </button>
+      )}
       <div style={{ display: "flex", gap: 8, margin: "4px 0 10px" }}>
         <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
