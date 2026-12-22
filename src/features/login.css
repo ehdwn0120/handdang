@@ -9,3 +9,5 @@
 .login { grid-template-rows: 1fr auto; }
 .login-card { align-self: center; justify-self: center; }
 .login-install { max-width: 380px; text-align: center; font-size: 13px; line-height: 1.5; margin: 16px auto 0; }
+
+.login-guide { display: block; text-align: center; margin-top: 16px; font-size: 15px; color: var(--link); }

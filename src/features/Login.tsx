@@ -118,6 +118,7 @@ export default function Login() {
           <button className="link-btn" onClick={() => setGuide(true)}>방법 보기</button>
         </p>
       )}
+      <a className="login-guide" href="./guide/index.html">처음이세요? 사용 가이드 보기</a>
       {guide && mode && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
     </main>
   );
