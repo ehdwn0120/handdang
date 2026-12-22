@@ -6,7 +6,7 @@ import { addPhotos, computeVisits, deleteTrip, markVisited, removePhoto } from "
 import { useStamps } from "../../lib/store";
 import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
-import { go } from "../../lib/router";
+import { back, go, useRoute } from "../../lib/router";
 import { regionCaption } from "../../geo/regions";
 import { Back, Edit, Pin, Trash } from "../../ui/bits";
 import YouTube from "./YouTube";
@@ -16,7 +16,7 @@ import { mapLinks } from "../../lib/poi";
 
 export default function TripDetail({ trip, all }: { trip: TripFull | undefined; all: TripFull[] }) {
   const pushStamp = useStamps((s) => s.push);
-  const [lb, setLb] = useState<number | null>(null);
+  const pop = useRoute().pop;
   const [editPhotos, setEditPhotos] = useState(false);
   if (!trip) return null;
   const videos = trip.media.filter((m) => m.kind === "youtube" && m.youtubeId);
@@ -26,7 +26,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
     <article className="page paper" aria-label={trip.title}>
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
+          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
           <div style={{ display: "flex" }}>
             <button className="icon-btn" aria-label="수정" onClick={() => go({ edit: trip.id, trip: null }, { replace: true })}><Edit size={20} /></button>
             <button
@@ -35,7 +35,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
               onClick={async () => {
                 if (!(await ask({ title: `'${trip.title}' 기록을 지울까요?`, message: "사진과 메모도 함께 지워져요.", ok: "지우기", danger: true }))) return;
                 await deleteTrip(trip.id);
-                history.back();
+                back();
               }}
             ><Trash size={20} /></button>
           </div>
@@ -95,12 +95,12 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
         <div className="ph-grid">
           <PhotoStrip
             ids={photos.map((p) => p.id)}
-            onOpen={setLb}
+            onOpen={(i) => go({ pop: `photo:${i}` })}
             onRemove={editPhotos ? async (id) => { if (await ask({ title: "이 사진을 지울까요?", ok: "지우기", danger: true })) void removePhoto(id); } : undefined}
           />
           <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : "사진 넣기"} />
         </div>
-        {lb != null && <Lightbox ids={photos.map((p) => p.id)} index={lb} onClose={() => setLb(null)} />}
+        {pop?.startsWith("photo:") && photos[+pop.slice(6)] && <Lightbox ids={photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
 
         {trip.memo && (
           <>
@@ -131,7 +131,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
         ))}
         <div className="place-chips">
           {trip.places.filter((p) => !p.poi).map((p) => (
-            <button key={p.id} className="chip" onClick={() => go({ trip: null, region: p.regionCode })}>
+            <button key={p.id} className="chip" onClick={() => go({ trip: null, recap: null, tab: "map", region: p.regionCode })}>
               <Pin size={14} /> {p.name} <span className="muted" style={{ fontSize: 11.5 }}>{regionCaption(p.regionCode)}</span>
             </button>
           ))}

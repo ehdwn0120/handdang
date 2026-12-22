@@ -7,7 +7,7 @@ import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
-import { go } from "../lib/router";
+import { back, go, usePop } from "../lib/router";
 import { Chevron, Seal } from "../ui/bits";
 import { VERSION } from "../lib/diag";
 
@@ -37,7 +37,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const [invite, setInvite] = useState<{ url: string; newFamily: boolean } | null>(null);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
-  const [guide, setGuide] = useState(false);
+  const guide = usePop("install");
 
   async function kick(n: { id: string; name: string }) {
     if (!(await ask({ title: `'${n.name}' 님을 내보낼까요?`, message: "이제 우리 가족 기록을 볼 수 없어요. 그동안 쓴 기록은 가족에 남아요.", ok: "내보내기", danger: true }))) return;
@@ -91,7 +91,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           <button className="sync-alert" onClick={() => void syncNow()}><b>기록을 맞추지 못했어요</b><br />{sync.error} · 눌러서 다시 하기</button>
         )}
 
-        {guide && mode && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
+        {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
 
         <section className="card set-card">
           <h3>나</h3>
@@ -144,7 +144,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             <span className="set-l">밝기</span>
             <Seg value={theme} onPick={setTheme} items={[["system", "자동"], ["light", "밝게"], ["dark", "어둡게"]]} />
           </div>
-          {mode && <Row label="홈 화면에 설치" sub="앱처럼 열고 인터넷 없이도 볼 수 있어요" onClick={() => (mode === "android" ? void promptInstall() : setGuide(true))} />}
+          {mode && <Row label="홈 화면에 설치" sub="앱처럼 열고 인터넷 없이도 볼 수 있어요" onClick={() => (mode === "android" ? void promptInstall() : guide.open())} />}
         </section>
 
         <section className="card set-card">

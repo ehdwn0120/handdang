@@ -7,7 +7,7 @@ import { dayOf } from "../../lib/photo";
 import { fmtRange } from "../../lib/store";
 import { emptyDraft, nextWeekend, today, usePrefs, useDraft, useStamps } from "../../lib/store";
 import DatePick from "../DatePick";
-import { go } from "../../lib/router";
+import { back, go, useRoute } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
 import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
 import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
@@ -27,7 +27,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [ytMsg, setYtMsg] = useState<string | null>(null);
   const [blog, setBlog] = useState("");
   const [blogMsg, setBlogMsg] = useState<string | null>(null);
-  const [tagText, setTagText] = useState("");
+  const [tagText, setTagText] = useState(() => (draft?.tags ?? []).map((x) => `#${x}`).join(" "));
   const [saving, setSaving] = useState(false);
   const [hits, setHits] = useState<PoiHit[]>([]);
   const [hitsBusy, setHitsBusy] = useState(false);
@@ -35,7 +35,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [placeMsg, setPlaceMsg] = useState<string | null>(null);
   const [photoRegions, setPhotoRegions] = useState<string[]>([]); // 사진 GPS로 찾은 지역 (제안)
   const [photoDays, setPhotoDays] = useState<[string, string] | null>(null);
-  const [lb, setLb] = useState<number | null>(null);
+  const pop = useRoute().pop;
 
   const [citiesReady, setCitiesReady] = useState(false);
   useEffect(() => { preloadKakao(); loadCities().then(() => setCitiesReady(true)); }, []);
@@ -234,8 +234,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     if (!draft) return;
     setSaving(true);
     const before = computeVisits(trips);
-    const tags = tagText.split(/[\s,#]+/).map((s) => s.trim()).filter(Boolean);
-    const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), tags, author: author || "" });
+    const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), author: author || "" });
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
     const fresh = [...new Set(allCodes)].filter((c) => !before.has(c));
     if (fresh.length && !isPlan) pushStamp(fresh);
@@ -247,11 +246,6 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     void id;
   }
 
-  const cancel = () => {
-    void dropDraftBlobs(draft.photos.map((p) => p.id));
-    setDraft(null);
-    history.back();
-  };
   const suggestRegions = photoRegions.filter((c) => !allCodes.includes(c));
   const daysDiffer = photoDays && (photoDays[0] !== draft.startDate || (photoDays[1] !== photoDays[0] ? photoDays[1] : null) !== draft.endDate);
 
@@ -259,7 +253,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     <div className="page paper form-page" hidden={hidden} aria-label="기록 추가">
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" onClick={cancel} aria-label="닫기"><Back /></button>
+          <button className="icon-btn" onClick={back} aria-label="닫기"><Back /></button>
           <strong>{isPlan ? (draft.id ? "계획 수정" : "가고 싶은 곳") : draft.id ? "기록 수정" : "새 기록"}</strong>
           <span style={{ width: 44 }} />
         </div>
@@ -465,7 +459,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           <div className="ph-grid">
             <PhotoStrip
               ids={draft.photos.map((p) => p.id)}
-              onOpen={setLb}
+              onOpen={(i) => go({ pop: `photo:${i}` })}
               onRemove={(id) => { patch({ photos: draft.photos.filter((p) => p.id !== id) }); void dropDraftBlobs([id]); }}
             />
             <PhotoPick onAdd={addPhotos} />
@@ -478,7 +472,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
             </div>
           )}
         </div>
-        {lb != null && <Lightbox ids={draft.photos.map((p) => p.id)} index={lb} onClose={() => setLb(null)} />}
+        {pop?.startsWith("photo:") && draft.photos[+pop.slice(6)] && <Lightbox ids={draft.photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
 
         <label className="field" style={{ marginTop: 18 }}>
           <span>메모</span>
@@ -487,7 +481,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 
         <label className="field" style={{ marginTop: 18 }}>
           <span>태그</span>
-          <input className="input" value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="#먹방 #바다" />
+          <input className="input" value={tagText} onChange={(e) => { setTagText(e.target.value); patch({ tags: e.target.value.split(/[\s,#]+/).filter(Boolean) }); }} placeholder="#먹방 #바다" />
         </label>
       </div>
 

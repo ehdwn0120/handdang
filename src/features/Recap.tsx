@@ -1,10 +1,10 @@
 // 연말 결산: 그 해 여행을 숫자·처음 간 곳·월별 막대·사진으로. 공유용 이미지는 캔버스로 직접 그림
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { db } from "../data/db";
 import { fetchThumb } from "../sync/sync";
 import { recapOf, type Recap } from "../lib/stats";
-import { go } from "../lib/router";
+import { back, go, usePop } from "../lib/router";
 import { Back, X } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
 import TripCard from "./trips/TripCard";
@@ -13,6 +13,8 @@ import "./extras.css";
 export default function RecapPage({ year, trips }: { year: number; trips: TripFull[] }) {
   const r = useMemo(() => recapOf(trips, year), [trips, year]);
   const [img, setImg] = useState<{ url: string; file: File } | null>(null);
+  const share = usePop("share");
+  useEffect(() => () => { if (img) URL.revokeObjectURL(img.url); }, [img]);
   const [busy, setBusy] = useState(false);
   const max = Math.max(1, ...r.months);
   const make = async () => {
@@ -20,13 +22,14 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
     try {
       const blob = await drawRecap(r);
       setImg({ url: URL.createObjectURL(blob), file: new File([blob], `kimgane-${year}.png`, { type: "image/png" }) });
+      share.open();
     } finally { setBusy(false); }
   };
   return (
     <main className="page paper recap-page" aria-label={`${year}년 결산`}>
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
+          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
           <span className="recap-years">
             <button className="icon-btn" aria-label="이전 해" onClick={() => go({ recap: String(year - 1) }, { replace: true })}>‹</button>
             <b>{year}년 결산</b>
@@ -69,7 +72,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
           </>
         )}
       </div>
-      {img && <ShareSheet img={img} onClose={() => { URL.revokeObjectURL(img.url); setImg(null); }} />}
+      {share.on && img && <ShareSheet img={img} onClose={back} />}
     </main>
   );
 }

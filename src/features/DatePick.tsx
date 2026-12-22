@@ -1,6 +1,7 @@
 // 날짜 고르기 (숙박 앱 방식): 한 줄 요약 → 누르면 아래에서 달력. 첫 탭 = 가는 날, 둘째 탭 = 오는 날
 //  past = 다녀온 곳 기록: 오늘까지만, 위에서 연도를 골라 옛날 여행도 바로
 import { useEffect, useRef, useState } from "react";
+import { back, usePop } from "../lib/router";
 import { nextWeekend } from "../lib/store";
 import "./recommend.css";
 
@@ -21,18 +22,18 @@ const FIRST_YEAR = 1990;
 type Props = { value: [string, string]; onChange: (v: [string, string]) => void; past?: boolean };
 
 export default function DatePick({ value, onChange, past }: Props) {
-  const [open, setOpen] = useState(false);
+  const cal = usePop("dates");
   const n = nightsOf(value[0], value[1]);
   return (
     <>
-      <button type="button" className="dp-bar" onClick={() => setOpen(true)} aria-label="날짜 바꾸기">
+      <button type="button" className="dp-bar" onClick={cal.open} aria-label="날짜 바꾸기">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
         <b>{label(value[0])}{n > 0 && ` – ${label(value[1])}`}</b>
         <span className="dp-stay">{stay(n)}</span>
       </button>
-      {open && <Calendar value={value} past={!!past} onDone={(v) => { onChange(v); setOpen(false); }} onClose={() => setOpen(false)} />}
+      {cal.on && <Calendar value={value} past={!!past} onDone={(v) => { onChange(v); back(); }} onClose={back} />}
     </>
   );
 }

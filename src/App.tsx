@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MapView, { countryColor, STEP_OPACITY } from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex, pathOf } from "./geo/regions";
-import { go, useRoute } from "./lib/router";
+import { go, leavePick, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, CountUp, Gear, MapIcon, Plus, Seal } from "./ui/bits";
 import type { Snap } from "./ui/Sheet";
@@ -95,14 +95,21 @@ function Main() {
   const region = route.region && getRegion(route.region) ? route.region : null;
   const picking = route.pick && !!draft;
   const formOpen = !!route.edit;
-  // 기록 화면을 휴대폰 '뒤로'로 닫아도 쓰던 초안은 버림 (안 그러면 다음 새 기록에 이전 장소가 남음)
+  // 기록 화면을 '뒤로'로 닫으면 쓰던 초안은 버림 (안 그러면 다음 새 기록에 이전 장소가 남음). 고친 게 있으면 먼저 물어봄
+  const lastEdit = useRef(route.edit);
   useEffect(() => {
-    if (route.edit) return;
-    const d = useDraft.getState().draft;
+    if (route.edit) { lastEdit.current = route.edit; return; }
+    const { draft: d, base, setDraft } = useDraft.getState();
     if (!d) return;
-    void dropDraftBlobs(d.photos.map((p) => p.id));
-    useDraft.getState().setDraft(null);
+    const drop = () => { void dropDraftBlobs(d.photos.map((p) => p.id)); setDraft(null); };
+    if (JSON.stringify(d) === base) return drop();
+    void ask({ title: "쓰던 내용을 버릴까요?", message: "아직 저장하지 않았어요.", ok: "버리기", no: "계속 쓰기", danger: true })
+      .then((yes) => (yes ? drop() : go({ edit: lastEdit.current })));
   }, [route.edit]);
+  // '앞으로' 가서 이미 끝난 여러 곳 고르기나 지운 기록에 닿으면 빈 화면 대신 바탕 화면으로
+  const gone = !!trips && !!route.trip && !trips.some((t) => t.id === route.trip);
+  useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);
+  useEffect(() => { if (route.pick && !useDraft.getState().draft) go({ pick: false, edit: null }, { replace: true }); }, [route.pick]);
   const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen && !route.rec;
   const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.conq && !route.home;
 
@@ -284,7 +291,7 @@ function PickBar({ region, selected }: { region: string | null; selected: string
             {here ? <><Check size={16} /> {r.name} 선택됨</> : <>{r.name} 통째로 선택</>}
           </button>
         )}
-        <button className="btn btn-primary btn-sm" onClick={() => go({ pick: false })}>
+        <button className="btn btn-primary btn-sm" onClick={leavePick}>
           함께 다녀옴 {selected.length > 0 && `· ${selected.length}곳`}
         </button>
       </div>

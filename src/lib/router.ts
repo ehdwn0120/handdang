@@ -12,6 +12,7 @@ export type Route = {
   recap: string | null; // 연말 결산 (연도)
   conq: boolean; // 정복 현황
   home: boolean; // 집 주소 찾기
+  pop: string | null; // 화면 위에 뜬 창 (날짜 고르기, 가게 정보, 사진 크게 보기 …)
 };
 
 function parse(hash: string): Route {
@@ -30,6 +31,7 @@ function parse(hash: string): Route {
     recap: q.get("recap"),
     conq: q.get("conq") === "1",
     home: q.get("home") === "1",
+    pop: q.get("pop"),
   };
 }
 
@@ -43,6 +45,7 @@ export function format(r: Partial<Route>): string {
   if (r.recap) q.set("recap", r.recap);
   if (r.conq) q.set("conq", "1");
   if (r.home) q.set("home", "1");
+  if (r.pop) q.set("pop", r.pop);
   const s = q.toString();
   return `#${r.region ? `/r/${encodeURIComponent(r.region)}` : "/"}${s ? `?${s}` : ""}`;
 }
@@ -62,10 +65,52 @@ export function currentRoute(): Route {
   return parse(location.hash);
 }
 
-/** 현재 경로를 바탕으로 일부만 바꿔 이동 */
+// 기록 한 칸마다 몇 번째인지(i)와 어디서 왔는지(from)를 적어 둠
+type Mark = { i?: number; from?: string };
+const mark = () => (history.state ?? {}) as Mark;
+const here = () => location.hash || "#/";
+const changed = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
+let pickFrom: number | null = null;
+
+/** 현재 경로를 바탕으로 일부만 바꿔 이동. 위에 뜬 창(pop)은 따로 말하지 않으면 닫힘
+ *  방금 있던 화면으로 가는 거면 새로 쌓지 않고 뒤로 감 (뒤로 가기가 같은 자리를 맴돌지 않게) */
 export function go(patch: Partial<Route>, opts: { replace?: boolean } = {}) {
-  const next = format({ ...currentRoute(), ...patch });
-  if (next === (location.hash || "#/")) return;
-  if (opts.replace) history.replaceState(null, "", next), window.dispatchEvent(new HashChangeEvent("hashchange"));
-  else location.hash = next;
+  const next = format({ ...currentRoute(), pop: null, ...patch });
+  if (next === here()) return;
+  const m = mark();
+  if (next === m.from) return back();
+  if (patch.pick) pickFrom = m.i ?? 0;
+  if (opts.replace) history.replaceState(m, "", next);
+  else history.pushState({ i: (m.i ?? 0) + 1, from: here() }, "", next);
+  changed();
+}
+
+let leaving = false;
+function step(n: number) {
+  if (leaving) return; // 두 번 눌러도 한 번만
+  leaving = true;
+  const end = () => { leaving = false; clearTimeout(t); window.removeEventListener("popstate", end); };
+  const t = setTimeout(end, 600);
+  window.addEventListener("popstate", end);
+  history.go(n);
+}
+
+/** 앱 안의 뒤로·닫기 버튼은 모두 이것: 휴대폰 뒤로 가기와 똑같이 한 단계 */
+export function back() {
+  if (mark().i) return step(-1);
+  // 앱 안에서 온 기록이 없으면 앱 밖으로 나가지 않게 바탕 화면으로
+  history.replaceState(mark(), "", format({ region: currentRoute().region, tab: currentRoute().tab }));
+  changed();
+}
+
+/** 지도에서 여러 곳 고르기를 끝내고, 시작했던 기록 화면으로 한 번에 */
+export function leavePick() {
+  const i = mark().i ?? 0;
+  if (pickFrom != null && i > pickFrom) step(pickFrom - i);
+  else go({ pick: false });
+}
+
+/** 화면 위에 뜨는 창 하나. 열면 뒤로 가기 한 단계가 생기고, 뒤로 가면 창만 닫힘 */
+export function usePop(name: string) {
+  return { on: useRoute().pop === name, open: () => go({ pop: name }) };
 }

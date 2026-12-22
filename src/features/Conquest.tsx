@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf } from "../geo/regions";
 import { allSgg, firstVisits, totalSgg } from "../lib/stats";
-import { go } from "../lib/router";
+import { back, go } from "../lib/router";
 import { Back } from "../ui/bits";
 import { shortSido } from "./Recommend";
 import "./extras.css";
@@ -23,7 +23,7 @@ export default function Conquest({ trips, countries }: { trips: TripFull[]; coun
     <main className="page paper recap-page" aria-label="정복 현황">
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
+          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
           <b>얼마나 가 봤을까</b>
           <span style={{ width: 44 }} />
         </div>

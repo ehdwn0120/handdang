@@ -1,5 +1,6 @@
 import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
+import { back, usePop } from "../lib/router";
 import { sendCode, verifyCode } from "../sync/auth";
 import { Seal } from "../ui/bits";
 import { installMode, isStandalone, useInstall } from "../lib/install";
@@ -18,7 +19,7 @@ export default function Login() {
   const codeRef = useRef<HTMLInputElement>(null);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
-  const [guide, setGuide] = useState(false);
+  const guide = usePop("install");
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -116,11 +117,11 @@ export default function Login() {
             : mode === "ios"
               ? "아이폰은 홈 화면에 먼저 추가한 뒤 그 아이콘에서 로그인하면 한 번으로 끝나요."
               : "홈 화면에 설치해 두면 앱처럼 열려요."}{" "}
-          <button className="link-btn" onClick={() => setGuide(true)}>방법 보기</button>
+          <button className="link-btn" onClick={() => guide.open()}>방법 보기</button>
         </p>
       )}
       <HelpButton bottom="calc(var(--safe-bottom) + 16px)" />
-      {guide && mode && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
+      {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
     </main>
   );
 }

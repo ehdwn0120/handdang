@@ -33,7 +33,9 @@ export const usePrefs = create<Prefs>()(
 export type Draft = Omit<TripInput, "author">;
 type DraftState = {
   draft: Draft | null;
-  setDraft: (d: Draft | null) => void;
+  base: string; // 처음 연 모습 (바뀐 게 있는지 견주기)
+  /** filled: 추천에서 담아 온 것처럼 이미 내용이 있는 초안 */
+  setDraft: (d: Draft | null, filled?: boolean) => void;
   patch: (p: Partial<Draft>) => void;
   toggleRegion: (code: string) => void;
 };
@@ -44,7 +46,8 @@ export const emptyDraft = (): Draft => ({
 
 export const useDraft = create<DraftState>((set) => ({
   draft: null,
-  setDraft: (draft) => set({ draft }),
+  base: "",
+  setDraft: (draft, filled) => set({ draft, base: filled ? "" : JSON.stringify(draft) }),
   patch: (p) => set((s) => ({ draft: s.draft ? { ...s.draft, ...p } : s.draft })),
   toggleRegion: (code) =>
     set((s) => {

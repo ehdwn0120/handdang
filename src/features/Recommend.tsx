@@ -5,7 +5,7 @@ import { childLayerUrl, childrenOf, getRegion, pathOf } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
-import { go } from "../lib/router";
+import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { Back, Check, Plus } from "../ui/bits";
@@ -51,8 +51,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [cafe, setCafe] = useState<Rec[] | null>(null);
   const [nopo, setNopo] = useState<Rec[] | null>(null);
   const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState<Rec | null>(null);
-  const [picking, setPicking] = useState(false); // 제목 아래 지역 이름 → 지역 바꾸기
+  const pop = useRoute().pop;
+  const picking = pop === "area" || !!pop?.startsWith("area:"); // 제목 아래 지역 이름 → 지역 바꾸기
   const [tourErr, setTourErr] = useState<string | null>(null); // 관광공사 실패 이유 (원인 찾는 동안 화면에 표시)
 
   const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
@@ -87,33 +87,36 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 상위 ${i + 1}위` }));
 
   // 관광공사 자료를 못 받으면 카카오 '관광명소' 분류로 채움 (관광공사가 되살아나면 다시 관광공사 쪽)
-  const spotsFromKakao = () => {
+  const spotsFromKakao = (ok: <T>(f: (x: T) => void) => (x: T) => void) => {
     if (!at || !hasKakao) return setSpots([]);
     searchKakaoCategory("AT4", at, radius)
-      .then((xs) => setSpots(xs.map((hit, i) => ({ hit, why: `카카오 관광명소 상위 ${i + 1}위` }))))
-      .catch(() => setSpots([]));
+      .then(ok((xs) => setSpots(xs.map((hit, i) => ({ hit, why: `카카오 관광명소 상위 ${i + 1}위` })))))
+      .catch(ok(() => setSpots([])));
   };
 
   useEffect(() => {
     if (!at) return;
+    let live = true; // 지역을 바꾼 뒤 늦게 온 이전 지역 결과는 버림
+    const ok = <T,>(f: (x: T) => void) => (x: T) => { if (live) f(x); };
     const p = { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)) };
     setSpots(null); setFood(null); setCafe(null);
     tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
-      .then((xs) => (xs.length ? setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지"))) : spotsFromKakao()))
-      .catch((e) => { console.warn("tour", e); setTourErr(String(e.message ?? e)); spotsFromKakao(); });
+      .then(ok((xs) => (xs.length ? setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지"))) : spotsFromKakao(ok))))
+      .catch(ok((e) => { console.warn("tour", e); setTourErr(String(e.message ?? e)); spotsFromKakao(ok); }));
     // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
     Promise.all([
       tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
       hasKakao ? searchKakaoCategory("FD6", at, radius).then((xs) => byTaste(kakaoRecs(xs))).catch(() => [] as Rec[]) : Promise.resolve([] as Rec[]),
-    ]).then(([a, b]) => {
+    ]).then(ok(([a, b]) => {
       const out: Rec[] = [];
       const seen = new Set<string>();
       const add = (x?: Rec) => { const n = x?.hit.name.replace(/\s/g, ""); if (x && n && !seen.has(n)) { seen.add(n); out.push(x); } };
       for (let i = 0; i < Math.max(a.length, b.length); i++) { add(a[i]); add(b[i]); }
       setFood(out);
-    });
-    if (hasKakao) searchKakaoCategory("CE7", at, radius).then((xs) => setCafe(byTaste(kakaoRecs(xs)))).catch(() => setCafe([]));
+    }));
+    if (hasKakao) searchKakaoCategory("CE7", at, radius).then(ok((xs) => setCafe(byTaste(kakaoRecs(xs))))).catch(ok(() => setCafe([])));
     else setCafe([]);
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
@@ -124,10 +127,11 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     setNopo(null);
     (async () => {
       const all: Nopo[] = await fetch("nopo.json").then((x) => x.json());
-      const here = all.filter((s) => s.r.some((c) => c.startsWith(code) || (c.length > 5 && code.startsWith(c)))).slice(0, 32);
+      const zone = /^KR-50[A-Z]$/.test(code), area = zone ? "KR-50" : code; // 제주 구역은 제주 전체에서 찾아 위치로 거름
+      const here = all.filter((s) => s.r.some((c) => c.startsWith(area) || (c.length > 5 && code.startsWith(c)))).slice(0, 32);
       const found: Rec[] = [];
       for (let i = 0; i < here.length && found.length < 5; i += 4) {
-        for (const h of await Promise.all(here.slice(i, i + 4).map(findNopo))) if (h && found.length < 5) found.push({ hit: h, badge: "백년가게", why: "30년 넘게 이어 온 백년가게" });
+        for (const h of await Promise.all(here.slice(i, i + 4).map(findNopo))) if (h && found.length < 5 && (!zone || pathOf((await locate(h.lng, h.lat, "KR").catch(() => null)) ?? "").includes(code))) found.push({ hit: h, badge: "백년가게", why: "30년 넘게 이어 온 백년가게" });
       }
       if (live) setNopo(byTaste(found));
     })().catch(() => live && setNopo([]));
@@ -138,19 +142,21 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   // 고른 날짜에 열리는 축제 (가운데서 반경+20km 안)
   useEffect(() => {
     if (!at) return;
+    let live = true;
     setFests(null);
     tour("searchFestival2", { eventStartDate: ymd(dates[0]), numOfRows: "300", arrange: "A" })
-      .then((xs) => setFests(xs
+      .then((xs) => live && setFests(xs
         .filter((t) => (t.eventstartdate ?? "") <= ymd(dates[1]) && (t.eventenddate ?? "99999999") >= ymd(dates[0]))
         .filter((t) => distM(at, { lng: Number(t.mapx), lat: Number(t.mapy) }) <= radius + 20000)
         .slice(0, 3)
         .map((t) => fromTour(t, "고른 날짜에 열리는 축제", `${t.eventstartdate?.slice(4, 6)}.${t.eventstartdate?.slice(6)}–${t.eventenddate?.slice(4, 6)}.${t.eventenddate?.slice(6)}`))))
-      .catch((e) => { setTourErr(String(e.message ?? e)); setFests([]); });
+      .catch((e) => { if (live) { setTourErr(String(e.message ?? e)); setFests([]); } });
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, dates[0], dates[1]]);
 
   if (r && isCountry) return <PickSido />;
-  if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} onClose={() => setPicking(false)} />;
+  if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} over />;
   if (!r || !at) return null;
 
   const toggle = (h: PoiHit) => setCart((c) => {
@@ -166,9 +172,12 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       const rc = await locate(h.lng, h.lat, "KR").catch(() => null);
       pois.push({ name: h.name, regionCode: rc ?? code, lat: h.lat, lng: h.lng, poi: h.poi });
     }
-    useDraft.getState().setDraft({ ...emptyDraft(), status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois });
+    useDraft.getState().setDraft({ ...emptyDraft(), status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
     go({ rec: false, edit: "plan" }, { replace: true });
   }
+
+  // 지금 이 지역 목록에 있는 가게만 열림 (다른 지역 가게가 남지 않게)
+  const open = pop?.startsWith("place:") ? [fests, spots, nopo, food, cafe].flatMap((l) => l ?? []).find((x) => `place:${key(x.hit)}` === pop) : undefined;
 
   const more = (term: string) => `https://map.kakao.com/?q=${encodeURIComponent(`${r.name} ${term}`)}`;
   const section = (title: string, list: Rec[] | null, moreTerm?: string, hideEmpty = true) => {
@@ -181,7 +190,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         </div>
         {!list ? <p className="muted rec-wait">찾는 중…</p> : list.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.{tourErr && <><br /><small>관광공사 응답: {tourErr}</small></>}</p> : (
           <div className="rec-row">
-            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x.hit)} onOpen={() => setOpen(x)} />)}
+            {list.slice(0, 5).map((x) => <Card key={key(x.hit)} rec={x} on={cart.has(key(x.hit))} been={wasHere(x.hit)} from={at} onToggle={() => toggle(x.hit)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
           </div>
         )}
       </section>
@@ -192,8 +201,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     <main className="page paper rec-page" aria-label={`${r.name} 추천`}>
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" onClick={() => history.back()} aria-label="뒤로"><Back /></button>
-          <button className="rec-title rec-title-btn" onClick={() => setPicking(true)} aria-label="지역 바꾸기"><strong>어디 갈래요?</strong><span>{placeLabel(r.code)} ▾</span></button>
+          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
+          <button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><strong>어디 갈래요?</strong><span>{placeLabel(r.code)} ▾</span></button>
           <span style={{ width: 44 }} />
         </div>
         <DatePick value={dates} onChange={setDates} />
@@ -212,7 +221,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           {cart.size ? `담은 곳 ${cart.size}곳으로 계획 만들기` : "계획에 담기"}
         </button>
       </div>
-      {open && <PlaceSheet rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open.hit)} onClose={() => setOpen(null)} />}
+      {open && <PlaceSheet key={key(open.hit)} rec={open} from={at} been={wasHere(open.hit)} on={cart.has(key(open.hit))} onToggle={() => toggle(open.hit)} onClose={back} />}
     </main>
   );
 }
@@ -254,17 +263,17 @@ function placeLabel(code: string) {
 }
 
 /** 지역 고르기: 시도 → 구·시·군 (고를 게 2곳 이하면 바로 시도 추천)
- *  onClose 가 있으면 추천 화면 위에 덮어 쓰는 "지역 바꾸기" */
-function PickSido({ from, onClose }: { from?: string | null; onClose?: () => void }) {
-  const [sido, setSido] = useState<string | null>(from ?? null);
+ *  over 면 추천 화면 위에 덮어 쓰는 "지역 바꾸기". 어느 시도를 보는지는 주소(pop=area:시도)에 있어서 뒤로 가면 시도 목록 */
+function PickSido({ from, over }: { from?: string | null; over?: boolean }) {
+  const pop = useRoute().pop;
+  const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
-  const pick = (c: string) => { onClose?.(); go({ region: c }, { replace: !!onClose }); };
-  const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : setSido(c));
-  const back = () => (sido && !from ? setSido(null) : onClose ? onClose() : history.back());
+  const pick = (c: string) => go({ region: c }, { replace: over });
+  const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : go({ pop: `area:${c}` }));
   const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
   return (
-    <main className={`page paper rec-page${onClose ? " rec-pick-over" : ""}`} aria-label="어디 갈래요?">
+    <main className={`page paper rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈래요?">
       <div className="page-inner">
         <div className="page-bar">
           <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
@@ -285,7 +294,7 @@ function PickSido({ from, onClose }: { from?: string | null; onClose?: () => voi
             <div className="sido-grid">
               {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}</button>)}
             </div>
-            {from && <button className="btn sido-other" onClick={() => setSido(null)}>다른 시·도 고르기</button>}
+            {from && <button className="btn sido-other" onClick={() => go({ pop: "area:" })}>다른 시·도 고르기</button>}
           </>
         )}
       </div>

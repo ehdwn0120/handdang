@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { installMode, isIOS, promptInstall, useInstall } from "../lib/install";
 import { Seal, X } from "../ui/bits";
-import { useRoute } from "../lib/router";
+import { back, usePop, useRoute } from "../lib/router";
 import { usePrefs } from "../lib/store";
 import "./install.css";
 
@@ -11,7 +11,7 @@ const DISMISS = "kimgane-install-dismissed";
 export default function InstallPrompt() {
   const { evt, installed } = useInstall();
   const [hidden, setHidden] = useState(() => localStorage.getItem(DISMISS) === "1");
-  const [guide, setGuide] = useState(false);
+  const guide = usePop("howto");
   const mode = installMode(evt, installed);
   const route = useRoute();
   const author = usePrefs((s) => s.author);
@@ -28,13 +28,13 @@ export default function InstallPrompt() {
             <b>홈 화면에 놓고 앱처럼 쓰기</b>
             <span className="muted">{mode === "inapp" ? "카카오톡 안에서는 설치가 안 돼요" : "주소창 없이 바로 열려요"}</span>
           </div>
-          <button className="btn btn-sm btn-primary" onClick={() => (mode === "android" ? void promptInstall() : setGuide(true))}>
+          <button className="btn btn-sm btn-primary" onClick={() => (mode === "android" ? void promptInstall() : guide.open())}>
             {mode === "android" ? "설치" : "방법"}
           </button>
           <button className="icon-btn" aria-label="안내 닫기" onClick={close}><X size={18} /></button>
         </div>
       )}
-      {guide && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
+      {guide.on && <InstallGuide mode={mode} onClose={back} />}
     </>
   );
 }

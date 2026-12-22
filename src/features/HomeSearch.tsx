@@ -1,3 +1,4 @@
+import { back } from "../lib/router";
 import { useEffect, useState } from "react";
 import { usePrefs } from "../lib/store";
 import { getHere } from "../lib/here";
@@ -23,7 +24,7 @@ export default function HomeSearch() {
     return () => { off = true; clearTimeout(t); };
   }, [q]);
 
-  const save = (a: Addr) => { setHome({ lat: a.lat, lng: a.lng, addr: a.name || a.address }); toast("집으로 저장했어요"); history.back(); };
+  const save = (a: Addr) => { setHome({ lat: a.lat, lng: a.lng, addr: a.name || a.address }); toast("집으로 저장했어요"); back(); };
   async function useHere() {
     setBusy(true); setMsg(null);
     const p = await getHere();
@@ -39,7 +40,7 @@ export default function HomeSearch() {
     <main className="page paper home-page">
       <div className="page-inner">
         <div className="page-bar">
-          <button className="icon-btn" aria-label="뒤로" onClick={() => history.back()}><Back /></button>
+          <button className="icon-btn" aria-label="뒤로" onClick={back}><Back /></button>
         </div>
         <h1 className="page-title">집이 어디예요?</h1>
         <p className="muted home-sub">길 안내의 출발지로 써요. 이 폰에만 저장돼요.</p>
