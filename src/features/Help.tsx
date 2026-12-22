@@ -1,0 +1,64 @@
+import { useEffect, useRef, useState } from "react";
+
+const EMAIL = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
+const KAKAO = import.meta.env.VITE_CONTACT_KAKAO as string | undefined;
+const CARDS = Array.from({ length: 20 }, (_, i) => `./guide/cards/${String(i + 1).padStart(2, "0")}.jpg`);
+const SEEN = "kimgane-tutorial";
+
+/** 오른쪽 아래 ? 버튼: 가이드 보기 · 이메일 문의 · 오픈채팅 문의 */
+export function HelpButton({ bottom }: { bottom: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {open && <div className="help-dim" onClick={() => setOpen(false)} />}
+      <div className="help" style={{ bottom }}>
+        {open && (
+          <div className="help-menu card" role="menu">
+            <a role="menuitem" href="./guide/index.html">📖 가이드 보기</a>
+            {EMAIL && <a role="menuitem" href={`mailto:${EMAIL}?subject=${encodeURIComponent("여행 지도 문의")}`}>✉️ 이메일로 문의</a>}
+            {KAKAO && <a role="menuitem" href={KAKAO} target="_blank" rel="noopener">💬 카카오톡으로 문의</a>}
+          </div>
+        )}
+        <button className="help-btn" aria-label={open ? "도움말 닫기" : "도움말"} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "✕" : "?"}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** 로그인 후 한 번 보여 주는 카드 튜토리얼 */
+export function Tutorial() {
+  const [show, setShow] = useState(() => !localStorage.getItem(SEEN));
+  const [i, setI] = useState(0);
+  const strip = useRef<HTMLDivElement>(null);
+  const done = () => { localStorage.setItem(SEEN, "1"); setShow(false); };
+  const to = (n: number) => strip.current?.scrollTo({ left: n * strip.current.clientWidth, behavior: "smooth" });
+  useEffect(() => {
+    const el = strip.current; if (!el) return;
+    const on = () => setI(Math.round(el.scrollLeft / el.clientWidth));
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, [show]);
+  if (!show) return null;
+  const last = i === CARDS.length - 1;
+  return (
+    <div className="tut" role="dialog" aria-label="사용 안내">
+      <div className="tut-top">
+        <span>{i + 1} / {CARDS.length}</span>
+        <button className="link-btn" onClick={done}>건너뛰기</button>
+      </div>
+      <div className="tut-strip" ref={strip}>
+        {CARDS.map((src, k) => (
+          <div className="tut-slide" key={src}>
+            <img src={src} alt={`안내 ${k + 1}`} loading={k < 2 ? "eager" : "lazy"} />
+          </div>
+        ))}
+      </div>
+      <div className="tut-foot">
+        <button className="btn" disabled={i === 0} onClick={() => to(i - 1)}>이전</button>
+        <button className="btn btn-primary" onClick={() => (last ? done() : to(i + 1))}>{last ? "시작하기" : "다음"}</button>
+      </div>
+    </div>
+  );
+}

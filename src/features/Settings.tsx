@@ -57,15 +57,6 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>설정</h1></div>
 
         <section className="card set-card">
-          <h3>사용 가이드</h3>
-          <p className="muted">설치부터 기록, 가족 초대까지 화면 사진으로 알려 드려요.</p>
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-            <a className="btn btn-primary" href="./guide/index.html">가이드 보기</a>
-            <a className="btn" href="./guide/guide.pdf" download="여행지도-사용가이드.pdf">PDF로 받기</a>
-          </div>
-        </section>
-
-        <section className="card set-card">
           <h3>동기화</h3>
           {!hasSupabase ? (
             <p className="muted">서버가 아직 연결되지 않아 이 기기에만 저장돼요.</p>

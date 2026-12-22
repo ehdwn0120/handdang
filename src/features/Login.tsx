@@ -1,3 +1,4 @@
+import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { sendCode, verifyCode } from "../sync/auth";
 import { Seal } from "../ui/bits";
@@ -118,7 +119,7 @@ export default function Login() {
           <button className="link-btn" onClick={() => setGuide(true)}>방법 보기</button>
         </p>
       )}
-      <a className="login-guide" href="./guide/index.html">처음이세요? 사용 가이드 보기</a>
+      <HelpButton bottom="calc(var(--safe-bottom) + 16px)" />
       {guide && mode && <InstallGuide mode={mode} onClose={() => setGuide(false)} />}
     </main>
   );

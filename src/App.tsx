@@ -15,6 +15,7 @@ import RecapPage from "./features/Recap";
 import Conquest from "./features/Conquest";
 import Nudge from "./features/Nudge";
 import Settings from "./features/Settings";
+import { HelpButton, Tutorial } from "./features/Help";
 import StampOverlay from "./features/StampOverlay";
 import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
@@ -215,6 +216,11 @@ function Main() {
           <Tab on={route.tab === "settings"} onClick={() => go({ tab: "settings" })} icon={<Gear />} label="설정" />
         </nav>
       )}
+
+      {showTabs && !picking && !showSheet && (
+        <HelpButton key={route.tab} bottom={route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 76px)"} />
+      )}
+      {author && <Tutorial />}
 
       {stamps.map((s) => <StampOverlay key={s.id} id={s.id} codes={s.codes} />)}
     </div>
