@@ -1,4 +1,5 @@
 import { blogAuthor, blogSite } from "../../lib/blog";
+import { ask } from "../../lib/Dialog";
 import type { TripFull } from "../../data/repo";
 import { useState } from "react";
 import { addPhotos, computeVisits, deleteTrip, markVisited, removePhoto } from "../../data/repo";
@@ -32,7 +33,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
               className="icon-btn"
               aria-label="삭제"
               onClick={async () => {
-                if (!confirm(`'${trip.title}' 기록을 지울까요?`)) return;
+                if (!(await ask({ title: `'${trip.title}' 기록을 지울까요?`, message: "사진과 메모도 함께 지워져요.", ok: "지우기", danger: true }))) return;
                 await deleteTrip(trip.id);
                 history.back();
               }}
@@ -95,7 +96,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
           <PhotoStrip
             ids={photos.map((p) => p.id)}
             onOpen={setLb}
-            onRemove={editPhotos ? (id) => { if (confirm("이 사진을 지울까요?")) void removePhoto(id); } : undefined}
+            onRemove={editPhotos ? async (id) => { if (await ask({ title: "이 사진을 지울까요?", ok: "지우기", danger: true })) void removePhoto(id); } : undefined}
           />
           <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : "사진 넣기"} />
         </div>

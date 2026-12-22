@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ask, toast } from "../lib/Dialog";
 import { useSession, signOut } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
 import { deleteAccount, familyNames, makeInvite, migratePhotos, photoUsage, saveMyName, syncNow, useMe, useSync, type Usage } from "../sync/sync";
@@ -48,9 +49,9 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
   async function remove(action: "delete_me" | "delete_family") {
     const what = action === "delete_me" ? "내 계정을" : "가족 전체 기록과 사진, 가족 구성원을";
-    if (!confirm(`${what} 지울까요? 되돌릴 수 없어요.`)) return;
-    if (!confirm("정말 지울까요? 먼저 '백업 → 내보내기'로 저장해 두는 걸 권해요.")) return;
-    try { await deleteAccount(action); } catch (x) { setFamMsg((x as Error).message); alert((x as Error).message); }
+    if (!(await ask({ title: `${what} 지울까요?`, message: "되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
+    if (!(await ask({ title: "정말 지울까요?", message: "먼저 '백업 → 내보내기'로 저장해 두는 걸 권해요.", ok: "그래도 지우기", danger: true }))) return;
+    try { await deleteAccount(action); } catch (x) { setFamMsg((x as Error).message); toast((x as Error).message); }
   }
 
   async function doExport() {
@@ -94,7 +95,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <button className="btn" onClick={() => void syncNow()} disabled={sync.phase === "syncing"}>지금 맞추기</button>
                 <span className="muted" style={{ fontSize: 13, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{session?.user.email}</span>
-                <button className="link-btn" onClick={() => { if (confirm("로그아웃할까요? 이 기기의 기록은 그대로 남아요.")) void signOut(); }}>로그아웃</button>
+                <button className="link-btn" onClick={async () => { if (await ask({ title: "로그아웃할까요?", message: "이 기기의 기록은 그대로 남아요.", ok: "로그아웃" })) void signOut(); }}>로그아웃</button>
               </div>
             </>
           )}
@@ -224,7 +225,7 @@ async function share(url: string) {
   const text = "김가네 대동여지도에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
   if (navigator.share) { await navigator.share({ title: "가족 지도 초대", text, url }).catch(() => {}); return; }
   await navigator.clipboard?.writeText(url).catch(() => {});
-  alert("링크를 복사했어요. 카톡에 붙여 넣어 보내 주세요.");
+  toast("링크를 복사했어요. 카톡에 붙여 넣으세요.");
 }
 
 function syncLabel(phase: string, pending: number, last: number | null) {

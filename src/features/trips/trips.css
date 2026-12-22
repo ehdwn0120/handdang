@@ -17,8 +17,9 @@
 }
 .page.under-tabs { z-index: 15; padding-bottom: calc(var(--tabbar-h) + 24px); animation: none; }
 @keyframes page-in { from { transform: translateY(24px); opacity: 0; } }
-.page-inner { max-width: 640px; margin: 0 auto; }
-.page-bar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; position: sticky; top: calc(-1 * var(--safe-top) - 8px); z-index: 2; }
+.page-inner { max-width: 640px; margin: 0 auto; background: inherit; }
+.page-bar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; position: sticky; top: -8px; z-index: 2; background: inherit; }
+.page-bar::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--safe-top)) 0 0; background: inherit; } /* 내용이 제목 뒤로 비치지 않게 (노치 자리까지) */
 .page-title { font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.3px; }
 .page-meta { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .section-label { font-size: 12px; letter-spacing: 1.5px; color: var(--ink-2); font-weight: 700; margin: 26px 0 10px; }

@@ -79,3 +79,16 @@
 .tut-foot .btn { min-height: 52px; font-size: 17px; }
 /* 설치 안내 띠가 떠 있으면 ?를 그 위로 */
 body:has(.install-card) .help { bottom: calc(var(--tabbar-h) + 178px) !important; }
+
+/* 확인 시트 · 알림 */
+.dlg-dim { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.42); display: flex; align-items: flex-end; justify-content: center; animation: dlg-fade .15s; }
+.dlg { outline: none; width: 100%; max-width: 480px; background: var(--card); border-radius: 24px 24px 0 0; padding: 28px 20px calc(16px + var(--safe-bottom)); animation: dlg-up .22s cubic-bezier(.2,.8,.2,1); }
+.dlg h3 { margin: 0 4px; font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.4; word-break: keep-all; }
+.dlg p { margin: 8px 4px 0; font-size: 15.5px; color: var(--ink-2); line-height: 1.55; word-break: keep-all; }
+.dlg-btns { display: flex; gap: 8px; margin-top: 24px; }
+.dlg-btns .btn { flex: 1; min-height: 54px; font-size: 16.5px; font-weight: 600; }
+.btn-danger { background: var(--seal); color: #fff; }
+.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 24px); transform: translateX(-50%); z-index: 1001; width: max-content; background: var(--ink); color: var(--card); padding: 13px 18px; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.2); word-break: keep-all; border-radius: 14px; font-size: 15px; max-width: calc(100% - 40px); text-align: center; animation: dlg-fade .2s; }
+@keyframes dlg-up { from { transform: translateY(100%); } }
+@keyframes dlg-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dlg, .dlg-dim, .toast { animation: none; } }

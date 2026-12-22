@@ -1,5 +1,6 @@
 // 지도 위 작은 카드: 날짜 지난 계획 → "다녀오셨어요?" / 없으면 N년 전 오늘
 import { useState } from "react";
+import { ask } from "../lib/Dialog";
 import { deleteTrip, markVisited, type TripFull } from "../data/repo";
 import { duePlans, memoryOf } from "../lib/stats";
 import { fmtRange, today } from "../lib/store";
@@ -30,7 +31,7 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
           <div className="nudge-btns">
             <button className="btn btn-primary btn-sm" onClick={async () => { await markVisited(plan.id); go({ edit: plan.id }); }}>기록으로 남기기</button>
             <button className="btn btn-sm" onClick={later}>다음에</button>
-            <button className="btn btn-sm nudge-no" onClick={() => { if (confirm(`'${plan.title}' 계획을 지울까요?`)) void deleteTrip(plan.id); }}>안 갔어요</button>
+            <button className="btn btn-sm nudge-no" onClick={async () => { if (await ask({ title: `'${plan.title}' 계획을 지울까요?`, ok: "지우기", danger: true })) void deleteTrip(plan.id); }}>안 갔어요</button>
           </div>
         </div>
       </div>
