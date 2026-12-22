@@ -218,33 +218,42 @@ async function pull() {
 }
 
 // ───────── 사진 ─────────
-// 새 사진은 "가족ID/사진ID.webp"(또는 .jpg), 옛 사진은 "사진ID.jpg". 썸네일은 확장자 앞에 _t
+// 새 사진은 Cloudflare R2: storagePath "r2:가족ID/사진ID.webp". 옛 사진은 Supabase Storage "가족ID/사진ID.webp" 또는 "사진ID.jpg".
+// 썸네일은 확장자 앞에 _t. R2 주소는 서버 함수 photo가 10분짜리로 만들어 줌(키는 서버에만).
 const thumbOf = (p: string) => p.replace(/(\.\w+)$/, "_t$1");
+const R2 = "r2:";
 async function pathOf(mediaId: string) {
   return (await db.media.get(mediaId))?.storagePath || `${mediaId}.jpg`;
+}
+
+async function photoFn(op: "put" | "get", keys: string[]): Promise<Record<string, string>> {
+  const { data, error } = await supabase!.functions.invoke("photo", { body: { op, keys } });
+  if (error || !data?.urls) throw new Error(`사진 주소 받기 실패: ${error?.message ?? data?.error ?? ""}`);
+  return data.urls;
 }
 
 async function uploadPhotos() {
   const pending: PhotoBlob[] = await db.blobs.where("uploaded").equals(0).toArray();
   const fam = useMe.getState().me?.family_id;
+  if (!fam) return;
   for (const b of pending) {
     const m = await db.media.get(b.id);
     if (!m) continue; // 저장 안 한 초안 사진
     if (m.deletedAt) { await db.blobs.delete(b.id); continue; }
     const type = (b.full ?? b.thumb).type || "image/jpeg";
-    let path = m.storagePath || `${b.id}.jpg`;
-    if (fam && !path.includes("/")) {
-      path = `${fam}/${b.id}.${type === "image/webp" ? "webp" : "jpg"}`;
+    let path = m.storagePath || "";
+    if (!path.startsWith(R2)) { // 아직 서버에 없는 사진 → R2로
+      path = `${R2}${fam}/${b.id}.${type === "image/webp" ? "webp" : "jpg"}`;
       await db.media.update(b.id, { storagePath: path, updatedAt: Date.now() }); // 바로 다음 push에서 올라감
     }
-    const store = supabase!.storage.from("photos");
-    const opts = { contentType: type, upsert: true, cacheControl: "31536000" };
-    if (b.full) {
-      const r = await store.upload(path, b.full, opts);
-      if (r.error) throw new Error(`사진 올리기 실패: ${r.error.message}`);
-    }
-    const r2 = await store.upload(thumbOf(path), b.thumb, opts);
-    if (r2.error) throw new Error(`사진 올리기 실패: ${r2.error.message}`);
+    const key = path.slice(R2.length);
+    const urls = await photoFn("put", b.full ? [key, thumbOf(key)] : [thumbOf(key)]);
+    const put = async (k: string, body: Blob) => {
+      const r = await fetch(urls[k], { method: "PUT", body, headers: { "content-type": type } });
+      if (!r.ok) throw new Error(`사진 올리기 실패: ${r.status}`);
+    };
+    if (b.full) await put(key, b.full);
+    await put(thumbOf(key), b.thumb);
     await db.blobs.update(b.id, { uploaded: 1, full: null });
   }
 }
@@ -255,15 +264,40 @@ export async function fullUrl(mediaId: string) {
 }
 
 const signed = new Map<string, { url: string; exp: number }>();
-/** 이 기기에 없는 사진은 서버에서 잠깐 쓸 수 있는 주소(1시간)를 받아서 보여 줌 */
+// 타임라인처럼 한꺼번에 여러 장을 부르면 한 번의 요청으로 모아서 받음
+let batch: { keys: Set<string>; wait: Promise<Record<string, string>> } | null = null;
+function r2Get(key: string) {
+  if (!batch) {
+    const keys = new Set<string>();
+    const wait = new Promise<Record<string, string>>((res, rej) => setTimeout(() => { batch = null; photoFn("get", [...keys]).then(res, rej); }, 30));
+    batch = { keys, wait };
+  }
+  batch.keys.add(key);
+  return batch.wait.then((u) => u[key] ?? null);
+}
+
+/** 이 기기에 없는 사진은 서버에서 잠깐 쓸 수 있는 주소를 받아서 보여 줌 */
 export async function signedUrl(path: string): Promise<string | null> {
   if (!supabase) return null;
   const hit = signed.get(path);
   if (hit && hit.exp > Date.now()) return hit.url;
-  const { data, error } = await supabase.storage.from("photos").createSignedUrl(path, 3600);
-  if (error || !data) return null;
-  signed.set(path, { url: data.signedUrl, exp: Date.now() + 50 * 60_000 });
-  return data.signedUrl;
+  let url: string | null = null;
+  if (path.startsWith(R2)) {
+    url = await r2Get(path.slice(R2.length)).catch(() => null);
+    if (url) signed.set(path, { url, exp: Date.now() + 8 * 60_000 });
+  } else {
+    const { data } = await supabase.storage.from("photos").createSignedUrl(path, 3600);
+    url = data?.signedUrl ?? null;
+    if (url) signed.set(path, { url, exp: Date.now() + 50 * 60_000 });
+  }
+  return url;
+}
+
+/** 관리자: 옛 사진을 R2로 옮기기 (한 번에 20장) */
+export async function migratePhotos(): Promise<{ moved: number; failed: string[]; left: number }> {
+  const { data, error } = await supabase!.functions.invoke("photo", { body: { op: "migrate" } });
+  if (error || data?.error) throw new Error(error?.message ?? data.error);
+  return data;
 }
 
 /** 썸네일은 받아서 이 기기에 저장해 둠 (오프라인에서도 보이게) */
@@ -278,10 +312,12 @@ export async function fetchThumb(mediaId: string): Promise<Blob | null> {
 }
 
 /** 우리 가족 사진 용량, 앱 주인이면 전체 합계도 */
-export async function photoUsage(): Promise<{ mine: number; all: number | null } | null> {
+export type Usage = { mine: number; all: number | null; supa: number | null; left: number | null };
+export async function photoUsage(): Promise<Usage | null> {
   if (!supabase) return null;
-  const [a, b] = await Promise.all([supabase.rpc("photo_usage"), supabase.rpc("photo_usage_all")]);
-  return a.error ? null : { mine: Number(a.data), all: b.data == null ? null : Number(b.data) };
+  const [a, b, c, d] = await Promise.all(["photo_usage", "photo_usage_all", "supabase_photo_bytes", "photos_left"].map((f) => supabase!.rpc(f)));
+  const n = (r: { data: unknown; error: unknown }) => (r.error || r.data == null ? null : Number(r.data));
+  return a.error ? null : { mine: Number(a.data), all: n(b), supa: n(c), left: n(d) };
 }
 
 // ───────── 시작 / 정지 ─────────

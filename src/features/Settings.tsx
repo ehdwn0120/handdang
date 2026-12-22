@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSession, signOut } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, makeInvite, photoUsage, saveMyName, syncNow, useMe, useSync } from "../sync/sync";
+import { deleteAccount, familyNames, makeInvite, migratePhotos, photoUsage, saveMyName, syncNow, useMe, useSync, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
@@ -16,8 +16,19 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const [msg, setMsg] = useState<string | null>(null);
   const session = useSession();
   const sync = useSync();
-  const [usage, setUsage] = useState<{ mine: number; all: number | null } | null>(null);
+  const [usage, setUsage] = useState<Usage | null>(null);
   useEffect(() => { if (session) photoUsage().then(setUsage); }, [session, sync.lastSync]);
+  const [mig, setMig] = useState<string | null>(null);
+  async function migrate() {
+    setMig("옮기는 중…");
+    try {
+      let r; let moved = 0; const failed = new Set<string>();
+      do { r = await migratePhotos(); moved += r.moved; r.failed.forEach((f) => failed.add(f)); setMig(`옮기는 중… ${moved}장 옮김, ${r.left}장 남음`); }
+      while (r.left > failed.size && r.moved > 0);
+      setMig(`${moved}장 옮겼어요${r.left ? ` · ${r.left}장은 실패 (다시 눌러 보세요)` : " · 끝"}`);
+      photoUsage().then(setUsage);
+    } catch (x) { setMig((x as Error).message); }
+  }
   const me = useMe((s) => s.me);
   const [names, setNames] = useState<{ name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
@@ -70,8 +81,15 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               {usage && (
                 <p className={usage.mine >= FAMILY_LIMIT * 0.9 ? "hint" : "muted"}>
                   우리 가족 사진 {fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}
-                  {usage.all != null && <><br />전체 가족 {fmtBytes(usage.all)} / 1GB (무료)</>}
+                  {usage.all != null && <><br />전체 가족 {fmtBytes(usage.all)} / 10GB (무료)</>}
+                  {usage.supa != null && <><br />옛 저장소에 남은 파일 {fmtBytes(usage.supa)} / 1GB</>}
                 </p>
+              )}
+              {usage?.left != null && (usage.left > 0 || mig) && (
+                <div style={{ marginTop: 8 }}>
+                  <button className="btn" onClick={() => void migrate()} disabled={mig?.startsWith("옮기는")}>옛 사진 새 저장소로 옮기기 ({usage.left}장)</button>
+                  {mig && <p className="muted" style={{ marginTop: 6 }}>{mig}</p>}
+                </div>
               )}
               <div style={{ display: "flex", gap: 8, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <button className="btn" onClick={() => void syncNow()} disabled={sync.phase === "syncing"}>지금 맞추기</button>
@@ -200,7 +218,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   );
 }
 
-const FAMILY_LIMIT = 300 * 1024 * 1024; // 가족마다 사진 300MB (넘으면 안내만)
+const FAMILY_LIMIT = 1024 * 1024 * 1024; // 가족마다 사진 1GB (넘으면 안내만). 전체는 R2 무료 10GB
 
 async function share(url: string) {
   const text = "김가네 대동여지도에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
@@ -224,5 +242,6 @@ function ago(t: number) {
 }
 function fmtBytes(n: number) {
   if (n < 1024 * 1024) return `${Math.round(n / 1024)}KB`;
+  if (n >= 1024 * 1024 * 1024) return `${(n / 1024 / 1024 / 1024).toFixed(n < 10 * 1024 ** 3 ? 1 : 0).replace(/\.0$/, "")}GB`;
   return `${(n / 1024 / 1024).toFixed(n < 100 * 1024 * 1024 ? 1 : 0)}MB`;
 }

@@ -1,6 +1,12 @@
 // 계정 지우기 · 가족 전체 지우기 (스토어 심사: 앱 안에서 탈퇴 가능해야 함)
 // 서버 권한 키(SUPABASE_SERVICE_ROLE_KEY)는 Supabase가 함수에 자동으로 넣어 줌 — 코드·채팅에 없음
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { AwsClient } from "npm:aws4fetch@1.0.20";
+
+// R2(사진 저장소) — 키는 Secrets에만
+const env = (k: string) => Deno.env.get(k) ?? "";
+const r2 = new AwsClient({ accessKeyId: env("R2_ACCESS_KEY_ID"), secretAccessKey: env("R2_SECRET_ACCESS_KEY"), service: "s3", region: "auto" });
+const r2Url = (key: string) => `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com/${env("R2_BUCKET")}/` + key.split("/").map(encodeURIComponent).join("/");
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -44,10 +50,20 @@ Deno.serve(async (req) => {
 async function wipeFamily(admin: ReturnType<typeof createClient>, fam: string): Promise<string | null> {
   const { data: media, error } = await admin.from("media").select("id, storage_path").eq("family_id", fam).eq("kind", "photo");
   if (error) return error.message;
-  const names = (media ?? []).flatMap((m: { id: string; storage_path: string | null }) => {
+  const names: string[] = [];
+  const r2Keys: string[] = [];
+  for (const m of (media ?? []) as { id: string; storage_path: string | null }[]) {
     const p = m.storage_path ?? `${m.id}.jpg`;
-    return [p, p.replace(/(\.\w+)$/, "_t$1")];
-  });
+    const pair = (x: string) => [x, x.replace(/(\.\w+)$/, "_t$1")];
+    if (p.startsWith("r2:")) r2Keys.push(...pair(p.slice(3)));
+    else names.push(...pair(p));
+    // 옮긴 사진은 Supabase에 원본이 남아 있을 수 있어서 같이 지움
+    if (p.startsWith("r2:")) names.push(...pair(p.slice(3)), ...pair(`${m.id}.jpg`));
+  }
+  for (const k of r2Keys) {
+    const r = await r2.fetch(r2Url(k), { method: "DELETE" });
+    if (!r.ok && r.status !== 404) return `사진 지우기 실패(R2 ${r.status})`;
+  }
   for (let i = 0; i < names.length; i += 100) {
     const r = await admin.storage.from("photos").remove(names.slice(i, i + 100));
     if (r.error) return `사진 지우기 실패: ${r.error.message}`;
