@@ -92,26 +92,48 @@ export function blogSearch(query: string): Promise<BlogHit[]> {
   }
   return blogCache.get(query)!;
 }
-export const blogTop = (query: string) => blogSearch(query).then((xs) => xs[0] ?? null);
 
-/** 블로그 후기에서 주차·예약 이야기가 나온 문장 하나. 가게 이름이 있는 글만 (다른 가게 이야기 막기) */
+/** 이 가게를 다룬 글인지: 제목에 가게 이름이 있어야 함 (다른 곳 후기에 잠깐 나온 경우 막기). 지점이면 그 지점 이름도 */
+function isAbout(d: BlogHit, name: string) {
+  const m = name.match(/^(.+)\s(\S+)점$/), branch = m && m[2] !== "본" ? m[2] : "";
+  return squash(d.title).includes(squash(m?.[1] ?? name)) && squash(d.title + d.contents).includes(branch);
+}
+export const blogTop = (query: string, name: string) => blogSearch(query).then((xs) => xs.find((d) => isAbout(d, name)) ?? null);
+
+/** 블로그 후기에서 주차·예약을 찾아 정해진 짧은 말로 (글을 그대로 옮기지 않음). 앞에 있는 규칙이 먼저 */
 export type Say = { text: string; url: string; year: string };
-const SAY = {
-  주차: /(?<!\d\s?)주차(?!별)/, // "3주차", "주차별"은 다른 뜻
-  예약: /예약/,
+const SAY: Record<"주차" | "예약", [RegExp, string][]> = {
+  주차: [
+    [/주차\s?걱정\s?(없|안|노)/, "주차 자리가 넉넉하대요"],
+    [/주차[^.!?\d]{0,12}(불가|안\s?[돼되]|없|어렵|어려|힘들|협소|좁)/, "주차가 어렵대요"],
+    [/주차[^.!?]{0,12}(넉넉|넓(?!지)|널널|여유)/, "주차 자리가 넉넉하대요"],
+    [/주차[^.!?]{0,20}(가능(?!\s?(한지|한가|여부|\?))|있(?!는지|나|을까))/, "주차할 수 있대요"],
+  ],
+  예약: [
+    [/예약[^.!?]{0,8}(불가|안\s?[돼되받])/, "예약은 안 받는대요"],
+    [/예약\s?(은\s?)?필수/, "예약이 필수래요"],
+    [/캐치\s?테이블/, "캐치테이블로 예약할 수 있대요"],
+    [/네이버\s?예약(?!\s?(없|안))/, "네이버로 예약할 수 있대요"],
+    [/전화\s?예약(?!\s?(없|안))/, "전화로 예약할 수 있대요"],
+    [/예약\s?(도\s?)?가능(?!\s?(한지|한가|여부|\?))/, "예약할 수 있대요"],
+  ],
 };
-const USEFUL = /가능|불가|없|있|무료|유료|필수|않|안 |어려|힘들|편하|넉넉|넓|좁|추천|했|하고|하면|받/;
-export async function blogSays(name: string, area: string, word: keyof typeof SAY): Promise<Say | null> {
+// 근처에 이런 말이 있으면 가게가 아니라 함께 들른 다른 곳 이야기일 수 있어서 안 씀
+const ELSEWHERE = /레이싱|카트|체험|입장|예매|숙소|숙박|펜션|호텔|리조트|렌터카|렌트카|투어|티켓|골프|박물관|테마파크/;
+export async function blogSays(name: string, area: string, word: "주차" | "예약"): Promise<Say | null> {
+  const hits: Say[] = [];
   for (const d of await blogSearch(`${area} ${name} ${word}`.trim().slice(0, 100))) {
-    if (!squash(d.title + d.contents).includes(squash(name))) continue;
-    const s = d.contents.split(/(?<=[.!?~])\s+|\n|\.{2,}|…/).map((x) => x.trim()).find((x) => SAY[word].test(x) && USEFUL.test(x));
-    if (!s) continue;
-    // 긴 문장은 그 말 앞뒤만
-    const at = s.search(SAY[word]), from = s.length > 70 && at > 25 ? s.lastIndexOf(" ", at - 15) + 1 : 0;
-    const cut = s.slice(from, from + 68);
-    return { text: `${from ? "…" : ""}${cut}${from + 68 < s.length ? "…" : ""}`, url: d.url, year: d.datetime?.slice(0, 4) ?? "" };
+    if (!isAbout(d, name)) continue;
+    for (const [re, text] of SAY[word]) {
+      const m = re.exec(d.contents);
+      if (!m) continue;
+      if (!ELSEWHERE.test(d.contents.slice(Math.max(0, m.index - 60), m.index + 60))) hits.push({ text, url: d.url, year: d.datetime?.slice(0, 4) ?? "" });
+      break;
+    }
   }
-  return null;
+  // 글마다 된다·안 된다가 다르면 믿기 어려우니 안 보여 줌
+  const no = (h: Say) => /어렵|안 받/.test(h.text);
+  return hits.length && hits.every((h) => no(h) === no(hits[0])) ? hits[0] : null;
 }
 
 /** 가게 사진: 다음 이미지 검색 (서버 기능 blog, kind=image). 한 번 찾은 건 다시 안 부름

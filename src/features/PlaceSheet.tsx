@@ -73,7 +73,7 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
   useEffect(() => {
     let live = true;
     setBlog(undefined);
-    blogTop(`${area} ${h.name}`.trim()).then((b) => live && setBlog(b)).catch((e) => { console.warn("blog", e); if (live) setBlog(null); });
+    blogTop(`${area} ${h.name}`.trim(), h.name).then((b) => live && setBlog(b)).catch((e) => { console.warn("blog", e); if (live) setBlog(null); });
     return () => { live = false; };
   }, [area, h.name]);
 
@@ -109,18 +109,18 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
   function brief(k: string, l: string) {
     if (loading) return "…";
     if (info?.intro[k]) return info.intro[k];
-    if (l !== "주차" && l !== "예약") return <span className="muted">정보 없음</span>;
+    if (l !== "주차" && l !== "예약") return null;
     if (!found) return "…";
     const say = found[l], lot = l === "주차" ? found.lot : null;
     if (!say && !lot) return l === "예약" && h.poi.phone ? <a className="ps-say" href={`tel:${h.poi.phone}`}>전화로 물어보기 ›</a> : null;
     return <>
       {lot && <a className="ps-say" href={(lot.poi.url || `https://map.kakao.com/link/map/${encodeURIComponent(lot.name)},${lot.lat},${lot.lng}`).replace(/^http:/, "https:")} target="_blank" rel="noopener noreferrer">
         가까운 주차장: {lot.name} · {fmtDist(distM(h, lot))} ›</a>}
-      {say && <a className="ps-say" href={say.url} target="_blank" rel="noopener noreferrer">“{say.text}” <small>블로그 후기{say.year && ` ${say.year}년`} ›</small></a>}
+      {say && <a className="ps-say" href={say.url} target="_blank" rel="noopener noreferrer">{say.text} <small>블로그 후기{say.year && ` ${say.year}년`} ›</small></a>}
     </>;
   }
 
-  const oneLine = info?.overview ? firstLine(info.overview) : blog?.contents ? firstLine(blog.contents) : "";
+  const oneLine = info?.overview ? firstLine(info.overview) : "";
   const rows = (INTRO[type] ?? []).filter(([k]) => !briefKeys.some(([b]) => b === k))
     .map(([k, l]) => [l, info?.intro[k] ?? ""] as [string, string]).filter(([, v]) => v);
   const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
@@ -166,17 +166,13 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
             const v = brief(k, l);
             return v && <p key={l}><b>{l}</b><span>{v}</span></p>;
           })}
-          <p><b>한줄</b><span className={oneLine ? "" : "muted"}>
-            {oneLine || (loading || blog === undefined ? "…" : "아직 소개가 없어요")}
-            {!info?.overview && blog?.contents && <small> · 블로그 후기</small>}
-          </span></p>
+          {(oneLine || loading) && <p><b>한줄</b><span>{oneLine || "…"}</span></p>}
         </div>
 
         {blog && (
           <a className="ps-blog" href={blog.url} target="_blank" rel="noopener noreferrer">
             <small>블로그 후기 · {blog.blogname || "블로그"}</small>
             <b>{blog.title}</b>
-            <span>{blog.contents}</span>
           </a>
         )}
 

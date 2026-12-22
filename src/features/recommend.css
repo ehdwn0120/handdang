@@ -72,6 +72,7 @@
 .ps-brief { margin-top: 12px; border-radius: 14px; background: var(--paper-2); padding: 10px 12px; display: grid; gap: 6px; }
 .ps-brief p { display: grid; grid-template-columns: 40px 1fr; gap: 8px; font-size: 14px; line-height: 1.45; }
 .ps-brief b { color: var(--ink-2); font-size: 13px; padding-top: 1px; }
+.ps-brief:empty { display: none; }
 .ps-brief small { color: var(--ink-2); }
 .ps-say { display: block; padding: 5px 0; margin: -4px 0; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
 .ps-say + .ps-say { margin-top: 0; }
