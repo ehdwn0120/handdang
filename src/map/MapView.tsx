@@ -8,7 +8,7 @@ maplibregl.setWorkerUrl(workerUrl);
 import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { flagShape } from "./flagShapes";
-import { loadClay, tint } from "./clay";
+import { clayAt, loadClay, tint } from "./clay";
 import "./map.css";
 
 type Props = {
@@ -144,6 +144,8 @@ export default function MapView(p: Props) {
     });
 
     m.on("click", (e) => {
+      const seen = clay.current && clayAt(clay.current, e.lngLat.lng, e.lngLat.lat);
+      if (seen) return props.current.onTap(seen, { drillable: !!childLayerUrl(seen), inFocus: true });
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       const hits = m.queryRenderedFeatures(e.point, { layers: ids });
       if (!hits.length) return props.current.onBackground();

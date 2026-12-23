@@ -28,7 +28,7 @@ async function build(path: string): Promise<Clay> {
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const WARM = [0.75, 1.1, 1.5]; // 그늘을 회색 대신 따뜻한 색으로
-const TOP = 235; // 그림에서 땅 윗면의 밝기
+const TOP = 240; // 그림에서 땅 윗면의 밝기
 
 /** color(code) = 땅 색, base = 흰 받침 색 */
 export function tint(c: Clay, color: (code: string) => string, base: string) {
@@ -42,4 +42,13 @@ export function tint(c: Clay, color: (code: string) => string, base: string) {
     o[i] = t[0][a[i]]; o[i + 1] = t[1][a[i + 1]]; o[i + 2] = t[2][a[i + 2]]; o[i + 3] = a[i + 3];
   }
   c.canvas.getContext("2d")!.putImageData(out, 0, 0);
+}
+
+const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+/** 그림에서 누른 자리의 지역. 둥글게 편 경계 그대로라 보이는 땅이 눌림 (받침·바다면 null) */
+export function clayAt(c: Clay, lng: number, lat: number): string | null {
+  const [[w, n], , [e, s]] = c.at;
+  const x = Math.floor(((lng - w) / (e - w)) * c.art.width), y = Math.floor(((merc(n) - merc(lat)) / (merc(n) - merc(s))) * c.art.height);
+  if (x < 0 || y < 0 || x >= c.art.width || y >= c.art.height) return null;
+  return c.codes[c.ids[(y * c.art.width + x) * 4] - 1] ?? null;
 }
