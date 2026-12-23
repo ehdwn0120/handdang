@@ -27,3 +27,4 @@ dist-ssr
 # 테스트 스크린샷
 /*.png
 .preview/
+__pycache__/
