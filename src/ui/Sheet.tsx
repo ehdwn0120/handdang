@@ -51,7 +51,7 @@ export default function Sheet({ snap, onSnap, onClose, onHeight, header, childre
       onSnap(snap === "peek" ? "half" : snap === "half" ? "full" : "half");
       return;
     }
-    if ((v > 0.8 || h < avail * RATIO.peek * 0.7) && snap === "peek") return onClose();
+    if (dy > 32 && snap === "peek") return onClose(); // 가장 낮은 단계에서는 조금만 내려도 위 지역으로
     if (v > 0.8) return onSnap(snap === "full" ? "half" : "peek");
     if (v < -0.8) return onSnap(snap === "peek" ? "half" : "full");
     const best = (Object.keys(RATIO) as Snap[]).reduce((a, b) =>
