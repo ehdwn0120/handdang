@@ -96,7 +96,7 @@ export async function syncNow(): Promise<void> {
 }
 
 // ───────── 내 가족 ─────────
-export type MyInfo = { family_id: string | null; role: "owner" | "member" | null; name: string; admin: boolean; open_signup: boolean };
+export type MyInfo = { family_id: string | null; role: "owner" | "member" | null; name: string; admin: boolean; open_signup: boolean; team?: string };
 export const useMe = create<{ me: MyInfo | null }>(() => ({ me: null }));
 const INVITE = "handdang-invite";
 export const pendingInvite = () => localStorage.getItem(INVITE);
@@ -180,11 +180,23 @@ export async function deleteAccount(action: "delete_me" | "delete_family") {
   location.reload();
 }
 
-/** 초대 링크 만들기 (newFamily: 새 가족 — 앱 주인만) */
-export async function makeInvite(newFamily: boolean) {
-  const code = await rpc<string>("create_invite", { p_new_family: newFamily });
-  return `${location.origin}${location.pathname}?invite=${code}`;
+const inviteUrl = (code: string) => `${location.origin}${location.pathname}?invite=${code}`;
+/** 새 가족을 만드는 링크 (한 번만 쓰임 — 앱 주인만) */
+export const newFamilyInvite = async () => inviteUrl(await rpc<string>("create_invite", { p_new_family: true }));
+/** 우리 팀 링크: 7일 동안 10명까지. 다시 불러도 쓰던 링크 그대로 */
+export async function teamInvite(lands: number) {
+  const i = await rpc<{ code: string; uses: number; max: number; expires: string }>("team_invite", { p_lands: lands });
+  return { ...i, url: inviteUrl(i.code) };
 }
+export const closeInvites = () => rpc<void>("close_invites");
+export async function setTeamName(name: string) {
+  await rpc("set_team_name", { p_name: name });
+  useMe.setState((s) => ({ me: s.me && { ...s.me, team: name.trim() } }));
+}
+export type InviteInfo = { ok: boolean; new?: boolean; team?: string; by?: string; lands?: number };
+export const inviteInfo = (code: string) => rpc<InviteInfo>("invite_info", { p_code: code });
+/** "김가네" → "김가네 팀". 안 지었으면 "엄마네 팀" */
+export const teamLabel = (team?: string, by?: string) => (team ? (team.endsWith("팀") ? team : `${team} 팀`) : by ? `${by}네 팀` : "우리 팀");
 
 async function setPending(phase: SyncState["phase"]) {
   const n = (await Promise.all([db.trips, db.places, db.media].map((t: any) => t.where("dirty").equals(1).count()))).reduce((a, b) => a + b, 0)

@@ -48,7 +48,7 @@
 .empty p { font-size: 14px; margin-bottom: 6px; }
 
 .who-ask {
-  position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 138px); z-index: 13; max-width: 420px;
+  position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 148px); z-index: 13; max-width: 420px;
   padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px;
 }
 

@@ -145,9 +145,9 @@ export function openNaver(dest: Stop, via: Stop[], start?: Stop | null) {
     : `nmap://route/car?${q}`;
 }
 
-type KakaoSdk = { isInitialized(): boolean; init(k: string): void; Navi: { start(o: object): void } };
+type KakaoSdk = { isInitialized(): boolean; init(k: string): void; Navi: { start(o: object): void }; Share: { sendDefault(o: object): void } };
 let sdk: Promise<KakaoSdk> | null = null;
-function loadSdk(): Promise<KakaoSdk> {
+export function loadSdk(): Promise<KakaoSdk> {
   sdk ??= new Promise((res, rej) => {
     const s = document.createElement("script");
     s.src = "https://t1.kakaocdn.net/kakao_js_sdk/2.8.4/kakao.min.js";

@@ -1,3 +1,4 @@
+import { Invited, useInviteInfo } from "./Team";
 import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
@@ -50,13 +51,13 @@ export default function Login() {
   }
 
   const sheet = usePop("login");
-  const invited = !!localStorage.getItem("handdang-invite");
+  const invited = !!localStorage.getItem("handdang-invite"), info = useInviteInfo();
 
   return (
     <main className="gate">
-      <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅" /></h1>
+      {info ? <Invited info={info} /> : <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅" /></h1>}
       <div className="gate-foot">
-        <p className="gate-sub">{invited ? "가족 지도에 초대받았어요!" : "우리 가족이 한 땅 한 땅 칠하는 여행 지도"}</p>
+        {!info && <p className="gate-sub">{invited ? "가족 지도에 초대받았어요!" : "우리 가족이 한 땅 한 땅 칠하는 여행 지도"}</p>}
         <button className="btn btn-primary" onClick={sheet.open}>시작하기</button>
       </div>
       <HelpButton />

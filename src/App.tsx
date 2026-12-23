@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MapView from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex } from "./geo/regions";
-import { go, leavePick, useRoute } from "./lib/router";
+import { back, go, leavePick, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, Gear, MapIcon, Plus, Seal } from "./ui/bits";
 import type { Snap } from "./ui/Sheet";
@@ -13,7 +13,9 @@ import Recommend from "./features/Recommend";
 import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
 import Conquest from "./features/Conquest";
+import { firstVisits } from "./lib/stats";
 import Nudge from "./features/Nudge";
+import { TeamInvite } from "./features/Team";
 import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton } from "./features/Help";
@@ -250,6 +252,7 @@ function Main() {
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 
       {route.home && <HomeSearch />}
+      {route.pop === "team" && <TeamInvite lands={firstVisits(all).size} onClose={back} />}
 
       {showTabs && !picking && (
         <nav className="tabs" aria-label="메뉴">

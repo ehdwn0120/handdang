@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, leave, makeInvite, migratePhotos, photoUsage, removeMember, saveMyName, syncNow, unsent, useMe, useSync, verifyPhotos, type Usage } from "../sync/sync";
+import { deleteAccount, familyNames, leave, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsent, useMe, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
@@ -34,7 +34,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
   const [name, setName] = useState(author);
   const [editName, setEditName] = useState(false);
-  const [invite, setInvite] = useState<{ url: string; newFamily: boolean } | null>(null);
+  const [invite, setInvite] = useState<string | null>(null);
+  const [team, setTeam] = useState(""), [editTeam, setEditTeam] = useState(false);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
   const guide = usePop("install"), help = usePop("help");
@@ -44,8 +45,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast((x as Error).message); }
   }
 
-  async function newInvite(newFamily: boolean) {
-    try { setInvite({ url: await makeInvite(newFamily), newFamily }); } catch (x) { toast((x as Error).message); }
+  async function newInvite() {
+    try { setInvite(await newFamilyInvite()); } catch (x) { toast((x as Error).message); }
   }
 
   async function remove(action: "delete_me" | "delete_family") {
@@ -109,7 +110,18 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {me?.family_id && (
           <section className="card set-card">
-            <h3>우리 가족</h3>
+            <h3>우리 팀</h3>
+            <Row label="팀 이름" sub="초대할 때 보여요" value={teamLabel(me.team, names.find((n) => n.owner)?.name)} open={editTeam}
+              onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
+            {editTeam && (
+              <form className="set-form" onSubmit={async (e) => {
+                e.preventDefault();
+                try { await setTeamName(team); setEditTeam(false); toast("팀 이름을 바꿨어요"); } catch (x) { toast((x as Error).message); }
+              }}>
+                <input className="input" autoFocus value={team} maxLength={12} onChange={(e) => setTeam(e.target.value)} placeholder="예: 김가네" aria-label="팀 이름" />
+                <button className="btn btn-primary" disabled={!team.trim() || team.trim() === me.team}>저장</button>
+              </form>
+            )}
             {!names.length && <div className="set-row"><span className="muted">불러오는 중…</span></div>}
             {names.map((n) => (
               <div className="set-row" key={n.id}>
@@ -117,13 +129,13 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 {n.owner ? <span className="set-v">가족장</span> : me.role === "owner" && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
               </div>
             ))}
-            {me.role === "owner" && <Row label="가족 초대하기" sub="우리 가족 기록을 함께 봐요" onClick={() => void newInvite(false)} />}
-            {(me.admin || me.open_signup) && <Row label="새 가족 초대하기" sub="따로 쓰는 새 지도를 만들어 줘요" onClick={() => void newInvite(true)} />}
+            {me.role === "owner" && <Row label="우리 팀에 부르기" sub="우리 가족 기록을 함께 보고 칠해요" onClick={() => go({ pop: "team" })} />}
+            {(me.admin || me.open_signup) && <Row label="새 가족 초대하기" sub="따로 쓰는 새 지도를 만들어 줘요" onClick={() => void newInvite()} />}
             {invite && (
               <div className="invite-box">
-                <p><b>{invite.newFamily ? "새 가족을 만드는 링크" : "우리 가족에 들어오는 링크"}</b><br />7일 동안 한 번만 쓸 수 있어요</p>
-                <input className="input" readOnly value={invite.url} onFocus={(e) => e.target.select()} aria-label="초대 링크" />
-                <button className="btn btn-primary" onClick={() => void share(invite.url)}>보내기</button>
+                <p><b>새 가족을 만드는 링크</b><br />7일 동안 한 번만 쓸 수 있어요</p>
+                <input className="input" readOnly value={invite} onFocus={(e) => e.target.select()} aria-label="초대 링크" />
+                <button className="btn btn-primary" onClick={() => void share(invite)}>보내기</button>
               </div>
             )}
           </section>
@@ -215,7 +227,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 }
 
 /** 설정 한 줄: 왼쪽 이름(설명), 오른쪽 값과 화살표 */
-function Row({ label, sub, value, onClick, danger, disabled, open }: { label: string; sub?: ReactNode; value?: ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean; open?: boolean }) {
+function Row({ label, sub, value, onClick, danger, disabled, open }: { label: string; sub?: ReactNode; value?: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; open?: boolean }) {
+  if (!onClick) return <div className="set-row"><span className="set-l">{label}{sub && <small>{sub}</small>}</span><span className="set-v">{value}</span></div>;
   return (
     <button className={`set-row${danger ? " danger" : ""}`} onClick={onClick} disabled={disabled} aria-expanded={open}>
       <span className="set-l">{label}{sub && <small>{sub}</small>}</span>

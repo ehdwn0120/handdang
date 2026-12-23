@@ -6,6 +6,7 @@ import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { back, go } from "../lib/router";
 import { chainOf, keyRegion, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
 import { usePrefs } from "../lib/store";
+import { useMe } from "../sync/sync";
 import { Back } from "../ui/bits";
 import { StampArt } from "../ui/StampArt";
 import "./extras.css";
@@ -22,6 +23,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
   }, [trips]);
   const total = totalSgg();
   const adj = useAdj();
+  const owner = useMe((s) => s.me?.role === "owner");
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
   const [allStamps, setAllStamps] = useState(false), [allTitles, setAllTitles] = useState(false);
   const { title, setTitle } = usePrefs();
@@ -41,6 +43,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
           <p className="conq-big"><b>{landPct(got)}</b>%</p>
           <Bar got={got} total={total} />
           <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳 · 나라 {stats.countries}곳</p>
+          {owner && <button className="btn chain-next" onClick={() => go({ pop: "team" })}>우리 팀에 부르기</button>}
           <div className="legend conq-legend" aria-label="지도 색 설명">
             <span>많이 갈수록 진해요</span>
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}
