@@ -22,6 +22,7 @@
   --map-land: #fbf2e0;
   --map-line: #ffffff;
   --map-shade: #a9cbe0;
+  --clay-base: #ffffff;
   --map-far: #e2edf1; /* 지금 보는 곳 바깥 땅 */
   --map-far-v: #f4ebca;
   --shadow: 0 3px 0 rgba(43, 58, 74, .07), 0 10px 22px -12px rgba(43, 58, 74, .28);
@@ -55,6 +56,7 @@
   --map-land: #2f3238;
   --map-line: #16232f;
   --map-shade: #0d161e;
+  --clay-base: #46545f;
   --map-far: #1f2b35;
   --map-far-v: #4a4430;
   --shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.7);

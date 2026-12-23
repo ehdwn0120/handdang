@@ -8,6 +8,7 @@ maplibregl.setWorkerUrl(workerUrl);
 import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { flagShape } from "./flagShapes";
+import { loadClay, tint } from "./clay";
 import "./map.css";
 
 type Props = {
@@ -112,6 +113,7 @@ export default function MapView(p: Props) {
   const labels = useRef<maplibregl.Marker[]>([]);
   const homeMarker = useRef<maplibregl.Marker | null>(null);
   const worldGeo = useRef<Map<string, { geom: GeoJSON.Geometry; at: [number, number] | null }>>(new Map());
+  const clay = useRef<Awaited<ReturnType<typeof loadClay>>>(null); // 지금 단계의 입체 지도
   const flagLayers = useRef<Map<string, number>>(new Map()); // 레이어 id → 투명도
   const props = useRef(p);
   props.current = p;
@@ -168,7 +170,8 @@ export default function MapView(p: Props) {
       await flagColorsReady;
       const m = map.current!;
       const want = layersFor(p.region);
-      const datas = await Promise.all(want.map((l) => loadGeo(l.url)));
+      const deep = want[want.length - 1].key;
+      const [datas, art] = await Promise.all([Promise.all(want.map((l) => loadGeo(l.url))), loadClay(deep)]);
       if (cancelled) return;
 
       // 필요 없는 레이어 제거
@@ -199,6 +202,8 @@ export default function MapView(p: Props) {
       }
       for (const l of want) { m.moveLayer(`plan-${l.key}`); m.moveLayer(`sel-${l.key}`); }
       active.current = want;
+      clay.current = art;
+      if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
       worldGeo.current = new Map(datas[0].features.map((f) => [f.properties!.code as string, {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
       }]));
@@ -288,6 +293,15 @@ export default function MapView(p: Props) {
     const n = active.current.length;
     const lit = (v: unknown) => ["literal", v] as unknown as ExpressionSpecification;
 
+    // 입체 지도가 있는 단계: 점토 그림에 색을 입혀 덮고, 아래 평면 지도는 누르는 자리로만 씀
+    const art = clay.current;
+    if (art) {
+      tint(art, (c) => fallback[shadeStep(visits.get(c)?.visits ?? 0)] || css("--map-land"), css("--clay-base"));
+      if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
+      m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
+      m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");
+    }
+
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
       const land = css(isDeep ? "--map-land" : "--map-far");
@@ -315,7 +329,7 @@ export default function MapView(p: Props) {
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
       for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
-      const thick = isDeep && l.key !== "world" ? 1 : 0;
+      const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
       m.setPaintProperty(`shade-${l.key}`, "line-color", css("--map-shade"));
       m.setPaintProperty(`rim-${l.key}`, "line-color", lineC);
       for (const k of ["shade", "rim"]) m.setPaintProperty(`${k}-${l.key}`, "line-opacity", thick);
@@ -324,7 +338,8 @@ export default function MapView(p: Props) {
       m.setPaintProperty(`line-${l.key}`, "line-color", lineC);
       m.setPaintProperty(`line-${l.key}`, "line-width", isDeep ? 1.8 : 0.7);
       // 바로 위 단계만 경계선을 보여 줌 (더 위 단계는 단순화가 거칠어서 확대하면 지저분함)
-      m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
+      m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 && !(isDeep && art) ? 1 : 0);
+      if (isDeep && art) m.setPaintProperty(`fill-${l.key}`, "fill-opacity", 0);
 
       if (l.key === "world") {
         const want = new Map<string, number>();

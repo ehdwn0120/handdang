@@ -22,7 +22,7 @@ def rnd(g,r):  # 모서리 둥글게
 def slab(g,z0,z1,col,bev=.06,loc=(0,0),name='slab'):   # 둥근 모서리 판
     cu=bpy.data.curves.new(name,'CURVE');cu.dimensions='2D';cu.fill_mode='BOTH'
     bev=min(bev,(z1-z0)/2*.98)
-    for p in polys(g.buffer(-bev).simplify(.005)):
+    for p in polys(g.buffer(-bev).simplify(min(.005,bev*.08))):
         for r in [p.exterior,*p.interiors]:
             pts=list(r.coords)[:-1]
             if len(pts)<3:continue
