@@ -25,7 +25,8 @@ async function build(path: string): Promise<Clay> {
   return { at: meta.at, codes: meta.codes, far: meta.far, names: meta.names, canvas: art.canvas, art: art.data, ids: id.data.data };
 }
 
-const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+// 배포판에서는 #ffffff가 #fff로 줄어들어 있어서 둘 다 읽음
+const rgb = (hex: string) => (hex.length < 6 ? [1, 2, 3].map((i) => parseInt(hex[i] + hex[i], 16)) : [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 const WARM = [0.75, 1.1, 1.5]; // 그늘을 회색 대신 따뜻한 색으로
 const TOP = 240; // 그림에서 땅 윗면의 밝기
 
