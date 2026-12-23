@@ -56,6 +56,8 @@ const index = {}; // code -> { n: name, p: parent, l: level, b: bbox }
 // ---------- 세계 ----------
 console.log("Natural Earth admin-0…");
 const ne = await cached("ne_admin0.json", () => fetch(NE_ADMIN0).then((r) => r.json()));
+const NAME = { AU: "호주", TW: "대만", CN: "중국", KP: "북한" }; // 평소 부르는 이름
+const wide = (b) => (b[2] - b[0]) * (b[3] - b[1]);
 const countries = {
   type: "FeatureCollection",
   features: ne.features
@@ -65,7 +67,7 @@ const countries = {
       if (!iso || iso === "-99") iso = "X" + p.ADM0_A3; // 코드 없는 지역(북키프로스 등)
       return {
         type: "Feature",
-        properties: { code: iso, name: p.NAME_KO || p.NAME },
+        properties: { code: iso, name: NAME[iso] || p.NAME_KO || p.NAME },
         geometry: f.geometry,
       };
     })
@@ -74,6 +76,7 @@ const countries = {
 const world = await simplify(countries, "12%", 0.01);
 for (const f of world.features) {
   const { code, name } = f.properties;
+  if (index[code] && wide(index[code].b) > wide(bbox(f.geometry))) continue; // 호주처럼 딸린 섬이 같은 코드를 쓰면 가장 큰 땅으로
   index[code] = { n: name, p: null, l: 0, b: bbox(f.geometry), c: [f.properties.lx, f.properties.ly] };
 }
 await write("world/admin0.json", world);

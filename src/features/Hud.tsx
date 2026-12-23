@@ -1,6 +1,7 @@
 // 지도 위 게임판: 우리 땅 게이지(위) + 다음 퀘스트(아래)
 import { useMemo, type ReactNode } from "react";
-import type { TripFull } from "../data/repo";
+import type { TripFull, Visit } from "../data/repo";
+import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
 import { quests, useAdj } from "../lib/play";
@@ -17,6 +18,25 @@ export function LandGauge({ trips }: { trips: TripFull[] }) {
         <span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${pct}%)` }} /></span>
       </span>
     </button>
+  );
+}
+
+/** 해외·세계를 볼 때: 그 나라 이름과 다녀온 곳 */
+export function AbroadGauge({ region, visits }: { region: string | null; visits: Map<string, Visit> }) {
+  const code = region && pathOf(region)[0];
+  const subs = useMemo(() => (code ? childrenOf(code) : []), [code]);
+  const n = code ? visits.get(code)?.visits ?? 0 : [...visits.keys()].filter((c) => getRegion(c)?.level === 0).length;
+  const got = subs.filter((r) => visits.has(r.code)).length;
+  const bar = got > 0 && subs.length > 1;
+  return (
+    <div className="hud card">
+      {code ? <span className="hud-flag" style={{ backgroundImage: `url(flags/${code}.png)` }} /> : <img src="./art/nyangf.webp" alt="" width={52} height={52} />}
+      <span className="hud-main">
+        <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b>{bar && <small>{got} / {subs.length}곳</small>}</span>
+        {bar ? <span className="gauge"><i style={{ width: `max(14px, ${(got / subs.length) * 100}%)` }} /></span>
+          : <small>{n ? (code ? `${n}번 다녀왔어요` : `${n}개 나라 다녀왔어요`) : "아직 안 가 봤어요"}</small>}
+      </span>
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 # 앱 안 점토 지도: python map.py <경계.json> <출력 이름> <가로 픽셀> <샘플>
 # 다섯째 값(생략 가능): 기울기,땅 높이,모서리 둥글기,경계 펴기,주변 빛,주 조명,조명 크기
+# 제주(50)는 sgg/KR-50.json이 아니라 네 구역(KR-50N·E·S·W)을 모은 경계로 만듦
 # <이름>.webp = 색 없는 점토 그림, <이름>-id.png = 픽셀마다 몇 번째 지역인지, <이름>.json = 지도 위 네 귀퉁이와 지역 코드
 from lib import *
 import os,subprocess
@@ -41,19 +42,34 @@ for c in cells:
 F=[(c,unary_union(o)) for (c,_),o in zip(F,own)]
 print('빈 지역',[c for c,g in F if g.is_empty])
 land=unary_union([g for _,g in F])
-slab(unary_union([rnd(p.buffer(.09),.09) for p in polys(land)]),0,BASE,'#ffffff',.08)
+# 작은 섬은 조약돌처럼: 뾰족한 끝을 둥글리고, 흰 테두리와 받침 높이도 섬 크기만큼만 (육지와 같은 두께면 흰 뭉치로 보임)
+LEAST=.0015;big=max(p.area for p in polys(land));isle=lambda p:p.area<big*.05
+def pebble(p):
+    for h in (.34,.28,.22,.16,.1)[0 if p.area<.15 else 3:]:   # 제주·진도 같은 큰 섬은 모양을 살림
+        q=p.buffer(-math.sqrt(p.area)*h).buffer(math.sqrt(p.area)*h)
+        if q.area>p.area*.6:return max(polys(q),key=lambda x:x.area)
+    return p
+alone=[p for p in polys(land) if isle(p)]
+F=[(c,unary_union([pebble(p) if any(abs(p.area-a.area)<1e-6 and p.intersects(a) for a in alone) else p for p in polys(g)])) for c,g in F]
+land=unary_union([g for _,g in F])
+rim=lambda p:min(.09,math.sqrt(p.area)*.11)
+base=lambda p:min(BASE,math.sqrt(p.area)*.5)
+slab(unary_union([rnd(p.buffer(.09),.09) for p in polys(land) if not isle(p)]),0,BASE,'#ffffff',.08)
+for p in polys(land):
+    if isle(p) and p.area>=LEAST:slab(p.buffer(rim(p)),0,base(p),'#ffffff',min(.08,rim(p)*.8))
 S.render.film_transparent=True
 ids=[]
 for i,(c,g) in enumerate(F):
     for p in polys(g):
-        if p.area<.0015:continue   # 점처럼 작은 섬은 흰 받침만
+        if p.area<LEAST:continue   # 점처럼 작은 섬은 뺌
+        gap=min(.021,math.sqrt(p.area)*.05)
         r=min(BEV/.88,math.sqrt(p.area)*.2)   # 둥글기: 땅이 작거나 가늘면 줄임 (모양이 85%는 남게)
         while True:
-            q=rnd(p.buffer(-.021),r)
-            if q.area>p.buffer(-.021).area*.85 or r<.006:break
+            q=rnd(p.buffer(-gap),r)
+            if q.area>p.buffer(-gap).area*.85 or r<.006:break
             r*=.75
         for q in polys(q):
-            e=min(r*.88,.09);top=BASE+min(TOP-BASE,.03+e*1.7)   # 작은 땅은 낮게
+            e=min(r*.88,.09);lone=isle(p) and any(abs(p.area-a.area)<1e-6 for a in polys(land) if isle(a));top=(base(p) if lone else BASE)+min(TOP-BASE,.03+e*1.7)   # 작은 땅은 낮게
             ids.append((slab(q,top-2*e-.01,top,'#dddddd',e,name='R'),i))
 bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,0));sea=bpy.context.object;sea.is_shadow_catcher=True
 for m in bpy.data.materials:   # 번들거리지 않는 무광 점토

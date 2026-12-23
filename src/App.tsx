@@ -18,7 +18,7 @@ import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton } from "./features/Help";
 import Conquered from "./features/Conquered";
-import { Goal, LandGauge } from "./features/Hud";
+import { AbroadGauge, Goal, LandGauge } from "./features/Hud";
 import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
@@ -180,7 +180,7 @@ function Main() {
 
       {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
       <header className="top">
-        {!picking && trips && <LandGauge trips={all} />}
+        {!picking && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} />)}
         <div className="top-row">
           <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
           {region === "KR" && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}

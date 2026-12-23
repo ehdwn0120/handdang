@@ -9,6 +9,7 @@
 .hud { width: 100%; max-width: 520px; justify-self: center; padding: 8px 16px 8px 10px; }
 .hud:active, .goal:active { transform: scale(.985); }
 .hud img, .goal img { flex: none; border-radius: 16px; background: #cfe8f8; }
+.hud-flag { flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--paper-2) center / cover; box-shadow: inset 0 0 0 1px rgba(43, 58, 74, .12); }
 .hud-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .hud-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .hud b, .goal b, .cq-pct b { font-family: var(--serif); font-weight: 400; }
