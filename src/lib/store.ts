@@ -11,6 +11,8 @@ type Prefs = {
   nav: "naver" | "kakao" | null; // 처음 한 번 고르고 기억
   title: string | null; // 골라 단 칭호 (이 폰에만)
   setTitle: (t: string) => void;
+  cat: string; // 지도 위에 세운 고양이 그림 (이 폰에만)
+  setCat: (c: string) => void;
   setHome: (h: Prefs["home"]) => void;
   setNav: (n: Prefs["nav"]) => void;
 };
@@ -26,6 +28,8 @@ export const usePrefs = create<Prefs>()(
       nav: null,
       title: null,
       setTitle: (title) => set({ title }),
+      cat: "nyang",
+      setCat: (cat) => set({ cat }),
       setHome: (home) => set({ home }),
       setNav: (nav) => set({ nav }),
     }),

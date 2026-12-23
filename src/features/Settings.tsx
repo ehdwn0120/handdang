@@ -7,6 +7,7 @@ import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
+import { CATS, catOf, catSrc } from "../lib/cats";
 import { back, go, usePop, useRoute } from "../lib/router";
 import { Chevron, Seal } from "../ui/bits";
 import { Pane, Row } from "../ui/Pane";
@@ -15,7 +16,7 @@ import { TeamList } from "./Teams";
 import { VERSION, hasDesk } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
-  const { author, theme, setTheme, home, nav, setNav } = usePrefs();
+  const { author, theme, setTheme, home, nav, setNav, cat, setCat } = usePrefs();
   const file = useRef<HTMLInputElement>(null);
   const session = useSession();
   const sync = useSync();
@@ -122,6 +123,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         <section className="card set-card">
           <Row label="내 이름" value={author || "정하기"} onClick={() => { setName(author); go({ pop: "set-me" }); }} />
           <Row label="길 안내" value={[home && "집", nav && NAV[nav]].filter(Boolean).join(" · ") || "정하기"} onClick={() => go({ pop: "set-nav" })} />
+          <Row label="지도 위 고양이" value={catOf(cat) ?? "냥이"} onClick={() => go({ pop: "set-cat" })} />
           <Row label="화면 밝기" value={THEME[theme]} onClick={() => go({ pop: "set-view" })} />
           <Row label="기록 보관" value={<>{hasSupabase && <i className={`sync-dot sync-${sync.phase}`} />}{saved}</>} onClick={() => go({ pop: "set-data" })} />
           {session && <Row label="계정" onClick={() => go({ pop: "set-account" })} />}
@@ -183,6 +185,18 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               <span className="set-l">지도 앱</span>
               <Seg value={nav} onPick={setNav} items={Object.entries(NAV) as [keyof typeof NAV, string][]} />
             </div>
+          </Pane>
+        )}
+
+        {pop === "set-cat" && (
+          <Pane title="지도 위 고양이">
+            <p className="muted set-note">누르면 지도에 서는 고양이가 바뀌어요. 이 폰에서만 바뀌어요.</p>
+            {Object.entries(CATS).map(([name, ids]) => (
+              <div key={name} role="group" aria-label={name}>
+                <h3>{name}</h3>
+                <div className="cat-pick">{ids.map((id, i) => <button key={id} aria-pressed={id === cat} aria-label={`${name} ${i + 1}`} onClick={() => setCat(id)}><img src={catSrc(id)} alt="" loading="lazy" /></button>)}</div>
+              </div>
+            ))}
           </Pane>
         )}
 

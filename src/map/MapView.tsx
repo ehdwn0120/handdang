@@ -7,6 +7,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
 import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL, shortSido } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
+import { usePrefs } from "../lib/store";
+import { catOf, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
 import { clayAt, loadClay, tint } from "./clay";
 import "./map.css";
@@ -117,6 +119,7 @@ export default function MapView(p: Props) {
   const flagLayers = useRef<Map<string, number>>(new Map()); // 레이어 id → 투명도
   const props = useRef(p);
   props.current = p;
+  const look = usePrefs((s) => s.cat);
 
   // ---------- 생성 ----------
   useEffect(() => {
@@ -221,7 +224,7 @@ export default function MapView(p: Props) {
   useEffect(() => {
     ready.current?.then(() => flagColorsReady).then(() => { paint(); refreshLabels(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.visits, p.selected, p.pick, p.theme, p.plans, p.cat]);
+  }, [p.visits, p.selected, p.pick, p.theme, p.plans, p.cat, look]);
 
   useEffect(() => {
     ready.current?.then(() => {
@@ -430,6 +433,8 @@ export default function MapView(p: Props) {
     if (!at || active.current.length === 1) return;
     const d = document.createElement("div");
     d.className = "map-cat";
+    const look = usePrefs.getState().cat;
+    d.style.backgroundImage = `url(${catSrc(catOf(look) ? look : "nyang")})`;
     d.setAttribute("aria-hidden", "true");
     catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);
   }
