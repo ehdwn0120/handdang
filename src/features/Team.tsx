@@ -45,11 +45,11 @@ export function TeamInvite({ lands, onClose }: { lands: number; onClose: () => v
   };
   return (
     <div className="gate-back team-back" onClick={onClose}>
-      <div className="gate-sheet card team-sheet" role="dialog" aria-label="우리 팀에 부르기" onClick={(e) => e.stopPropagation()}>
+      <div className="gate-sheet card team-sheet" role="dialog" aria-label="이 팀에 초대" onClick={(e) => e.stopPropagation()}>
         <button className="icon-btn team-x" onClick={onClose} aria-label="닫기"><X /></button>
         <div className="team-head">
           <img src="./art/pose/pair.webp" alt="" width={88} height={88} />
-          <div><h2>우리 팀에 부르기</h2><p className="muted">같은 지도를 함께 칠해요</p></div>
+          <div><h2>이 팀에 초대</h2><p className="muted">{label} 지도를 함께 칠해요</p></div>
         </div>
         {err ? <p className="team-err" role="alert">{err}</p> : (
           <>
@@ -59,7 +59,7 @@ export function TeamInvite({ lands, onClose }: { lands: number; onClose: () => v
             <button className="btn" disabled={!inv} onClick={() => void copy()}>링크 복사</button>
             <p className="team-foot muted">
               {inv ? `${until(inv.expires)}까지 ${inv.max}명이 쓸 수 있어요${inv.uses ? ` · ${inv.uses}명 들어옴` : ""}` : "링크를 만드는 중…"}<br />
-              우리 가족에게만 보내 주세요. 들어오면 기록을 모두 봐요.
+              들어오면 이 팀 기록을 모두 봐요. 함께할 사람에게만 보내 주세요.
             </p>
             <button className="team-cut" disabled={!inv} onClick={() => void cut()}>링크 끊기</button>
           </>

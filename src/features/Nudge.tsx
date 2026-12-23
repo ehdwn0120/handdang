@@ -59,7 +59,7 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
     <div className="nudge card" role="region" aria-label="팀 초대">
       <button className="nudge-open" onClick={() => go({ pop: "team" })}>
         <div className="nudge-cover nudge-cat"><img src="./art/pose/pair.webp" alt="" /></div>
-        <div className="nudge-body"><p className="nudge-cap">우리 팀</p><h4>같이 칠할 사람 부르기</h4><p className="muted">같은 지도를 함께 칠해요</p></div>
+        <div className="nudge-body"><p className="nudge-cap">우리 팀</p><h4>같이 칠할 사람 초대하기</h4><p className="muted">같은 지도를 함께 칠해요</p></div>
       </button>
       <button className="icon-btn nudge-x" aria-label="그만 보기" onClick={() => save({ ...seen, team: true })}><X size={18} /></button>
     </div>

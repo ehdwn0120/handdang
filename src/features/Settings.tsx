@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
@@ -7,8 +8,9 @@ import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
-import { back, go, usePop } from "../lib/router";
-import { Chevron, Seal } from "../ui/bits";
+import { back, go, usePop, useRoute } from "../lib/router";
+import { Chevron, Seal, X } from "../ui/bits";
+import { TeamList } from "./Teams";
 import { VERSION, hasDesk } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
@@ -34,7 +36,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const [names, setNames] = useState<{ id: string; name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
   const [name, setName] = useState(author);
-  const [editName, setEditName] = useState(false);
+  const pop = useRoute().pop;
   const [invite, setInvite] = useState<string | null>(null);
   const [team, setTeam] = useState(""), [editTeam, setEditTeam] = useState(false);
   const { evt, installed } = useInstall();
@@ -46,8 +48,10 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast((x as Error).message); }
   }
 
+  const label = teamLabel(me?.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name);
+
   async function quit() {
-    if (!(await ask({ title: "이 팀에서 나갈까요?", message: "이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.", ok: "나가기", danger: true }))) return;
+    if (!(await ask({ title: `${label}에서 나갈까요?`, message: "이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.", ok: "나가기", danger: true }))) return;
     try { await leaveTeam(); } catch (x) { toast((x as Error).message); }
   }
 
@@ -56,9 +60,9 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   }
 
   async function remove(action: "delete_me" | "delete_family") {
-    const what = action === "delete_me" ? "내 계정을" : many ? "이 팀의 모든 기록과 사진을" : "가족 전체 기록과 사진, 가족 구성원을";
-    if (!(await ask({ title: `${what} 지울까요?`, message: "되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
-    if (!(await ask({ title: "정말 지울까요?", message: "'백업 → 내보내기' 파일에는 글만 들어가요. 사진은 따로 저장해 두세요.", ok: "그래도 지우기", danger: true }))) return;
+    const what = action === "delete_me" ? "내 계정을" : `${label}의 기록과 사진을 모두`;
+    if (!(await ask({ title: `${what} 지울까요?`, message: action === "delete_me" ? "되돌릴 수 없어요." : "팀도 없어져서 함께하는 사람 모두 볼 수 없게 돼요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
+    if (!(await ask({ title: "정말 지울까요?", message: "'파일로 내보내기'에는 글만 들어가요. 사진은 따로 저장해 두세요.", ok: "그래도 지우기", danger: true }))) return;
     try { await deleteAccount(action); } catch (x) { toast((x as Error).message); }
   }
 
@@ -89,6 +93,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     URL.revokeObjectURL(a.href);
   }
 
+  const saved = !hasSupabase ? "이 폰에만" : savedLabel(sync.phase, sync.pending, sync.lastSync);
   return (
     <main className="page paper under-tabs">
       <div className="page-inner">
@@ -100,25 +105,52 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
 
+        {me?.family_id && (
+          <section className="card set-card set-team">
+            <div className="team-head">
+              <img src="./art/pose/pair.webp" alt="" width={72} height={72} />
+              <div><h2>{label}</h2><p className="muted">{names.length ? `${names.map((n) => n.name).join(", ")} · ${names.length}명` : "불러오는 중…"}</p></div>
+            </div>
+            <div className="set-btns">
+              {me.role === "owner" && <button className="btn btn-primary" onClick={() => go({ pop: "team" })}>이 팀에 초대</button>}
+              <button className="btn" onClick={() => go({ pop: "set-team" })}>팀 관리</button>
+            </div>
+          </section>
+        )}
+
         <section className="card set-card">
-          <h3>나</h3>
-          <Row label="이름" sub={many ? "이 팀에서만 쓰는 이름이에요" : "가족에게 보이고 기록에 표시돼요"} value={author || "정하기"} open={editName} onClick={() => { setEditName(!editName); setName(author); }} />
-          {editName && (
+          <Row label="내 이름" value={author || "정하기"} onClick={() => { setName(author); go({ pop: "set-me" }); }} />
+          <Row label="길 안내" value={[home && "집", nav && NAV[nav]].filter(Boolean).join(" · ") || "정하기"} onClick={() => go({ pop: "set-nav" })} />
+          <Row label="화면 밝기" value={THEME[theme]} onClick={() => go({ pop: "set-view" })} />
+          <Row label="기록 보관" value={<>{hasSupabase && <i className={`sync-dot sync-${sync.phase}`} />}{saved}</>} onClick={() => go({ pop: "set-data" })} />
+          {session && <Row label="계정" onClick={() => go({ pop: "set-account" })} />}
+        </section>
+
+        <section className="card set-card">
+          <Row label="사용 안내" onClick={() => location.assign("./guide.html")} />
+          {hasDesk && <Row label="고객센터" value="한땅연구소" onClick={help.open} />}
+          {mode && <Row label="홈 화면에 설치" onClick={() => (mode === "android" ? void promptInstall() : guide.open())} />}
+          {(me?.admin || me?.open_signup) && <Row label="다른 집에 앱 소개하기" onClick={() => go({ pop: "set-share" })} />}
+        </section>
+
+        <p className="set-foot muted"><button onClick={() => go({ pop: "set-about" })}>앱 정보</button> · <a href="./privacy.html">개인정보 안내</a></p>
+
+        {pop === "set-me" && (
+          <Pane title="내 이름">
+            <p className="muted set-note">{many ? `${label}에서만 쓰는 이름이에요. 기록에 작게 표시돼요.` : "가족에게 보이고 기록에 작게 표시돼요."}</p>
             <form className="set-form" onSubmit={async (e) => {
               e.preventDefault();
-              try { await saveMyName(name); setEditName(false); toast("이름을 바꿨어요. 내가 쓴 기록에도 함께 바뀌어요."); } catch (x) { toast((x as Error).message); }
+              try { await saveMyName(name); back(); toast("이름을 바꿨어요. 내가 쓴 기록에도 함께 바뀌어요."); } catch (x) { toast((x as Error).message); }
             }}>
               <input className="input" autoFocus value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 동주, 엄마" aria-label="내 이름" />
               <button className="btn btn-primary" disabled={!name.trim() || name.trim() === author}>저장</button>
             </form>
-          )}
-        </section>
+          </Pane>
+        )}
 
-        {me?.family_id && (
-          <section className="card set-card">
-            <h3>우리 팀</h3>
-            <Row label="팀 이름" sub="초대할 때 보여요" value={teamLabel(me.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name)} open={editTeam}
-              onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
+        {pop === "set-team" && me?.family_id && (
+          <Pane title="팀 관리">
+            <Row label="팀 이름" value={label} open={editTeam} onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
             {editTeam && (
               <form className="set-form" onSubmit={async (e) => {
                 e.preventDefault();
@@ -128,6 +160,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 <button className="btn btn-primary" disabled={!team.trim() || team.trim() === me.team}>저장</button>
               </form>
             )}
+            <h3>함께하는 사람</h3>
             {!names.length && <div className="set-row"><span className="muted">불러오는 중…</span></div>}
             {names.map((n) => (
               <div className="set-row" key={n.id}>
@@ -135,103 +168,119 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 {n.owner ? <span className="set-v">가족장</span> : me.role === "owner" && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
               </div>
             ))}
-            {me.role === "owner" && <Row label="우리 팀에 부르기" sub="우리 가족 기록을 함께 보고 칠해요" onClick={() => go({ pop: "team" })} />}
-            {(many || me.admin || me.open_signup) && <Row label={many ? "다른 팀 보기" : "내 팀 하나 더 만들기"} sub={many ? `${teams.length}팀에 들어가 있어요` : "본가처럼 따로 쓰는 지도를 만들어요"} onClick={() => go({ pop: "teams" })} />}
-            {(me.admin || me.open_signup) && <Row label="새 가족 초대하기" sub="다른 집에 새 지도를 만들어 줘요. 나는 못 봐요" onClick={() => void newInvite()} />}
-            {many && names.length > 1 && <Row label="이 팀에서 나가기" sub="다른 팀은 그대로예요" onClick={() => void quit()} />}
-            {invite && (
-              <div className="invite-box">
-                <p><b>새 가족을 만드는 링크</b><br />7일 동안 한 번만 쓸 수 있어요</p>
-                <input className="input" readOnly value={invite} onFocus={(e) => e.target.select()} aria-label="초대 링크" />
-                <button className="btn btn-primary" onClick={() => void share(invite)}>보내기</button>
+            {(many || me.admin || me.open_signup) && <>{many ? <h3 className="set-line">내 팀</h3> : <hr />}<TeamList onSame={back} /></>}
+            {((many && names.length > 1) || me.role === "owner") && <hr />}
+            {many && names.length > 1 && <Row label="이 팀에서 나가기" onClick={() => void quit()} />}
+            {me.role === "owner" && <Row label="이 팀 기록 모두 지우기" danger onClick={() => void remove("delete_family")} />}
+          </Pane>
+        )}
+
+        {pop === "set-nav" && (
+          <Pane title="길 안내">
+            <Row label="집" value={home ? home.addr ?? "저장됨" : "주소 넣기"} onClick={() => go({ home: true })} />
+            <div className="set-row set-seg">
+              <span className="set-l">지도 앱</span>
+              <Seg value={nav} onPick={setNav} items={Object.entries(NAV) as [keyof typeof NAV, string][]} />
+            </div>
+          </Pane>
+        )}
+
+        {pop === "set-view" && (
+          <Pane title="화면 밝기">
+            <div className="set-row set-seg"><Seg value={theme} onPick={setTheme} items={Object.entries(THEME) as [keyof typeof THEME, string][]} /></div>
+            <p className="muted set-note">자동은 폰 설정을 따라가요.</p>
+          </Pane>
+        )}
+
+        {pop === "set-data" && (
+          <Pane title="기록 보관">
+            {hasSupabase ? (
+              <Row label={saved} value="다시 맞추기" onClick={() => void syncNow()} disabled={sync.phase === "syncing"} sub={savedSub(sync.phase, sync.lastSync)} />
+            ) : <div className="set-row"><span className="set-l">이 폰에만 저장돼요</span></div>}
+            {usage && (
+              <div className="set-row set-usage">
+                <span className="set-l">사진 용량</span>
+                <span className="set-v">{fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}</span>
+                <div className={`set-bar${usage.mine >= FAMILY_LIMIT * 0.9 ? " full" : ""}`} aria-hidden><i style={{ width: `${Math.min(100, Math.max(1.5, (usage.mine / FAMILY_LIMIT) * 100))}%` }} /></div>
               </div>
             )}
-          </section>
+            <hr />
+            <Row label="파일로 내보내기" sub="글만 들어가요. 사진은 빠져요" onClick={() => void doExport()} />
+            <Row label="파일에서 가져오기" onClick={() => file.current?.click()} />
+            <input
+              ref={file}
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                try { toast(`여행 ${await importJSON(f)}개를 불러왔어요`); }
+                catch (err) { toast((err as Error).message); }
+                e.target.value = "";
+              }}
+            />
+            {usage?.left != null && (
+              <details className="set-admin">
+                <summary>관리자 메뉴<Chevron /></summary>
+                {usage.all != null && <div className="set-row"><span className="set-l">전체 가족 사진</span><span className="set-v">{fmtBytes(usage.all)} / 10GB</span></div>}
+                {usage.supa != null && <div className="set-row"><span className="set-l">옛 저장소에 남은 파일</span><span className="set-v">{fmtBytes(usage.supa)}</span></div>}
+                {usage.left > 0 && <Row label="옛 사진 옮기기" value={`${usage.left}장`} onClick={() => void migrate()} disabled={mig?.endsWith("…")} />}
+                <Row label="사진 빠짐없는지 확인" sub={mig ?? undefined} onClick={() => void verify()} disabled={mig?.endsWith("…")} />
+              </details>
+            )}
+          </Pane>
         )}
 
-        <section className="card set-card">
-          <h3>길 안내</h3>
-          <Row label="집" value={home ? home.addr ?? "저장됨" : "주소 넣기"} onClick={() => go({ home: true })} />
-          <div className="set-row set-seg">
-            <span className="set-l">지도 앱</span>
-            <Seg value={nav} onPick={setNav} items={[["naver", "네이버 지도"], ["kakao", "카카오내비"]]} />
-          </div>
-        </section>
-
-        <section className="card set-card">
-          <h3>화면</h3>
-          <div className="set-row set-seg">
-            <span className="set-l">밝기</span>
-            <Seg value={theme} onPick={setTheme} items={[["system", "자동"], ["light", "밝게"], ["dark", "어둡게"]]} />
-          </div>
-          {mode && <Row label="홈 화면에 설치" sub="앱처럼 열고 인터넷 없이도 볼 수 있어요" onClick={() => (mode === "android" ? void promptInstall() : guide.open())} />}
-        </section>
-
-        <section className="card set-card">
-          <h3>기록 보관</h3>
-          {hasSupabase ? (
-            <Row label="동기화" value="지금 맞추기" onClick={() => void syncNow()} disabled={sync.phase === "syncing"}
-              sub={<><i className={`sync-dot sync-${sync.phase}`} aria-hidden />{syncLabel(sync.phase, sync.pending, sync.lastSync)}</>} />
-          ) : <div className="set-row"><span className="set-l">동기화<small>이 기기에만 저장돼요</small></span></div>}
-          {usage && (
-            <div className="set-row set-usage">
-              <span className="set-l">사진 용량</span>
-              <span className="set-v">{fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}</span>
-              <div className={`set-bar${usage.mine >= FAMILY_LIMIT * 0.9 ? " full" : ""}`} aria-hidden><i style={{ width: `${Math.min(100, Math.max(1.5, (usage.mine / FAMILY_LIMIT) * 100))}%` }} /></div>
-            </div>
-          )}
-          <Row label="파일로 내보내기" sub="글만 저장돼요. 사진은 들어가지 않아요" onClick={() => void doExport()} />
-          <Row label="파일에서 가져오기" onClick={() => file.current?.click()} />
-          <input
-            ref={file}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              try { toast(`여행 ${await importJSON(f)}개를 불러왔어요`); }
-              catch (err) { toast((err as Error).message); }
-              e.target.value = "";
-            }}
-          />
-        </section>
-
-        {session && (
-          <section className="card set-card">
-            <h3>계정</h3>
+        {pop === "set-account" && session && (
+          <Pane title="계정">
             <div className="set-row"><span className="set-l">이메일</span><span className="set-v">{session.user.email}</span></div>
             <Row label="로그아웃" onClick={() => void logout()} />
-            <Row label="내 계정 지우기" sub={many ? "모든 팀에서 나가요. 나 혼자인 팀은 기록도 지워져요" : names.length === 1 ? "가족에 나 혼자라 기록과 사진도 지워져요" : "로그인만 사라지고 가족 기록은 남아요"} onClick={() => void remove("delete_me")} />
-            {me?.role === "owner" && <Row label="가족 전체 지우기" sub={many ? "지금 보는 팀의 기록과 사진만 지워져요" : "모두의 기록과 사진이 지워져요"} danger onClick={() => void remove("delete_family")} />}
-          </section>
+            <hr />
+            <Row label="내 계정 지우기" sub={many ? "모든 팀에서 나가요. 나 혼자인 팀은 기록도 지워져요" : names.length === 1 ? "팀에 나 혼자라 기록과 사진도 지워져요" : "로그인만 사라지고 팀 기록은 남아요"} danger onClick={() => void remove("delete_me")} />
+          </Pane>
         )}
 
-        <section className="card set-card">
-          <h3>도움말</h3>
-          <Row label="사용 안내" sub="처음부터 차근차근 알려 드려요" onClick={() => location.assign("./guide.html")} />
-          {hasDesk && <Row label="고객센터" value="한땅연구소" onClick={help.open} />}
-        </section>
-
-        {usage?.left != null && (
-          <details className="card set-card set-admin">
-            <summary>관리자 메뉴<Chevron /></summary>
-            {usage.all != null && <div className="set-row"><span className="set-l">전체 가족 사진</span><span className="set-v">{fmtBytes(usage.all)} / 10GB</span></div>}
-            {usage.supa != null && <div className="set-row"><span className="set-l">옛 저장소에 남은 파일</span><span className="set-v">{fmtBytes(usage.supa)}</span></div>}
-            {usage.left > 0 && <Row label="옛 사진 옮기기" value={`${usage.left}장`} onClick={() => void migrate()} disabled={mig?.endsWith("…")} />}
-            <Row label="사진 빠짐없는지 확인" sub={mig ?? undefined} onClick={() => void verify()} disabled={mig?.endsWith("…")} />
-          </details>
+        {pop === "set-share" && (
+          <Pane title="다른 집에 앱 소개하기">
+            <p className="muted set-note">그 집만의 지도가 새로 생겨요. 서로 기록은 안 보여요.</p>
+            {invite ? (
+              <div className="set-form">
+                <input className="input" readOnly value={invite} onFocus={(e) => e.target.select()} aria-label="초대 링크" />
+                <button className="btn btn-primary" onClick={() => void share(invite)}>보내기</button>
+                <p className="muted set-note">7일 동안 한 집만 쓸 수 있어요. 다른 집에는 새 링크를 보내 주세요.</p>
+              </div>
+            ) : <div className="set-form"><button className="btn btn-primary" onClick={() => void newInvite()}>링크 만들기</button></div>}
+          </Pane>
         )}
 
-        <div className="about">
-          <Seal size={52} />
-          <p className="serif about-name">한땅한땅</p>
-          <p className="muted">행정동 경계 {geoVersion.replace(/(\d{4})(\d{2})(\d{2})/, "$1.$2.$3")} 기준 (vuski/admdongkor) · 국가 경계 Natural Earth</p>
-          <p className="muted">버전 {VERSION} · <a href="./privacy.html">개인정보 안내</a></p>
-        </div>
+        {pop === "set-about" && (
+          <Pane title="앱 정보">
+            <div className="about">
+              <Seal size={52} />
+              <p className="serif about-name">한땅한땅</p>
+              <p className="muted">버전 {VERSION}</p>
+              <p className="muted">행정동 경계 {geoVersion.replace(/(\d{4})(\d{2})(\d{2})/, "$1.$2.$3")} 기준 (vuski/admdongkor)<br />국가 경계 Natural Earth</p>
+            </div>
+          </Pane>
+        )}
       </div>
     </main>
   );
+}
+
+const NAV = { naver: "네이버 지도", kakao: "카카오내비" }, THEME = { system: "자동", light: "밝게", dark: "어둡게" };
+
+/** 아래에서 올라오는 창. 폰의 뒤로가기로 닫힘 */
+function Pane({ title, children }: { title: string; children: ReactNode }) {
+  return createPortal(
+    <div className="gate-back team-back" onClick={back}>
+      <div className="gate-sheet card set-pane" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn team-x" onClick={back} aria-label="닫기"><X /></button>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </div>, document.body);
 }
 
 /** 설정 한 줄: 왼쪽 이름(설명), 오른쪽 값과 화살표 */
@@ -258,12 +307,15 @@ async function share(url: string) {
   toast("링크를 복사했어요. 카톡에 붙여 넣으세요.");
 }
 
-function syncLabel(phase: string, pending: number, last: number | null) {
-  if (phase === "syncing") return "맞추는 중…";
-  if (phase === "offline") return pending ? `인터넷 연결을 기다리는 중 (${pending}건 대기)` : "오프라인 — 연결되면 자동으로 맞춰요";
-  if (phase === "error") return "맞추지 못했어요";
-  if (pending) return `올릴 것 ${pending}건`;
-  return last ? `모두 같아요 · ${ago(last)}` : "준비 중";
+function savedLabel(phase: string, pending: number, last: number | null): string {
+  if (phase === "error") return "저장하지 못했어요";
+  if (phase === "offline") return pending ? `${pending}개 기다리는 중` : "인터넷 없음";
+  if (pending) return `${pending}개 올리는 중`;
+  return last ? "모두 저장됨" : "확인하는 중";
+}
+function savedSub(phase: string, last: number | null) {
+  if (phase === "offline") return "인터넷에 연결되면 저절로 저장돼요";
+  return last ? `${ago(last)} 맞췄어요` : undefined;
 }
 function ago(t: number) {
   const s = Math.round((Date.now() - t) / 1000);

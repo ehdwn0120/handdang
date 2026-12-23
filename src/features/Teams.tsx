@@ -22,6 +22,19 @@ export function TeamPill() {
 }
 
 export function TeamPick({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="gate-back team-back" onClick={onClose}>
+      <div className="gate-sheet card team-sheet" role="dialog" aria-label="팀 고르기" onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn team-x" onClick={onClose} aria-label="닫기"><X /></button>
+        <h2>어느 팀 지도를 볼까요?</h2>
+        <TeamList onSame={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/** 내 팀들(둘 이상일 때)과 새 팀 만들기. 지도 위 창과 설정의 팀 관리에서 함께 씀 */
+export function TeamList({ onSame }: { onSame: () => void }) {
   const teams = useTeams((s) => s.teams), me = useMe((s) => s.me);
   const [left, setLeft] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false), [name, setName] = useState<string | null>(null);
@@ -30,41 +43,35 @@ export function TeamPick({ onClose }: { onClose: () => void }) {
     void Promise.all(teams.map(async (t) => [t.id, await unsentIn(t.id)] as const)).then((x) => setLeft(Object.fromEntries(x))).catch(() => {});
   }, [teams]);
   const pick = async (t: Team) => {
-    if (t.id === famNow()) return onClose();
+    if (t.id === famNow()) return onSame();
     setBusy(true);
-    history.replaceState(history.state, "", "#/r/KR"); // 새로 열면 그 팀의 첫 지도부터
     await switchTeam(t.id).catch((x) => { setBusy(false); toast((x as Error).message); });
   };
   const make = async () => {
     setBusy(true);
-    history.replaceState(history.state, "", "#/r/KR");
     try { await newTeam(name!); } catch (x) { setBusy(false); toast((x as Error).message); }
   };
   return (
-    <div className="gate-back team-back" onClick={onClose}>
-      <div className="gate-sheet card team-sheet" role="dialog" aria-label="팀 고르기" onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn team-x" onClick={onClose} aria-label="닫기"><X /></button>
-        <h2>{teams.length > 1 ? "어느 팀 지도를 볼까요?" : "팀 하나 더 만들기"}</h2>
-        {teams.map((t, i) => {
-          const on = t.id === famNow();
-          return (
-            <button key={t.id} className={`team-row${on ? " on" : ""}`} aria-current={on || undefined} disabled={busy} onClick={() => void pick(t)}>
-              <img src={`./art/pose/${POSE[i % POSE.length]}.webp`} alt="" width={56} height={56} />
-              <span><b>{labelOf(t)}</b><small>{t.members}명 · 기록 {t.trips}개{left[t.id] ? ` · 안 올라간 것 ${left[t.id]}개` : ""}</small></span>
-              {on ? <em>보는 중</em> : t.news > 0 && <em className="news">새 기록 {t.news}</em>}
-            </button>
-          );
-        })}
-        {(me?.admin || me?.open_signup) && teams.length < 5 && (name === null
-          ? <button className="btn team-new" disabled={busy} onClick={() => setName("")}>+ 새 팀 만들기</button>
-          : (
-            <form className="team-form" onSubmit={(e) => { e.preventDefault(); void make(); }}>
-              <input className="input" autoFocus value={name} maxLength={12} onChange={(e) => setName(e.target.value)} placeholder="예: 본가" aria-label="새 팀 이름" />
-              <button className="btn btn-primary" disabled={busy || !name.trim()}>만들기</button>
-            </form>
-          ))}
-        <p className="team-foot muted">{busy ? "팀 지도를 여는 중…" : "팀끼리는 서로 기록을 볼 수 없어요"}</p>
-      </div>
+    <div className="team-list">
+      {teams.length > 1 && teams.map((t, i) => {
+        const on = t.id === famNow();
+        return (
+          <button key={t.id} className={`team-row${on ? " on" : ""}`} aria-current={on || undefined} disabled={busy} onClick={() => void pick(t)}>
+            <img src={`./art/pose/${POSE[i % POSE.length]}.webp`} alt="" width={56} height={56} />
+            <span><b>{labelOf(t)}</b><small>{t.members}명 · 기록 {t.trips}개{left[t.id] ? ` · 안 올라간 것 ${left[t.id]}개` : ""}</small></span>
+            {on ? <em>보는 중</em> : t.news > 0 ? <em className="news">새 기록 {t.news}</em> : <em className="see">지도 보기</em>}
+          </button>
+        );
+      })}
+      {(me?.admin || me?.open_signup) && teams.length < 5 && (name === null
+        ? <button className="team-new" disabled={busy} onClick={() => setName("")}>+ 새 팀 만들기</button>
+        : (
+          <form className="team-form" onSubmit={(e) => { e.preventDefault(); void make(); }}>
+            <input className="input" autoFocus value={name} maxLength={12} onChange={(e) => setName(e.target.value)} placeholder="예: 본가" aria-label="새 팀 이름" />
+            <button className="btn btn-primary" disabled={busy || !name.trim()}>만들기</button>
+          </form>
+        ))}
+      <p className="team-foot muted">{busy ? "팀 지도를 여는 중…" : "기록은 팀마다 따로 모여요"}</p>
     </div>
   );
 }

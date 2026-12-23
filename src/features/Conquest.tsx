@@ -43,7 +43,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
           <p className="conq-big"><b>{landPct(got)}</b>%</p>
           <Bar got={got} total={total} />
           <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳 · 나라 {stats.countries}곳</p>
-          {owner && <button className="btn chain-next" onClick={() => go({ pop: "team" })}>우리 팀에 부르기</button>}
+          {owner && <button className="btn chain-next" onClick={() => go({ pop: "team" })}>이 팀에 초대</button>}
           <div className="legend conq-legend" aria-label="지도 색 설명">
             <span>많이 갈수록 진해요</span>
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}

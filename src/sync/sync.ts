@@ -8,6 +8,7 @@ import { inApp } from "../lib/install";
 import { useCart } from "../lib/cart";
 import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { currentRoute, format } from "../lib/router";
 import { DB, db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/db";
 import { BASE, NOW, SCOPE, dbName, famNow, scoped, setFam } from "../data/scope";
 import { supabase } from "./supabase";
@@ -154,6 +155,8 @@ export async function switchTeam(id: string, carry = false) {
 const SAY = "handdang-say"; // 새로 연 뒤에 보여 줄 말
 /** 앱을 새로 열면서 그 팀으로 */
 function openTeam(id: string | null) {
+  // 기록을 쓰던 중이면 그 화면 그대로, 아니면 그 팀의 첫 지도부터
+  history.replaceState(history.state, "", sessionStorage.getItem(DRAFT) ? format({ ...currentRoute(), pop: null }) : "#/r/KR");
   if (id) localStorage.setItem(NOW, id); else localStorage.removeItem(NOW);
   usePrefs.getState().setAuthor(useTeams.getState().teams.find((t) => t.id === id)?.name ?? "");
   location.reload();
@@ -541,6 +544,7 @@ export async function clearAll() {
   for (const k of Object.keys(localStorage)) if (/^handdang-(sync|purge):/.test(k)) localStorage.removeItem(k);
   for (const k of [OWNER, BASE, NOW, TEAMS]) localStorage.removeItem(k);
   sessionStorage.removeItem(DRAFT);
+  history.replaceState(history.state, "", "#/r/KR"); // 다음에 들어오면 첫 지도부터
   usePrefs.setState({ home: null });
   useTeams.setState({ teams: [] });
   setFam(null);

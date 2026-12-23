@@ -146,3 +146,29 @@ body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 17
 .team-seg button { flex: 1 1 40%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 16px; background: var(--team-bg); color: var(--ink-2); font: 400 16px Jua, sans-serif; word-break: keep-all; }
 .team-seg button[aria-pressed="true"] { background: #1d7a63; color: #fff; }
 .team-note { width: 100%; max-width: 640px; margin-bottom: 8px; text-align: center; font-size: 14px; color: var(--ink-2); }
+.team-list { display: grid; gap: 10px; }
+.team-new { justify-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--fact); font: 400 17px Jua, sans-serif; }
+.team-new + .team-foot { margin-top: -10px; }
+.team-row em.see { color: var(--fact); }
+
+/* 설정: 첫 화면은 짧게, 자세한 것은 창으로 */
+.under-tabs .set-card:not(.set-team) { padding-top: 8px; }
+.set-v .sync-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
+.set-team { padding-bottom: 16px; }
+.set-team h2 { font: 400 22px Jua, sans-serif; }
+.set-team .team-head { padding-right: 0; }
+.set-team .team-head img { width: 72px; height: 72px; }
+.set-btns { display: flex; gap: 8px; margin-top: 8px; }
+.set-btns .btn { flex: 1; min-height: 50px; }
+.set-foot { margin: 14px 0 0; text-align: center; font-size: 13px; }
+.set-foot button, .set-foot a { display: inline-block; min-height: 44px; padding: 12px 8px; border: 0; background: none; color: inherit; font: inherit; line-height: 20px; }
+.set-pane { position: relative; max-height: 92dvh; overflow-y: auto; }
+.set-pane h2 { margin-bottom: 8px; padding-right: 40px; word-break: keep-all; }
+.set-pane h3 { margin: 14px 0 4px; font: 600 13.5px Pretendard, sans-serif; color: var(--ink-2); }
+.set-pane hr { margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
+.set-pane .set-line { padding-top: 14px; border-top: 1px solid var(--line); margin-bottom: 8px; }
+.set-pane .set-form { margin-top: 10px; }
+.set-pane .set-admin { padding: 0; margin-top: 10px; border-top: 1px solid var(--line); }
+.set-pane .about { margin: 6px 0 10px; }
+.set-pane .set-seg > .set-pick:only-child { max-width: none; }
+.set-note { font-size: 14.5px; line-height: 1.5; word-break: keep-all; }
