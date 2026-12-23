@@ -14,7 +14,7 @@ export function LandGauge({ trips }: { trips: TripFull[] }) {
   const picked = usePrefs((s) => s.title), adj = useAdj();
   const title = useMemo(() => { const q = quests(trips); return titleNow(titles(q.best, q.done), picked); }, [trips, picked, adj]);
   return (
-    <button className="hud card" onClick={() => go({ conq: true })} aria-label={`대한민국 ${pct}퍼센트, ${totalSgg()}곳 중 ${got}곳${title ? `, 칭호 ${title.name}` : ""}. 자세히 보기`}>
+    <button className="hud card" onClick={() => go({ tab: "land" })} aria-label={`대한민국 ${pct}퍼센트, ${totalSgg()}곳 중 ${got}곳${title ? `, 칭호 ${title.name}` : ""}. 자세히 보기`}>
       <span className="hud-flag kr" style={{ backgroundImage: "url(flags/KR.png)" }} />
       <span className="hud-main">
         {title && <em className="hud-title">{title.name}</em>}
@@ -50,7 +50,7 @@ export function Goal({ trips }: { trips: TripFull[] }) {
   const q = useMemo(() => quests(trips).open[0], [trips, adj]);
   const left = q ? q.need - q.got : 0;
   return (
-    <button className="goal card" onClick={() => go({ conq: true })}>
+    <button className="goal card" onClick={() => go({ tab: "land" })}>
       <img src={q ? posesFor([q])[0] : "./art/pose/flat.webp"} alt="" width={54} height={54} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>

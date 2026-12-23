@@ -4,7 +4,7 @@ import { usePrefs } from "../lib/store";
 import { getHere } from "../lib/here";
 import { addressAt, preloadKakao, searchAddress, type Addr } from "../lib/poi";
 import { toast } from "../lib/Dialog";
-import { Back, Pin } from "../ui/bits";
+import { PageBar, Pin } from "../ui/bits";
 
 /** 집 위치 정하기: 주소·건물 이름 검색 또는 지금 위치 */
 export default function HomeSearch() {
@@ -39,9 +39,7 @@ export default function HomeSearch() {
   return (
     <main className="page paper home-page">
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" aria-label="뒤로" onClick={back}><Back /></button>
-        </div>
+        <PageBar />
         <h1 className="page-title">집이 어디예요?</h1>
         <p className="muted home-sub">길 안내의 출발지로 써요. 이 폰에만 저장돼요.</p>
         <input className="input" type="search" enterKeyHint="search" autoFocus autoComplete="off" value={q} onChange={(e) => { setQ(e.target.value); setHits(null); setMsg(null); }} placeholder="도로명, 지번, 아파트 이름" aria-label="집 주소 검색" />

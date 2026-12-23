@@ -8,7 +8,7 @@ import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
 import { back, go, useRoute } from "../../lib/router";
 import { regionCaption } from "../../geo/regions";
-import { Back, Edit, Pin, Trash } from "../../ui/bits";
+import { PageBar, Edit, Pin, Trash } from "../../ui/bits";
 import YouTube from "./YouTube";
 import MiniMap from "./MiniMap";
 import { getRegion } from "../../geo/regions";
@@ -25,8 +25,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
   return (
     <article className="page paper" aria-label={trip.title}>
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
+        <PageBar right={
           <div style={{ display: "flex" }}>
             <button className="icon-btn" aria-label="수정" onClick={() => go({ edit: trip.id, trip: null }, { replace: true })}><Edit size={20} /></button>
             <button
@@ -39,7 +38,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
               }}
             ><Trash size={20} /></button>
           </div>
-        </div>
+        } />
 
         <h1 className="page-title">{trip.title}</h1>
         <div className="page-meta">

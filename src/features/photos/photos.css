@@ -12,7 +12,7 @@
   background: var(--ink); color: var(--card); cursor: pointer; }
 .ph-x::after { content: ""; position: absolute; inset: -9px; } /* 44px 터치 영역 */
 .ph-add { aspect-ratio: 1; border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 10px; background: transparent;
-  color: var(--ink-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 12.5px; cursor: pointer; min-height: 88px; }
+  color: var(--ink-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 13px; cursor: pointer; min-height: 88px; }
 .ph-add:disabled { cursor: progress; }
 .ph-err { grid-column: 1 / -1; }
 .ph-hint { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

@@ -6,10 +6,10 @@
 .trip-card:active { background: color-mix(in srgb, var(--paper-2) 50%, transparent); }
 .trip-card-body { min-width: 0; flex: 1; }
 .trip-card h4 { font-size: 15px; font-weight: 700; line-height: 1.35; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.trip-card p { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-card p { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trip-card-media { color: var(--fact); font-weight: 600; font-size: 12px !important; margin-top: 2px; }
 
-/* 전체 화면 페이지 (여행 상세, 기록 폼, 타임라인, 설정) */
+/* 전체 화면 페이지 (여행 상세, 기록 폼, 우리 땅, 기록, 설정) */
 .page {
   position: absolute; inset: 0; z-index: 30; overflow-y: auto; overscroll-behavior: contain;
   padding: calc(var(--safe-top) + 8px) 18px calc(var(--safe-bottom) + 96px);
@@ -20,8 +20,9 @@
 .page-inner { max-width: 640px; margin: 0 auto; background: inherit; }
 .page-bar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; position: sticky; top: -8px; z-index: 2; background: inherit; }
 .page-bar::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--safe-top)) 0 0; background: inherit; } /* 내용이 제목 뒤로 비치지 않게 (노치 자리까지) */
-.page-title { font-size: 24px; font-weight: 800; line-height: 1.25; letter-spacing: -.3px; }
-.page-meta { color: var(--ink-2); font-size: 13.5px; margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.page-title { font-size: 24px; line-height: 1.25; }
+.page-bar b { font: 400 18px var(--serif); }
+.page-meta { color: var(--ink-2); font-size: 14px; margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .section-label { font-size: 12px; letter-spacing: 1.5px; color: var(--ink-2); font-weight: 700; margin: 26px 0 10px; }
 
 .yt { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 16px; overflow: hidden; background: #191f28; border: 0; padding: 0; display: block; box-shadow: var(--shadow); }
@@ -32,7 +33,7 @@
 
 .memo { border-left: 3px solid var(--v2); padding: 2px 0 2px 12px; white-space: pre-wrap; color: var(--ink); }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; }
-.tag { font-size: 12.5px; color: var(--link); }
+.tag { font-size: 13px; color: var(--link); }
 
 .minimap { width: 100%; height: 150px; border-radius: 14px; border: 0; background: var(--map-water); display: block; }
 .place-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -40,7 +41,7 @@
 .poi-card-top { display: flex; gap: 10px; }
 .poi-card-top > svg { flex: none; color: var(--link); margin-top: 2px; }
 .poi-card b { font-size: 15px; }
-.poi-card p, .poi-card a { font-size: 12.5px; display: block; }
+.poi-card p, .poi-card a { font-size: 13px; display: block; }
 .poi-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .poi-links .btn { text-decoration: none; color: var(--ink); }
 .page.under-tabs { background: var(--paper-2); }
@@ -49,8 +50,8 @@
 .blog-card:active { background: color-mix(in srgb, var(--ink) 8%, var(--paper-2)); }
 .blog-body { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .blog-body b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.blog-body .muted { font-size: 12.5px; }
-.blog-go { font-size: 22px; color: var(--ink-2); }
+.blog-body .muted { font-size: 13px; }
+.blog-go { font-size: 20px; color: var(--ink-2); }
 .blog-ico { flex: none; width: 32px; height: 32px; border-radius: 9px; background: #03c75a; color: #fff; font-weight: 900; font-size: 16px; display: grid; place-items: center; }
 .blog-row { display: grid; grid-template-columns: 32px 1fr 44px; gap: 8px; align-items: center; }
 .plan-chip { background: var(--fact-soft); color: var(--fact); }

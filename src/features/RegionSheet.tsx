@@ -23,7 +23,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
   if (!r) return null;
   const list = trips.filter((t) => t.status === "confirmed" && t.places.some((p) => p.regionPath.includes(code)));
   const cap = regionCaption(code);
-  const cq = code === "KR" || /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
+  const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   return (
     <Sheet
       snap={snap}
@@ -37,16 +37,16 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
             <p className="muted rs-cap">{cap ? `${cap} · ` : ""}{levelLabel(code)}</p>
             <h2 className="serif rs-title">{r.name}</h2>
             <p className="muted rs-meta">
-              {visit ? `최근 방문 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
+              {visit ? `마지막 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
             </p>
           </div>
-          {visit ? <span className="stamp rs-stamp">{visit.visits}회 방문</span> : null}
+          {visit ? <span className="stamp rs-stamp">{visit.visits}번 갔어요</span> : null}
         </div>
       }
     >
       {cq && (
-        <button className="rs-conq dock-stats-btn" onClick={() => go({ conq: true })}>
-          <span>{code === "KR" ? "전국 시군구" : `${r.name} 시군구`} {cq.total}곳 중 <b>{cq.got}곳</b></span>
+        <button className="rs-conq dock-stats-btn" onClick={() => go({ tab: "land", pop: "land-area" })}>
+          <span>시군구 {cq.total}곳 중 <b>{cq.got}곳</b></span>
           <span style={{ width: 90 }}><Bar got={cq.got} total={cq.total} /></span>
         </button>
       )}
@@ -54,8 +54,8 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
         <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
         </button>
-        {(code === "KR" || code.startsWith("KR-")) && (
-          <button className="btn" style={{ flex: 1 }} onClick={() => go({ rec: true })}>{code === "KR" ? "어디 갈래요?" : "여기는 어때요?"}</button>
+        {code.startsWith("KR-") && (
+          <button className="btn" style={{ flex: 1 }} onClick={() => go({ rec: true })}>여기는 어때요?</button>
         )}
       </div>
       {list.length === 0 ? (

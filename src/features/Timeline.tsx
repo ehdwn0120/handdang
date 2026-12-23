@@ -11,15 +11,16 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
     (years.get(y) ?? years.set(y, []).get(y)!).push(t);
   }
   const done = trips.filter((t) => t.status === "confirmed").length;
+  // 결산은 12월과 1월에만 크게. 그 해 제목에는 또 달지 않음
   const month = new Date().getMonth();
-  const recapYear = new Date().getFullYear() - (month === 0 ? 1 : 0);
+  const recapYear = month === 11 || month === 0 ? String(new Date().getFullYear() - (month === 0 ? 1 : 0)) : null;
   return (
     <main className="page paper under-tabs">
       <div className="page-inner">
-        <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>타임라인</h1></div>
+        <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>기록</h1></div>
         <CatSay who="nyang">{done ? `지금까지 ${done}번 다녀왔어! 또 어디 갈까?` : "첫 깃발은 내가 꽂을래!"}</CatSay>
-        {(month === 11 || month === 0) && (
-          <button className="recap-banner" onClick={() => go({ recap: String(recapYear) })}>{recapYear}년 결산 보기 <span>›</span></button>
+        {recapYear && (
+          <button className="recap-banner" onClick={() => go({ recap: recapYear })}>{recapYear}년 결산 보기 <span>›</span></button>
         )}
         {plans.length > 0 && (
           <section className="year">
@@ -38,7 +39,7 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
         {[...years].map(([y, ts]) => (
           <section key={y} className="year">
             <h2 className="serif year-title">
-              {/^\d{4}$/.test(y) ? <button className="year-title-btn" onClick={() => go({ recap: y })}>{y}<small>{ts.length}번 · 결산 ›</small></button> : <>{y}<small>{ts.length}번</small></>}
+              {/^\d{4}$/.test(y) && y !== recapYear ? <button className="year-title-btn" onClick={() => go({ recap: y })}>{y}<small>{ts.length}번 · 결산 ›</small></button> : <>{y}<small>{ts.length}번</small></>}
             </h2>
             <div className="card" style={{ padding: "2px 14px" }}>
               {ts.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}

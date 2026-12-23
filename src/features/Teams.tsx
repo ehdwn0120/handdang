@@ -4,7 +4,8 @@ import { toast } from "../lib/Dialog";
 import { go } from "../lib/router";
 import { famNow } from "../data/scope";
 import { loadTeams, newTeam, switchTeam, teamLabel, unsentIn, useMe, useTeams, type Team } from "../sync/sync";
-import { Chevron, X } from "../ui/bits";
+import { Chevron } from "../ui/bits";
+import { Pane } from "../ui/Pane";
 import "./extras.css";
 
 const labelOf = (t: Team) => teamLabel(t.team, t.by);
@@ -21,17 +22,9 @@ export function TeamPill() {
   );
 }
 
-export function TeamPick({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="gate-back team-back" onClick={onClose}>
-      <div className="gate-sheet card team-sheet" role="dialog" aria-label="팀 고르기" onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn team-x" onClick={onClose} aria-label="닫기"><X /></button>
-        <h2>어느 팀 지도를 볼까요?</h2>
-        <TeamList onSame={onClose} />
-      </div>
-    </div>
-  );
-}
+export const TeamPick = ({ onClose }: { onClose: () => void }) => (
+  <Pane title="어느 팀 지도를 볼까요?" label="팀 고르기" className="team-sheet" onClose={onClose}><TeamList onSame={onClose} /></Pane>
+);
 
 /** 내 팀들(둘 이상일 때)과 새 팀 만들기. 지도 위 창과 설정의 팀 관리에서 함께 씀 */
 export function TeamList({ onSame }: { onSame: () => void }) {

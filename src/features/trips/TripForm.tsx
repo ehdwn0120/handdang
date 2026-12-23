@@ -13,7 +13,7 @@ import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
 import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
 import { getRegion, levelLabel, loadCities, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
-import { Back, Layers, Pin, Search, X } from "../../ui/bits";
+import { PageBar, Layers, Pin, Search, X } from "../../ui/bits";
 import { TeamField, TeamNote } from "../Teams";
 import "./form.css";
 
@@ -29,6 +29,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [blog, setBlog] = useState("");
   const [blogMsg, setBlogMsg] = useState<string | null>(null);
   const [tagText, setTagText] = useState(() => (draft?.tags ?? []).map((x) => `#${x}`).join(" "));
+  const [more, setMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hits, setHits] = useState<PoiHit[]>([]);
   const [hitsBusy, setHitsBusy] = useState(false);
@@ -247,17 +248,14 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     void id;
   }
 
+  const filled = !!(draft.youtube.length || draft.blogs?.length || draft.tags.length || (draft.title && draft.title !== autoTitle(placeNames)));
   const suggestRegions = photoRegions.filter((c) => !allCodes.includes(c));
   const daysDiffer = photoDays && (photoDays[0] !== draft.startDate || (photoDays[1] !== photoDays[0] ? photoDays[1] : null) !== draft.endDate);
 
   return (
     <div className="page paper form-page" hidden={hidden} aria-label="기록 추가">
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" onClick={back} aria-label="닫기"><Back /></button>
-          <strong>{isPlan ? (draft.id ? "계획 수정" : "가고 싶은 곳") : draft.id ? "기록 수정" : "새 기록"}</strong>
-          <span style={{ width: 44 }} />
-        </div>
+        <PageBar title={isPlan ? (draft.id ? "계획 수정" : "가고 싶은 곳") : draft.id ? "기록 수정" : "새 기록"} />
 
         {!draft.id && <TeamField />}
 
@@ -389,71 +387,10 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           </button>
         </div>
 
-        <label className="field" style={{ marginTop: 18 }}>
-          <span>여행 이름 <small className="muted">(비워 두면 장소 이름으로)</small></span>
-          <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder={autoTitle(placeNames) || "예: 강릉 1박2일"} />
-        </label>
-
         <div className="field" style={{ marginTop: 18 }}>
           <span>{draft.status === "draft" ? "언제 가요?" : "언제 다녀왔어요?"}</span>
           <DatePick past={draft.status !== "draft"} value={[draft.startDate ?? today(), draft.endDate ?? draft.startDate ?? today()]}
             onChange={([a, b]) => patch({ startDate: a, endDate: b !== a ? b : null })} />
-        </div>
-
-        {/* 유튜브 */}
-        <div className="field" style={{ marginTop: 18 }}>
-          <span>유튜브 영상</span>
-          {draft.youtube.map((y) => (
-            <div key={y.id} className="yt-row">
-              <img src={ytThumb(y.id, "mq")} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
-              <input
-                className="input"
-                value={y.title}
-                placeholder="제목 가져오는 중… (직접 써도 돼요)"
-                onChange={(e) => patch({ youtube: draft.youtube.map((x) => (x.id === y.id ? { ...x, title: e.target.value } : x)) })}
-              />
-              <button className="icon-btn" aria-label="영상 빼기" onClick={() => patch({ youtube: draft.youtube.filter((x) => x.id !== y.id) })}><X size={18} /></button>
-            </div>
-          ))}
-          <input
-            className="input"
-            value={yt}
-            inputMode="url"
-            placeholder="링크 붙여넣기 (youtu.be/…, 쇼츠도 돼요)"
-            onChange={(e) => setYt(e.target.value)}
-            onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); addYoutube(t); } }}
-            onKeyDown={(e) => e.key === "Enter" && addYoutube(yt)}
-            onBlur={() => yt && addYoutube(yt)}
-          />
-          {ytMsg && <p className="hint" role="status">{ytMsg}</p>}
-        </div>
-
-        {/* 블로그 */}
-        <div className="field" style={{ marginTop: 18 }}>
-          <span>블로그 글</span>
-          {(draft.blogs ?? []).map((b) => (
-            <div key={b.url} className="blog-row">
-              <span className="blog-ico" aria-hidden="true">{blogSite(b.url) === "네이버 블로그" ? "N" : "B"}</span>
-              <input
-                className="input"
-                value={b.title}
-                placeholder={`${blogSite(b.url)}${blogAuthor(b.url) ? ` · ${blogAuthor(b.url)}` : ""} (제목을 써 두면 좋아요)`}
-                onChange={(e) => patch({ blogs: (draft.blogs ?? []).map((x) => (x.url === b.url ? { ...x, title: e.target.value } : x)) })}
-              />
-              <button className="icon-btn" aria-label="링크 빼기" onClick={() => patch({ blogs: (draft.blogs ?? []).filter((x) => x.url !== b.url) })}><X size={18} /></button>
-            </div>
-          ))}
-          <input
-            className="input"
-            value={blog}
-            inputMode="url"
-            placeholder="링크 붙여넣기 (네이버 블로그, 티스토리…)"
-            onChange={(e) => setBlog(e.target.value)}
-            onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); addBlog(t); } }}
-            onKeyDown={(e) => e.key === "Enter" && addBlog(blog)}
-            onBlur={() => blog && addBlog(blog)}
-          />
-          {blogMsg && <p className="hint" role="status">{blogMsg}</p>}
         </div>
 
         {/* 사진 */}
@@ -482,10 +419,73 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           <textarea className="input" value={draft.memo} onChange={(e) => patch({ memo: e.target.value })} placeholder="그날 기억하고 싶은 것" />
         </label>
 
-        <label className="field" style={{ marginTop: 18 }}>
-          <span>태그</span>
-          <input className="input" value={tagText} onChange={(e) => { setTagText(e.target.value); patch({ tags: e.target.value.split(/[\s,#]+/).filter(Boolean) }); }} placeholder="#먹방 #바다" />
-        </label>
+        {more || filled ? (
+          <div onFocus={() => setMore(true)}>{/* 쓰는 중에 다 지워도 접히지 않게 */}
+          <label className="field" style={{ marginTop: 18 }}>
+            <span>여행 이름 <small className="muted">(비워 두면 장소 이름으로)</small></span>
+            <input className="input" value={draft.title} onChange={(e) => patch({ title: e.target.value })} placeholder={autoTitle(placeNames) || "예: 강릉 1박2일"} />
+          </label>
+          {/* 유튜브 */}
+          <div className="field" style={{ marginTop: 18 }}>
+            <span>유튜브 영상</span>
+            {draft.youtube.map((y) => (
+              <div key={y.id} className="yt-row">
+                <img src={ytThumb(y.id, "mq")} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+                <input
+                  className="input"
+                  value={y.title}
+                  placeholder="제목 가져오는 중… (직접 써도 돼요)"
+                  onChange={(e) => patch({ youtube: draft.youtube.map((x) => (x.id === y.id ? { ...x, title: e.target.value } : x)) })}
+                />
+                <button className="icon-btn" aria-label="영상 빼기" onClick={() => patch({ youtube: draft.youtube.filter((x) => x.id !== y.id) })}><X size={18} /></button>
+              </div>
+            ))}
+            <input
+              className="input"
+              value={yt}
+              inputMode="url"
+              placeholder="링크 붙여넣기 (youtu.be/…, 쇼츠도 돼요)"
+              onChange={(e) => setYt(e.target.value)}
+              onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); addYoutube(t); } }}
+              onKeyDown={(e) => e.key === "Enter" && addYoutube(yt)}
+              onBlur={() => yt && addYoutube(yt)}
+            />
+            {ytMsg && <p className="hint" role="status">{ytMsg}</p>}
+          </div>
+
+          {/* 블로그 */}
+          <div className="field" style={{ marginTop: 18 }}>
+            <span>블로그 글</span>
+            {(draft.blogs ?? []).map((b) => (
+              <div key={b.url} className="blog-row">
+                <span className="blog-ico" aria-hidden="true">{blogSite(b.url) === "네이버 블로그" ? "N" : "B"}</span>
+                <input
+                  className="input"
+                  value={b.title}
+                  placeholder={`${blogSite(b.url)}${blogAuthor(b.url) ? ` · ${blogAuthor(b.url)}` : ""} (제목을 써 두면 좋아요)`}
+                  onChange={(e) => patch({ blogs: (draft.blogs ?? []).map((x) => (x.url === b.url ? { ...x, title: e.target.value } : x)) })}
+                />
+                <button className="icon-btn" aria-label="링크 빼기" onClick={() => patch({ blogs: (draft.blogs ?? []).filter((x) => x.url !== b.url) })}><X size={18} /></button>
+              </div>
+            ))}
+            <input
+              className="input"
+              value={blog}
+              inputMode="url"
+              placeholder="링크 붙여넣기 (네이버 블로그, 티스토리…)"
+              onChange={(e) => setBlog(e.target.value)}
+              onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); addBlog(t); } }}
+              onKeyDown={(e) => e.key === "Enter" && addBlog(blog)}
+              onBlur={() => blog && addBlog(blog)}
+            />
+            {blogMsg && <p className="hint" role="status">{blogMsg}</p>}
+          </div>
+          <label className="field" style={{ marginTop: 18 }}>
+            <span>태그</span>
+            <input className="input" value={tagText} onChange={(e) => { setTagText(e.target.value); patch({ tags: e.target.value.split(/[\s,#]+/).filter(Boolean) }); }} placeholder="#먹방 #바다" />
+          </label>
+          </div>
+        ) : <button className="btn form-more" onClick={() => setMore(true)}>더 적기 <small className="muted">이름 · 유튜브 · 블로그 · 태그</small></button>}
       </div>
 
       <div className="form-save">

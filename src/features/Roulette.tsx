@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, placePath, shortSido } from "../geo/regions";
 import { distM } from "../lib/here";
-import { back, go } from "../lib/router";
+import { go } from "../lib/router";
 import { firstVisits, sggKey } from "../lib/stats";
 import { usePrefs } from "../lib/store";
 import { loadClay, tint } from "../map/clay";
-import { Back } from "../ui/bits";
+import { PageBar } from "../ui/bits";
 import { CatSay } from "./Hud";
 import "./game.css";
 
@@ -85,11 +85,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
   const r = hit ? getRegion(hit) : null;
   return (
     <main className="spin" aria-label="나비 룰렛">
-      <div className="page-bar">
-        <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
-        <b>나비 룰렛</b>
-        <span style={{ width: 44 }} />
-      </div>
+      <PageBar title="나비 룰렛" />
       <div className="spin-opts">
         <button aria-pressed={fresh} disabled={state === "spin"} onClick={() => setFresh(!fresh)}>안 가 본 곳만</button>
         {base && <button aria-pressed={close} disabled={state === "spin"} onClick={() => setClose(!close)}>{home ? "집에서 가까운 곳" : "지난번 간 곳 근처"}</button>}

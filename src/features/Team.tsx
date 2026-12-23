@@ -4,7 +4,7 @@ import { ask, toast } from "../lib/Dialog";
 import { loadSdk } from "../lib/route";
 import { usePrefs } from "../lib/store";
 import { closeInvites, familyNames, inviteInfo, pendingInvite, teamInvite, teamLabel, useMe, type InviteInfo } from "../sync/sync";
-import { X } from "../ui/bits";
+import { Pane } from "../ui/Pane";
 import "./extras.css";
 
 type Invite = Awaited<ReturnType<typeof teamInvite>>;
@@ -44,28 +44,25 @@ export function TeamInvite({ lands, onClose }: { lands: number; onClose: () => v
     try { await closeInvites(); toast("링크를 끊었어요"); onClose(); } catch (x) { toast((x as Error).message); }
   };
   return (
-    <div className="gate-back team-back" onClick={onClose}>
-      <div className="gate-sheet card team-sheet" role="dialog" aria-label="이 팀에 초대" onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn team-x" onClick={onClose} aria-label="닫기"><X /></button>
-        <div className="team-head">
-          <img src="./art/pose/pair.webp" alt="" width={88} height={88} />
-          <div><h2>이 팀에 초대</h2><p className="muted">{label} 지도를 함께 칠해요</p></div>
-        </div>
-        {err ? <p className="team-err" role="alert">{err}</p> : (
-          <>
-            <div className="team-qr" role="img" aria-label="초대 QR 코드" dangerouslySetInnerHTML={{ __html: qr }} />
-            <p className="team-tip"><b>옆에 있으면</b> 폰 카메라로 비추면 끝</p>
-            <button className="btn btn-primary" disabled={!inv} onClick={() => void kakao()}>카톡으로 보내기</button>
-            <button className="btn" disabled={!inv} onClick={() => void copy()}>링크 복사</button>
-            <p className="team-foot muted">
-              {inv ? `${until(inv.expires)}까지 ${inv.max}명이 쓸 수 있어요${inv.uses ? ` · ${inv.uses}명 들어옴` : ""}` : "링크를 만드는 중…"}<br />
-              들어오면 이 팀 기록을 모두 봐요. 함께할 사람에게만 보내 주세요.
-            </p>
-            <button className="team-cut" disabled={!inv} onClick={() => void cut()}>링크 끊기</button>
-          </>
-        )}
+    <Pane label="이 팀에 초대" className="team-sheet" onClose={onClose}>
+      <div className="team-head">
+        <img src="./art/pose/pair.webp" alt="" width={88} height={88} />
+        <div><h2>이 팀에 초대</h2><p className="muted">{label} 지도를 함께 칠해요</p></div>
       </div>
-    </div>
+      {err ? <p className="team-err" role="alert">{err}</p> : (
+        <>
+          <div className="team-qr" role="img" aria-label="초대 QR 코드" dangerouslySetInnerHTML={{ __html: qr }} />
+          <p className="team-tip"><b>옆에 있으면</b> 폰 카메라로 비추면 끝</p>
+          <button className="btn btn-primary" disabled={!inv} onClick={() => void kakao()}>카톡으로 보내기</button>
+          <button className="btn" disabled={!inv} onClick={() => void copy()}>링크 복사</button>
+          <p className="team-foot muted">
+            {inv ? `${until(inv.expires)}까지 ${inv.max}명이 쓸 수 있어요${inv.uses ? ` · ${inv.uses}명 들어옴` : ""}` : "링크를 만드는 중…"}<br />
+            들어오면 이 팀 기록을 모두 봐요. 함께할 사람에게만 보내 주세요.
+          </p>
+          <button className="team-cut" disabled={!inv} onClick={() => void cut()}>링크 끊기</button>
+        </>
+      )}
+    </Pane>
   );
 }
 const until = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };

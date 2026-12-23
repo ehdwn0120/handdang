@@ -11,7 +11,7 @@ import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { objJosa } from "../lib/josa";
-import { Back, Check, Plus } from "../ui/bits";
+import { PageBar, Check, Plus } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
 import Roulette from "./Roulette";
@@ -262,11 +262,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   return (
     <main ref={page} className={`page paper rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
-          <button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><strong>어디 갈래요?</strong><span>{placeLabel(r.code)} ▾</span></button>
-          <span style={{ width: 44 }} />
-        </div>
+        <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈래요?</b><span>{placeLabel(r.code)} ▾</span></button>} />
         <DatePick value={dates} onChange={setDates} />
         {others.length + nearby.length > 0 && (
           <nav className="near" aria-label="옆 동네">
@@ -365,11 +361,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   return (
     <main className={`page paper rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈래요?">
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
-          <div className="rec-title"><strong>어디 갈래요?</strong><span>{sido ? sName : "대한민국"}</span></div>
-          <span style={{ width: 44 }} />
-        </div>
+        <PageBar title={<div className="rec-title"><b>어디 갈래요?</b><span>{sido ? sName : "대한민국"}</span></div>} />
         {!sido ? (
           <>
             <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>

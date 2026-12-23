@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
@@ -9,7 +8,9 @@ import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { back, go, usePop, useRoute } from "../lib/router";
-import { Chevron, Seal, X } from "../ui/bits";
+import { Chevron, Seal } from "../ui/bits";
+import { Pane, Row } from "../ui/Pane";
+import { DeskLinks } from "./Help";
 import { TeamList } from "./Teams";
 import { VERSION, hasDesk } from "../lib/diag";
 
@@ -254,6 +255,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           </Pane>
         )}
 
+        {pop === "help" && <Pane title="고객센터"><DeskLinks className="set-row" /></Pane>}
+
         {pop === "set-about" && (
           <Pane title="앱 정보">
             <div className="about">
@@ -271,29 +274,6 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
 const NAV = { naver: "네이버 지도", kakao: "카카오내비" }, THEME = { system: "자동", light: "밝게", dark: "어둡게" };
 
-/** 아래에서 올라오는 창. 폰의 뒤로가기로 닫힘 */
-function Pane({ title, children }: { title: string; children: ReactNode }) {
-  return createPortal(
-    <div className="gate-back team-back" onClick={back}>
-      <div className="gate-sheet card set-pane" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <button className="icon-btn team-x" onClick={back} aria-label="닫기"><X /></button>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>, document.body);
-}
-
-/** 설정 한 줄: 왼쪽 이름(설명), 오른쪽 값과 화살표 */
-function Row({ label, sub, value, onClick, danger, disabled, open }: { label: string; sub?: ReactNode; value?: ReactNode; onClick?: () => void; danger?: boolean; disabled?: boolean; open?: boolean }) {
-  if (!onClick) return <div className="set-row"><span className="set-l">{label}{sub && <small>{sub}</small>}</span><span className="set-v">{value}</span></div>;
-  return (
-    <button className={`set-row${danger ? " danger" : ""}`} onClick={onClick} disabled={disabled} aria-expanded={open}>
-      <span className="set-l">{label}{sub && <small>{sub}</small>}</span>
-      {value != null && <span className="set-v">{value}</span>}
-      <Chevron />
-    </button>
-  );
-}
 function Seg<T extends string>({ value, onPick, items }: { value: T | null; onPick: (v: T) => void; items: [T, string][] }) {
   return <div className="set-pick">{items.map(([v, l]) => <button key={v} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>;
 }

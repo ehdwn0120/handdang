@@ -1,5 +1,5 @@
 .login-sent { font-size: 14px; line-height: 1.6; margin: 0 0 14px; word-break: break-all; }
-.login-code { font-size: 26px; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.login-code { font-size: 24px; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
 .login-row { display: flex; justify-content: space-between; margin-top: 6px; }
 .login-row .link-btn:disabled { color: var(--ink-2); cursor: default; }
 .login-install { max-width: 380px; text-align: center; font-size: 13px; line-height: 1.5; margin: 16px auto 0; }

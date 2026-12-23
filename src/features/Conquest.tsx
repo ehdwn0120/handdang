@@ -1,13 +1,12 @@
 // 정복 현황: 전국 시군구 N곳 중 M곳 + 시도별 막대
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
-import { back, go } from "../lib/router";
+import { go, useRoute } from "../lib/router";
 import { chainOf, keyRegion, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
 import { usePrefs } from "../lib/store";
-import { useMe } from "../sync/sync";
-import { Back } from "../ui/bits";
+import { Pane, Row } from "../ui/Pane";
 import { StampArt } from "../ui/StampArt";
 import "./extras.css";
 
@@ -23,27 +22,22 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
   }, [trips]);
   const total = totalSgg();
   const adj = useAdj();
-  const owner = useMe((s) => s.me?.role === "owner");
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
-  const [allStamps, setAllStamps] = useState(false), [allTitles, setAllTitles] = useState(false);
+  const pop = useRoute().pop;
   const { title, setTitle } = usePrefs();
   const open = q.open.slice(0, 3), poses = posesFor(open);
   const ts = titles(q.best, q.done), mine = ts.filter((t) => t.got >= t.need), rest = ts.filter((t) => t.got < t.need), now = titleNow(ts, title);
   const step = rest.find((t) => /^n\d/.test(t.id));
+  const names = chain.lands.slice(0, 12).map(sggName).join(" · ") + (chain.lands.length > 12 ? ` 외 ${chain.lands.length - 12}곳` : "");
   return (
-    <main className="page paper recap-page" aria-label="정복 현황">
+    <main className="page paper under-tabs" aria-label="우리 땅">
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
-          <b>우리 땅</b>
-          <span style={{ width: 44 }} />
-        </div>
+        <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>우리 땅</h1></div>
         <section className="card conq-hero">
           <p className="muted">전국 시군구 {total}곳 중 {got}곳</p>
           <p className="conq-big"><b>{landPct(got)}</b>%</p>
           <Bar got={got} total={total} />
           <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳 · 나라 {stats.countries}곳</p>
-          {owner && <button className="btn chain-next" onClick={() => go({ pop: "team" })}>이 팀에 초대</button>}
           <div className="legend conq-legend" aria-label="지도 색 설명">
             <span>많이 갈수록 진해요</span>
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}
@@ -59,44 +53,51 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
             </div>
           ))}
         </section>
-        <section className="card play-card">
-          <h2>칭호</h2>
-          {mine.length > 0 ? (
-            <>
-              <p className="muted chain-names">마음에 드는 칭호를 누르면 지도 위에 달려요.</p>
-              <div className="titles" role="group" aria-label="얻은 칭호">
-                {mine.map((t) => <button key={t.id} aria-pressed={t === now} onClick={() => setTitle(t.id)}>{t.name}</button>)}
-              </div>
-            </>
-          ) : <p className="chain-n">첫 도장을 받으면 칭호가 생겨요.</p>}
-          {step && <div className="quest title-next"><b>다음 칭호까지 도장 {step.need - step.got}개</b><small>{step.got}/{step.need}</small><Bar got={step.got} total={step.need} /></div>}
-          {allTitles && <ul className="title-rest">{rest.map((t) => <li key={t.id}><b>???</b><span>{t.hint}</span>{t.need > 1 && <small>{t.got}/{t.need}</small>}</li>)}</ul>}
-          {rest.length > 0 && <button className="btn chain-next" aria-expanded={allTitles} onClick={() => setAllTitles(!allTitles)}>{allTitles ? "접기" : `숨은 칭호 ${rest.length}개 보기`}</button>}
+        <section className="card set-card">
+          <Row label="지역별 정복" value={stats.sido ? `시·도 ${stats.sido}곳 시작` : "아직 없어요"} onClick={() => go({ pop: "land-area" })} />
+          <Row label="모은 도장" value={`${q.best.length}개`} onClick={() => go({ pop: "land-stamp" })} />
+          <Row label="칭호" value={now?.name ?? "아직 없어요"} onClick={() => go({ pop: "land-title" })} />
+          {adj && <Row label="땅 잇기" value={chain.lands.length > 1 ? `${chain.lands.length}곳 연결` : "아직 없어요"} onClick={() => go({ pop: "land-chain" })} />}
         </section>
-        {adj && chain.lands.length > 0 && (
-          <section className="card play-card">
-            <h2>땅 잇기</h2>
+
+        {pop === "land-area" && (
+          <Pane title="지역별 정복">
+            {rows.map((r) => (
+              <button key={r.code} className="conq-row" onClick={() => go({ tab: "map", region: r.code })}>
+                <span>{shortSido(r.name)}</span>
+                <Bar got={r.got} total={r.total} />
+                <small>{r.total && r.got === r.total ? <b>완전 정복!</b> : `${r.got}/${r.total}`}</small>
+              </button>
+            ))}
+          </Pane>
+        )}
+        {pop === "land-stamp" && (
+          <Pane title={`모은 도장 ${q.best.length}개`}>
+            {q.best.length ? <ul className="stamps">{q.best.map((x) => <li key={x.id}><i><StampArt kind={kindOf(x)} /></i>{x.title}</li>)}</ul>
+              : <p className="chain-n">퀘스트를 깨면 도장이 모여요.</p>}
+          </Pane>
+        )}
+        {pop === "land-title" && (
+          <Pane title="칭호">
+            {mine.length > 0 ? (
+              <>
+                <p className="muted chain-names">마음에 드는 칭호를 누르면 지도 위에 달려요.</p>
+                <div className="titles" role="group" aria-label="얻은 칭호">
+                  {mine.map((t) => <button key={t.id} aria-pressed={t === now} onClick={() => setTitle(t.id)}>{t.name}</button>)}
+                </div>
+              </>
+            ) : <p className="chain-n">첫 도장을 받으면 칭호가 생겨요.</p>}
+            {step && <div className="quest title-next"><b>다음 칭호까지 도장 {step.need - step.got}개</b><small>{step.got}/{step.need}</small><Bar got={step.got} total={step.need} /></div>}
+            {rest.length > 0 && <><h3 className="set-line">숨은 칭호 {rest.length}개</h3><ul className="title-rest">{rest.map((t) => <li key={t.id}><b>???</b><span>{t.hint}</span>{t.need > 1 && <small>{t.got}/{t.need}</small>}</li>)}</ul></>}
+          </Pane>
+        )}
+        {pop === "land-chain" && (
+          <Pane title="땅 잇기">
             <p className="chain-n">{chain.lands.length > 1 ? <>가장 큰 우리 땅 <b>{chain.lands.length}곳 연결</b></> : "아직 이어진 땅이 없어요."}</p>
-            {chain.lands.length > 1 && <p className="muted chain-names">{chain.lands.slice(0, 12).map(sggName).join(" · ")}{chain.lands.length > 12 && ` 외 ${chain.lands.length - 12}곳`}</p>}
-            {chain.next && <button className="btn chain-next" onClick={() => go({ conq: false, region: keyRegion(chain.next!.key) })}><span><b>{sggName(chain.next.key)}</b>에 가면 땅 {chain.next.size}곳이 이어져요</span></button>}
-          </section>
+            {chain.lands.length > 1 && <p className="muted chain-names">{names}</p>}
+            {chain.next && <button className="btn chain-next" onClick={() => go({ tab: "map", region: keyRegion(chain.next!.key) })}><span><b>{sggName(chain.next.key)}</b>에 가면 땅 {chain.next.size}곳이 이어져요</span></button>}
+          </Pane>
         )}
-        {q.best.length > 0 && (
-          <section className="card play-card">
-            <h2>모은 도장 {q.best.length}개</h2>
-            <ul className="stamps">{(allStamps ? q.best : q.best.slice(0, 3)).map((x) => <li key={x.id}><i><StampArt kind={kindOf(x)} /></i>{x.title}</li>)}</ul>
-            {q.best.length > 3 && <button className="btn chain-next" aria-expanded={allStamps} onClick={() => setAllStamps(!allStamps)}>{allStamps ? "접기" : `${q.best.length - 3}개 더 보기`}</button>}
-          </section>
-        )}
-        <section className="card conq-list">
-          {rows.map((r) => (
-            <button key={r.code} className="conq-row" onClick={() => go({ conq: false, region: r.code })}>
-              <span>{shortSido(r.name)}</span>
-              <Bar got={r.got} total={r.total} />
-              <small>{r.total && r.got === r.total ? <b>완전 정복!</b> : `${r.got}/${r.total}`}</small>
-            </button>
-          ))}
-        </section>
       </div>
     </main>
   );

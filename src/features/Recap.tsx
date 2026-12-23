@@ -5,7 +5,7 @@ import { db } from "../data/db";
 import { fetchThumb } from "../sync/sync";
 import { recapOf, type Recap } from "../lib/stats";
 import { back, go, usePop } from "../lib/router";
-import { Back, X } from "../ui/bits";
+import { PageBar, X } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
 import TripCard from "./trips/TripCard";
 import "./extras.css";
@@ -28,15 +28,13 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
   return (
     <main className="page paper recap-page" aria-label={`${year}년 결산`}>
       <div className="page-inner">
-        <div className="page-bar">
-          <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
+        <PageBar title={
           <span className="recap-years">
             <button className="icon-btn" aria-label="이전 해" onClick={() => go({ recap: String(year - 1) }, { replace: true })}>‹</button>
             <b>{year}년 결산</b>
             <button className="icon-btn" aria-label="다음 해" disabled={year >= new Date().getFullYear()} onClick={() => go({ recap: String(year + 1) }, { replace: true })}>›</button>
           </span>
-          <span style={{ width: 44 }} />
-        </div>
+        } />
         {r.trips.length === 0 ? (
           <div className="card empty"><p>{year}년엔 아직 기록이 없어요.</p></div>
         ) : (
