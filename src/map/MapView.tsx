@@ -322,7 +322,7 @@ export default function MapView(p: Props) {
           colorPairs.push(code, c ?? fallback[s]);
           opPairs.push(code, c ? STEP_OPACITY[s] : 0.92);
         } else {
-          // 나라 안: 간 땅은 노랑 (많이 갈수록 진하게)
+          // 나라 안: 간 땅은 민트 (많이 갈수록 진하게)
           colorPairs.push(code, isDeep ? fallback[s] : css("--map-far-v"));
           opPairs.push(code, 1);
         }

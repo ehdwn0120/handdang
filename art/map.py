@@ -5,7 +5,7 @@ from lib import *
 import os,subprocess
 from shapely.affinity import affine_transform
 src,out,w,sm=sys.argv[1],os.path.abspath(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4])
-A_=[float(x) for x in (sys.argv[5] if len(sys.argv)>5 else '16,.34,.075,.15,.75,1050,9').split(',')];T=math.radians(A_[0]);TOP=A_[1];BEV=A_[2];SM=A_[3]  # 카메라 기울기, 땅 높이
+A_=[float(x) for x in (sys.argv[5] if len(sys.argv)>5 else '16,.34,.075,.15,.75,1050,9').split(',')];T=math.radians(A_[0]);TOP=A_[1];BEV=A_[2];SM=A_[3];BASE=TOP-.15  # 흰 받침 높이: 땅보다 조금 낮아서 땅 사이가 어두운 틈이 아니라 흰 선으로 보임  # 카메라 기울기, 땅 높이
 my=lambda la:math.log(math.tan(math.pi/4+math.radians(la)/2))
 F=[(f['properties']['code'],shape(f['geometry']).buffer(0)) for f in json.load(open(src))['features']]
 from shapely.ops import transform
@@ -36,7 +36,7 @@ for c in cells:
 F=[(c,unary_union(o)) for (c,_),o in zip(F,own)]
 print('빈 지역',[c for c,g in F if g.is_empty])
 land=unary_union([g for _,g in F])
-slab(unary_union([rnd(p.buffer(.09),.09) for p in polys(land)]),0,.12,'#ffffff',.05)
+slab(unary_union([rnd(p.buffer(.09),.09) for p in polys(land)]),0,BASE,'#ffffff',.08)
 S.render.film_transparent=True
 ids=[]
 for i,(c,g) in enumerate(F):
@@ -44,13 +44,16 @@ for i,(c,g) in enumerate(F):
         if p.area<.0015:continue   # 점처럼 작은 섬은 흰 받침만
         r=min(BEV/.88,math.sqrt(p.area)*.2)   # 둥글기: 땅이 작거나 가늘면 줄임 (모양이 85%는 남게)
         while True:
-            q=rnd(p.buffer(-.014),r)
-            if q.area>p.buffer(-.014).area*.85 or r<.006:break
+            q=rnd(p.buffer(-.021),r)
+            if q.area>p.buffer(-.021).area*.85 or r<.006:break
             r*=.75
         for q in polys(q):
-            e=r*.88;top=.1+max(e*2.1,(TOP-.1)*min(1,.3+q.area*2.5))   # 작은 땅은 낮게
-            ids.append((slab(q,.08,top,'#dddddd',e,name='R'),i))
+            e=min(r*.88,.09);top=BASE+min(TOP-BASE,.03+e*1.7)   # 작은 땅은 낮게
+            ids.append((slab(q,top-2*e-.01,top,'#dddddd',e,name='R'),i))
 bpy.ops.mesh.primitive_plane_add(size=60,location=(0,0,0));sea=bpy.context.object;sea.is_shadow_catcher=True
+for m in bpy.data.materials:   # 번들거리지 않는 무광 점토
+    b=m.node_tree.nodes.get('Principled BSDF') if m.node_tree else None
+    if b:b.inputs['Roughness'].default_value=.75;b.inputs['Coat Weight'].default_value=0
 area((-7,-3,13),A_[6],A_[5],'#fffaf2',(0,0,0));area((9,-7,8),8,280,'#e4f3ff')
 W_=(B[2]-B[0])*k+1.0;H_=((B[3]-B[1])*k+1.2)*math.cos(T);h=round(w*H_/W_)
 render(out+'.png',w,h,(0,-20*math.sin(T),20*math.cos(T)),(0,0,0),max(W_,H_),'#eef6ff',float(A_[4]),sm)
@@ -76,5 +79,6 @@ print('ids',sorted(set(idm.ravel())),'크기',a.shape,'윗면 밝기',np.percent
 g=idm>0;a[g,:3]=np.clip(a[g][:,:3]*(240/np.median(a[g][:,:3])),0,255)   # 땅 윗면 밝기를 240으로 맞춤
 sh=(d[...,3]<128);l=a[...,:3].mean(-1)/255   # 바다 위 그림자는 남색으로
 for c,v in enumerate((110,165,205)):a[...,c]=np.where(sh,v+(255-v)*l,a[...,c])
+p=(idm==0)&(a[...,3]>250)&~sh;a[p,:3]=255-(255-a[p][:,:3])*.3   # 땅 사이 틈과 받침은 그늘을 걷어 흰 선으로
 Image.fromarray(a.astype('uint8')).save(out+'.webp',quality=86,method=6);Image.fromarray(idm).save(out+'-id.png',optimize=True)
 os.remove(out+'-raw.png')

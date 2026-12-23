@@ -1,30 +1,30 @@
 :root {
-  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 크림 · 간 땅 노랑 · 누르는 것 코랄 */
-  --paper: #fffdf8;
-  --paper-2: #f6efe2;
+  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트 · 누르는 것 코랄 */
+  --paper: #fbfdfd;
+  --paper-2: #edf4f5;
   --card: #ffffff;
-  --sunken: #fbf6ec;
+  --sunken: #f4f9f9;
   --ink: #2b3a4a;
   --ink-2: #66707d;
-  --line: #ece4d5;
+  --line: #dfe9ea;
   --primary: #cf4a3c;
   --primary-deep: #b23a2e;
   --primary-soft: #ffece8;
-  --land: #ffd672;
+  --land: #7fd9bd;
   --on-primary: #fff;
   --link: #cf4a3c;
   --seal: #cf4a3c;
-  --v1: #ffe08c;
-  --v2: #ffd05c;
-  --v3: #fbb93a;
-  --v4: #f0a022;
-  --map-water: #cfe8f8;
-  --map-land: #fbf2e0;
+  --v1: #b9ecd9;
+  --v2: #8fdcc3;
+  --v3: #62c8a9;
+  --v4: #41b392;
+  --map-water: #bfe1f4;
+  --map-land: #eff4f4;
   --map-line: #ffffff;
-  --map-shade: #a9cbe0;
+  --map-shade: #98c3dc;
   --clay-base: #ffffff;
-  --map-far: #e2edf1; /* 지금 보는 곳 바깥 땅 */
-  --map-far-v: #f4ebca;
+  --map-far: #d9eaf1; /* 지금 보는 곳 바깥 땅 */
+  --map-far-v: #cdebe3;
   --shadow: 0 3px 0 rgba(43, 58, 74, .07), 0 10px 22px -12px rgba(43, 58, 74, .28);
   --serif: Jua, Pretendard, sans-serif; /* 제목·버튼·숫자에만 */
   --sans: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
@@ -48,17 +48,17 @@
   --on-primary: #fff;
   --link: #ff9a8d;
   --seal: #ff6b5e;
-  --v1: #7a6229;
-  --v2: #a37f2c;
-  --v3: #cf9f33;
-  --v4: #ffc94d;
+  --v1: #2b6152;
+  --v2: #337f6a;
+  --v3: #43a489;
+  --v4: #62cfae;
   --map-water: #16232f;
   --map-land: #2f3238;
   --map-line: #16232f;
   --map-shade: #0d161e;
   --clay-base: #46545f;
   --map-far: #1f2b35;
-  --map-far-v: #4a4430;
+  --map-far-v: #24443f;
   --shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }

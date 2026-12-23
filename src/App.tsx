@@ -70,7 +70,7 @@ function useTheme() {
   // 지도가 첫 렌더에서 CSS 변수를 읽으므로 렌더 중에 바로 반영
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17171c" : "#fffdf8");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17171c" : "#fbfdfd");
   }, [theme]);
   return theme;
 }
@@ -192,7 +192,7 @@ function Main() {
         <div className="empty card">
           <img src="./art/pair.webp" alt="냥이와 나비" width={150} height={150} style={{ margin: "-14px 0 -10px" }} />
           <h2 className="serif">첫 땅에 깃발을 꽂아 볼까요?</h2>
-          <p className="muted">다녀온 곳을 기록하면 지도가 노랗게 칠해져요.</p>
+          <p className="muted">다녀온 곳을 기록하면 지도가 민트색으로 칠해져요.</p>
           <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>
         </div>
       )}

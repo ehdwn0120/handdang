@@ -103,7 +103,7 @@ function ShareSheet({ img, onClose }: { img: { url: string; file: File }; onClos
 
 // ───────── 공유 이미지 (1080×1350, 인스타·카톡 세로 비율) ─────────
 const W = 1080, H = 1350, P = 72;
-const C = { bg: "#fffdf8", soft: "#fdeec4", ink: "#2b3a4a", ink2: "#66707d", blue: "#cf4a3c" };
+const C = { bg: "#fbfdfd", soft: "#dcf4ec", ink: "#2b3a4a", ink2: "#66707d", blue: "#cf4a3c" };
 const F = (w: number, px: number) => `${w} ${px}px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 
 async function thumbBitmap(id: string): Promise<ImageBitmap | null> {
