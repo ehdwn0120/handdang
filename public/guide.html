@@ -19,6 +19,8 @@ summary{padding:0 14px;border-radius:99px;background:var(--soft)}details{positio
 dl{margin-top:6px}dt{font-weight:700;margin-top:9px}dd{margin:1px 0 0;color:var(--ink2);font-size:16px}.end{display:grid;gap:10px;margin-top:auto;padding-top:12px}
 .btn,.nav button{display:grid;place-items:center;min-height:52px;padding:0 18px;border:0;border-radius:18px;background:#c94234;color:#fff;font:19px Jua,Pretendard,sans-serif;text-decoration:none;cursor:pointer}.sub{background:var(--soft);color:var(--ink)}
 .nav{display:grid;grid-template-columns:1fr 2fr;gap:10px;width:100%;max-width:504px;margin:0 auto;padding:6px 22px calc(env(safe-area-inset-bottom) + 12px)}.nav button:first-child{background:var(--soft);color:var(--ink)}.nav button:disabled{opacity:.45}
+/* 폰은 밀어서 넘기니 버튼 없음. 마우스 쓰는 컴퓨터에만 보임 */
+@media not ((hover:hover) and (pointer:fine)){.nav{display:none}.bar{margin-bottom:env(safe-area-inset-bottom)}}
 .bar{height:4px;background:var(--soft)}.bar i{display:block;height:100%;width:0;background:#2aa386;transition:width .2s}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 @media(max-height:700px){.tt img{width:68px;height:68px}.tt{margin:4px 0 0}.d{font-size:16px;line-height:1.4}.tip{font-size:15px;padding:8px 13px;margin-top:8px}.ph{margin-top:8px}.cover div:first-child{padding-top:8px}.cover h1{font-size:36px}.cover .go{padding:6px 0}}
