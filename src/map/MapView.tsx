@@ -313,7 +313,7 @@ export default function MapView(p: Props) {
       const flagOp: (string | number)[] = [];
       for (const [code, v] of visits) {
         const s = shadeStep(v.visits);
-        if (!s) continue;
+        if (!s || (art && code === l.hide)) continue;
         if (l.key === "world" && isDeep) {
           // 세계 단계: 나라 모양 국기 (국기가 없으면 단계색). 아래엔 대표색을 깔아 본토 밖 섬도 칠해지게
           const c = code.length === 2 && flagColors?.[code] ? countryColor(code) : null;
@@ -332,6 +332,7 @@ export default function MapView(p: Props) {
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
       for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
+      if (art && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 입체 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
       const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
       m.setPaintProperty(`shade-${l.key}`, "line-color", css("--map-shade"));
       m.setPaintProperty(`rim-${l.key}`, "line-color", lineC);
