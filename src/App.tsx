@@ -143,7 +143,7 @@ function Main() {
   );
 
   const empty = trips !== undefined && all.length === 0;
-  // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 점선
+  // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 연한 살구색
   const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
 
   // 가장 최근에 간 곳에 냥이가 서 있음

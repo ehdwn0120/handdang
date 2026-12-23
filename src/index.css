@@ -16,6 +16,9 @@
   --fact: #1d7561;
   --fact-soft: #dcf4ec;
   --seal: #c94436;
+  --pick: #ffcdc0; /* 지도에서 고른 곳 */
+  --pick-line: #f0917e;
+  --plan: #ffe9e2; /* 계획한 곳 */
   --v0: #d6f2e8; /* 군까지만 기록한 곳의 동네 */
   --v1: #86dcc0;
   --v2: #56c6a6;
@@ -53,6 +56,9 @@
   --fact: #7fe0c3;
   --fact-soft: #213e37;
   --seal: #ff6b5e;
+  --pick: #a06a5d;
+  --pick-line: #d98a78;
+  --plan: #5c4440;
   --v0: #2b423d;
   --v1: #2f7a66;
   --v2: #3a9a80;
@@ -138,7 +144,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 .land-thumb svg { width: 88%; height: 88%; }
 .land-thumb path { fill: var(--v1); stroke: #fff; stroke-width: 16; stroke-linejoin: round; paint-order: stroke; }
 .land-thumb .flag path { fill: #ff7a6b; stroke: #fff; stroke-width: 12; stroke-linecap: round; }
-.land-thumb.plan path { fill: var(--map-land); stroke: var(--link); stroke-width: 8; stroke-dasharray: 22 16; paint-order: fill; }
+.land-thumb.plan path { fill: var(--plan); }
 .polaroid > div { width: 100%; height: 100%; background-size: cover; background-position: center; }
 
 /* 방문 배지 (파란 알약) */

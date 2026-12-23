@@ -22,7 +22,7 @@ type Props = {
   onTap: (code: string, opts: { drillable: boolean; inFocus: boolean }) => void;
   onBackground: () => void;
   pins?: { lng: number; lat: number; name: string; tripId: string }[];
-  plans?: string[]; // 계획 지역 (점선)
+  plans?: string[]; // 계획 지역 (연한 살구색)
   home?: { lat: number; lng: number } | null; // 내 집 표시
   onPin?: (tripId: string) => void;
   cat?: string | null; // 냥이가 서 있을 곳 (가장 최근에 간 곳)
@@ -194,7 +194,7 @@ export default function MapView(p: Props) {
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
-        m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} });
+        m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, layout: { "line-join": "round" }, paint: {} });
       });
       // 깊이 순서 유지
       for (const l of want) {
@@ -292,15 +292,17 @@ export default function MapView(p: Props) {
     const { visits, selected, pick, region } = props.current;
     const fallback = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
     const lineC = css("--map-line");
-    const ink = css("--ink");
-    const primary = css("--primary");
+    // 고른 곳과 계획한 곳은 빨간 선 대신 땅 색으로 (선은 둥근 땅과 어긋나고 눈에 거슬림)
+    const picked = pick ? selected : [];
+    const planned = pick ? [] : props.current.plans ?? [];
+    const shade = (c: string) => picked.includes(c) ? css("--pick") : fallback[shadeStep(visits.get(c)?.visits ?? 0)] || (planned.includes(c) ? css("--plan") : "");
     const n = active.current.length;
     const lit = (v: unknown) => ["literal", v] as unknown as ExpressionSpecification;
 
     // 입체 지도가 있는 단계: 점토 그림에 색을 입혀 덮고, 아래 평면 지도는 누르는 자리로만 씀
     const art = clay.current;
     if (art) {
-      tint(art, (c) => fallback[shadeStep(visits.get(c)?.visits ?? 0)] || css("--map-land"), css("--clay-base"));
+      tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"));
       if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
       m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
       m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");
@@ -310,7 +312,7 @@ export default function MapView(p: Props) {
     if (art?.far) {
       m.addSource("far", { type: "geojson", data: art.far });
       m.addLayer({ id: "far-rim", type: "line", source: "far", layout: { "line-join": "round" }, paint: { "line-width": 8, "line-color": lineC } }, "ofm-water");
-      const col = new Map(art.far.features.map((f) => [f.properties!.code as string, fallback[shadeStep(visits.get(f.properties!.code)?.visits ?? 0)] || css("--map-land")]));
+      const col = new Map(art.far.features.map((f) => [f.properties!.code as string, shade(f.properties!.code) || css("--map-land")]));
       m.addLayer({ id: "far", type: "fill", source: "far", paint: { "fill-color": ["match", ["get", "code"], ...[...col].flat(), css("--map-land")] as unknown as ExpressionSpecification } }, "ofm-water");
     }
 
@@ -323,7 +325,7 @@ export default function MapView(p: Props) {
       const flagOp: (string | number)[] = [];
       for (const [code, v] of visits) {
         const s = shadeStep(v.visits);
-        if (!s || (art && code === l.hide)) continue;
+        if (!s || (art && code === l.hide) || (isDeep && picked.includes(code))) continue;
         if (l.key === "world" && isDeep) {
           // 세계 단계: 나라 모양 국기 (국기가 없으면 단계색). 아래엔 대표색을 깔아 본토 밖 섬도 칠해지게
           const c = code.length === 2 && flagColors?.[code] ? countryColor(code) : null;
@@ -338,6 +340,7 @@ export default function MapView(p: Props) {
           opPairs.push(code, 1);
         }
       }
+      if (isDeep) for (const c of new Set([...picked, ...planned])) if (!colorPairs.includes(c)) { colorPairs.push(c, shade(c)); opPairs.push(c, 1); }
       const color = colorPairs.length ? (["match", ["get", "code"], ...colorPairs, land] as unknown as ExpressionSpecification) : land;
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
@@ -361,17 +364,17 @@ export default function MapView(p: Props) {
         syncFlags(want);
       }
 
-      // 계획(가고 싶은 곳) 점선
-      m.setFilter(`plan-${l.key}`, ["in", ["get", "code"], lit(props.current.plans?.length ? props.current.plans.filter((c) => c !== l.hide) : [""])]);
-      m.setPaintProperty(`plan-${l.key}`, "line-color", primary);
-      m.setPaintProperty(`plan-${l.key}`, "line-width", 2);
+      // 계획한 나라 점선
+      m.setFilter(`plan-${l.key}`, ["in", ["get", "code"], lit(l.key === "world" ? planned.filter((c) => c !== l.hide) : [])]);
+      m.setPaintProperty(`plan-${l.key}`, "line-color", css("--pick-line"));
+      m.setPaintProperty(`plan-${l.key}`, "line-width", 1.5);
 
       // 선택(여러 곳 선택 모드) + 현재 지역 테두리
-      const sel = pick ? selected : [];
+      const sel = l.key === "world" ? picked : []; // 나라는 국기에 가려서 선으로도 표시
       const focus = region && !childLayerUrl(region) ? [region] : [];
       m.setFilter(`sel-${l.key}`, ["in", ["get", "code"], lit([...sel, ...focus])]);
-      m.setPaintProperty(`sel-${l.key}`, "line-color", ["case", ["in", ["get", "code"], lit(sel)], primary, ink]);
-      m.setPaintProperty(`sel-${l.key}`, "line-width", ["case", ["in", ["get", "code"], lit(sel)], 3, 2]);
+      m.setPaintProperty(`sel-${l.key}`, "line-color", ["case", ["in", ["get", "code"], lit(sel)], css("--pick-line"), css("--v4")]);
+      m.setPaintProperty(`sel-${l.key}`, "line-width", ["case", ["in", ["get", "code"], lit(sel)], 2, 2.5]);
       m.setPaintProperty(`sel-${l.key}`, "line-dasharray", [1, 0]);
     });
   }

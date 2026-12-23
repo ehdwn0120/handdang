@@ -21,7 +21,7 @@ export function useShape(code: string | null | undefined): string | null {
   return shape;
 }
 
-/** 사진 없는 기록: 다녀온 지역 모양에 깃발. 계획은 점선 */
+/** 사진 없는 기록: 다녀온 지역 모양에 깃발. 계획은 연한 살구색 */
 export function LandThumb({ trip }: { trip: TripFull }) {
   const at = trip.places[0]?.regionCode;
   const shape = useShape(at && (placePath(at).find((x) => SGG.test(x)) ?? at));
