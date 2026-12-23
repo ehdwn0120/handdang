@@ -14,7 +14,7 @@ def pball(loc,sc,fn,rot=(0,0,0),seg=400):
 W=lin('#fffaf2')
 KIND={'nyang':dict(c=lin('#b08763'),d=lin('#6b4c39'),ear='#b08763',inn='#f3b9ab',iris='#8fae6a',nose='#e58f86',arm='#fffaf2'),
       'nabi':dict(c=lin('#3d3a44'),d=lin('#3d3a44'),ear='#3d3a44',inn='#ff9f97',iris='#6fae7c',nose='#f29a97',arm='#fffaf2')}
-def cat(kind,loc,sc,ang=0,tilt=(0,0),hold=None,wave=True,scarf=None):
+def cat(kind,loc,sc,ang=0,tilt=(0,0),hold=None,wave=True,scarf=None,mood='',arms=None):
     k=KIND[kind];ny=kind=='nyang'
     def head(p):
         x,y,z=p;ax=abs(x);col=k['c']
@@ -53,14 +53,18 @@ def cat(kind,loc,sc,ang=0,tilt=(0,0),hold=None,wave=True,scarf=None):
                 e=mesh(v,q,c);e.location=((.43 if ny else .56)*s,-.08,2.06 if ny else 2.08);e.rotation_euler=(-.08,.42*s,0)
             # 눈
             ex,ez=(.31 if ny else .36)*s,.02;p=on(ex,ez);ry=.42*s
-            ball((p[0],p[1]+.01,p[2]),(.155,.06,.165),k['iris'],.18,(0,0,ry));ball((p[0]-.01*s,p[1]-.03,p[2]-.005),(.115,.045,.14),'#2b2630',.12,(0,0,ry))
-            ball((p[0]+.045,p[1]-.085,p[2]+.055),(.036,.02,.04),'#ffffff',.2);ball((p[0]-.035,p[1]-.08,p[2]-.055),(.018,.012,.02),'#ffffff',.2)
-            if not ny:   # 나비: 도도하게 반쯤 감은 눈꺼풀
-                bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24);l=bpy.context.object;me=l.data
-                import bmesh;b=bmesh.new();b.from_mesh(me);bmesh.ops.delete(b,geom=[v for v in b.verts if v.co.z<-.2],context='VERTS');b.to_mesh(me);b.free()
-                l.scale=(.178,.095,.172);l.location=(p[0],p[1]+.01,p[2]+.025);l.rotation_euler=(0,-.13*s,ry);smooth(l);me.materials.append(mat(k['ear'],.5,.15))
-            if ny:   # 냥이 속눈썹
-                for q0,q1,q2 in((.13,.09,.09),(.15,.03,.1)):tube([(p[0]+q0*s,p[1]+.0,p[2]+q1),(p[0]+(q0+q2)*s,p[1]+.02,p[2]+q1+.07)],.016,'#4a352a')
+            shut=mood in('joy','sleep') or (mood=='wink' and s>0)
+            if shut:   # 감은 눈: 웃음은 위로, 졸음은 아래로 휜 선
+                up=-1 if mood=='sleep' else 1;tube([on(ex+dx*s,ez+up*(.075-9*dx*dx) ,.03) for dx in(-.13,-.09,-.045,0,.045,.09,.13)],.026,'#3a2a2a' if ny else '#f4e8ea')
+            else:
+                ball((p[0],p[1]+.01,p[2]),(.155,.06,.165),k['iris'],.18,(0,0,ry));ball((p[0]-.01*s,p[1]-.03,p[2]-.005),(.115,.045,.14),'#2b2630',.12,(0,0,ry))
+                ball((p[0]+.045,p[1]-.085,p[2]+.055),(.036,.02,.04),'#ffffff',.2);ball((p[0]-.035,p[1]-.08,p[2]-.055),(.018,.012,.02),'#ffffff',.2)
+                if not ny and mood!='wow':   # 나비: 도도하게 반쯤 감은 눈꺼풀
+                    bpy.ops.mesh.primitive_uv_sphere_add(segments=48,ring_count=24);l=bpy.context.object;me=l.data
+                    import bmesh;b=bmesh.new();b.from_mesh(me);bmesh.ops.delete(b,geom=[v for v in b.verts if v.co.z<-.2],context='VERTS');b.to_mesh(me);b.free()
+                    l.scale=(.178,.095,.172);l.location=(p[0],p[1]+.01,p[2]+.025);l.rotation_euler=(0,-.13*s,ry);smooth(l);me.materials.append(mat(k['ear'],.5,.15))
+                if ny:   # 냥이 속눈썹
+                    for q0,q1,q2 in((.13,.09,.09),(.15,.03,.1)):tube([(p[0]+q0*s,p[1]+.0,p[2]+q1),(p[0]+(q0+q2)*s,p[1]+.02,p[2]+q1+.07)],.016,'#4a352a')
             ball(on((.47 if ny else .56)*s,-.2,-.02),(.1,.03,.06),'#ffb3ad',.6,(0,0,.7*s))
             ball(on(.095*s,-.245,-.035),(.135,.09,.1),'#fffaf2',.5)
             for d in(0,1):   # 수염
@@ -70,15 +74,18 @@ def cat(kind,loc,sc,ang=0,tilt=(0,0),hold=None,wave=True,scarf=None):
         if ny:ball((.085,n[1]-.05,n[2]+.045),(.05,.03,.04),'#7a5642',.5)       # 냥이 코 옆 점
         else:ball((.036,n[1]-.078,n[2]+.006),(.05,.045,.045),'#35313b',.35)     # 나비 반쪽 까만 코
         m=on(0,-.33);y=m[1]-.055
+        if mood in('wow','joy'):ball((0,y+.0,1.62-.33),(.06,.05,.075) if mood=='wow' else (.1,.05,.07),'#b5545a',.5)
         for s in(-1,1):tube([(0,y-.01,1.62-.235),(.045*s,y-.02,1.62-.3),(.12*s,y+.005,1.62-(.27 if ny else .245 if s>0 else .3))],.013,'#5a4048')
         ac=k['arm']
-        if ny:
+        if arms is not None:
+            for a in arms:tube(a,.105 if ny else .14,ac)
+        elif ny:
             tube([(-.33,-.1,.95),(-.6,-.2,1.0),(-.74,-.3,1.24)] if wave else [(-.32,-.14,.92),(-.42,-.3,.7),(-.4,-.38,.52)],.105,ac)
             if hold:tube([(.33,-.1,.92),(.6,-.28,.86),(.78,-.42,.95)],.105,ac);flag((.82,-.47,.1),.98,hold,h=2.75)
             else:tube([(.32,-.14,.92),(.42,-.3,.7),(.4,-.38,.52)],.105,ac)
         else:   # 나비: 배 위에 팔짱
             tube([(-.72,-.2,.92),(-.62,-.62,.76),(-.12,-.76,.74)],.14,ac);tube([(.72,-.2,.92),(.64,-.62,.86),(.1,-.8,.9)],.14,ac)
-        if ny:ball((-.52,-.165,.97),(.125,.125,.1),'#b08763',.5)                    # 냥이 앞다리 얼룩
+        if ny and arms is None:ball((-.52,-.165,.97),(.125,.125,.1),'#b08763',.5)                    # 냥이 앞다리 얼룩
         tube([(.1,.45,.25),(.55,.75,.35),(.85,.7,.8),(.75,.62,1.15)] if not hold and ny else [(.5,.5,.25),(1.0,.55,.3),(1.22,.45,.75),(1.02,.4,1.12),(1.18,.36,1.36)] if not hold else [(-.1,.45,.25),(-.6,.75,.3),(-.95,.65,.7),(-.9,.6,1.05)],.12,k['ear'])
         if scarf:
             tube([((.4 if ny else .46)*math.cos(t),-.02+(.36 if ny else .4)*math.sin(t),1.06) for t in [math.pi*.5+i*math.pi/6 for i in range(13)]],.085,scarf)

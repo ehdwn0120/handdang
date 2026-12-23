@@ -9,6 +9,8 @@ type Prefs = {
   setTheme: (t: Prefs["theme"]) => void;
   home: { lat: number; lng: number; addr?: string } | null; // 길 안내 출발지 '집'
   nav: "naver" | "kakao" | null; // 처음 한 번 고르고 기억
+  title: string | null; // 골라 단 칭호 (이 폰에만)
+  setTitle: (t: string) => void;
   setHome: (h: Prefs["home"]) => void;
   setNav: (n: Prefs["nav"]) => void;
 };
@@ -22,6 +24,8 @@ export const usePrefs = create<Prefs>()(
       setTheme: (theme) => set({ theme }),
       home: null,
       nav: null,
+      title: null,
+      setTitle: (title) => set({ title }),
       setHome: (home) => set({ home }),
       setNav: (nav) => set({ nav }),
     }),

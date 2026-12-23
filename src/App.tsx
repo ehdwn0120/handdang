@@ -18,6 +18,8 @@ import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton } from "./features/Help";
 import Conquered from "./features/Conquered";
+import { getHere, inKorea } from "./lib/here";
+import { locate } from "./geo/locate";
 import { AbroadGauge, Goal, LandGauge } from "./features/Hud";
 import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
@@ -146,7 +148,20 @@ function Main() {
   // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 연한 살구색
   const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
 
-  // 가장 최근에 간 곳에 냥이가 서 있음
+  // 냥이는 지금 있는 곳에. 위치를 모르면 가장 최근에 간 곳에 (위치는 이 폰에서만 쓰고 저장하지 않음)
+  const [hereCode, setHereCode] = useState<string | null>(null);
+  const ready = !!trips;
+  useEffect(() => {
+    if (!ready) return;
+    const find = async () => {
+      const h = document.hidden ? null : await getHere();
+      const code = h && (await locate(h.lng, h.lat, inKorea(h) ? "KR" : null).catch(() => null));
+      if (code) setHereCode(code);
+    };
+    void find();
+    document.addEventListener("visibilitychange", find);
+    return () => document.removeEventListener("visibilitychange", find);
+  }, [ready]);
   const lastCode = useMemo(() => {
     const t = all.filter((t) => t.status === "confirmed" && t.places.length).sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""))[0];
     return t?.places[0].regionCode ?? null;
@@ -174,7 +189,7 @@ function Main() {
         pins={picking ? [] : pins}
         plans={planCodes}
         home={home}
-        cat={picking ? null : lastCode}
+        cat={picking ? null : hereCode ?? lastCode}
         onPin={(id) => go({ trip: id })}
       />
 

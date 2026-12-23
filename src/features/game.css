@@ -10,6 +10,8 @@
 .hud:active, .goal:active { transform: scale(.985); }
 .hud img, .goal img { flex: none; border-radius: 16px; background: #cfe8f8; }
 .hud-flag { flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--paper-2) center / cover; box-shadow: inset 0 0 0 1px rgba(43, 58, 74, .12); }
+.hud-flag.kr { background: #fff center / 88% no-repeat; }
+.hud-title { font-style: normal; font-size: 13px; font-weight: 700; line-height: 1.2; color: var(--fact); margin-bottom: -4px; }
 .hud-main { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .hud-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .hud b, .goal b, .cq-pct b { font-family: var(--serif); font-weight: 400; }
@@ -83,26 +85,41 @@
 .cq-plus { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; animation: cq-pop .4s .9s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cq-plus span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 99px; background: #fff; color: #1d7561; font-weight: 700; font-size: 14.5px; }
 .cq-plus .st { background: #1d7561; color: #fff; }
+.cq-plus .st i { display: grid; margin: -4px 0 -4px -10px; padding: 3px; border-radius: 50%; background: #effaf6; }
+.cq-plus .st svg { width: 24px; height: 24px; }
 
 /* 퀘스트와 땅 잇기 */
 .play-card { padding: 18px 18px 16px; margin-top: 12px; }
 .play-card h2 { font-size: 19px; }
 .play-card .cat-say p { background: var(--paper-2); box-shadow: none; }
 .play-card .cat-say { margin: 8px 0 8px; }
-.quest { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; align-items: baseline; padding: 11px 0; }
+.quest { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 12px; align-items: end; padding: 11px 0; }
 .quest + .quest { border-top: 1px solid var(--line); }
 .quest b { font-size: 16px; font-weight: 600; }
 .quest small { font-size: 13.5px; color: var(--ink-2); font-weight: 600; }
-.quest .conq-bar { grid-column: 1 / -1; }
+.quest img { grid-row: 1 / 3; border-radius: 20px; background: #cfe8f8; padding: 4px; }
+.quest b { word-break: keep-all; line-height: 1.3; }
+.quest .conq-bar { grid-column: 2 / -1; align-self: start; }
+.title-next { grid-template-columns: 1fr auto; margin-top: 8px; }
+.title-next .conq-bar { grid-column: 1 / -1; }
 .chain-n { margin-top: 8px; font-size: 16px; }
 .chain-n b { color: var(--fact); }
 .chain-names { margin-top: 4px; font-size: 14px; line-height: 1.5; word-break: keep-all; }
 .btn.chain-next { width: 100%; margin-top: 12px; font-size: 15px; font-weight: 400; }
 .chain-next b { color: var(--fact); }
-.stamps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 8px; }
+.stamps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; }
 .stamps li { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 13px; line-height: 1.3; word-break: keep-all; }
-.stamps i { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: var(--fact-soft); color: var(--fact); border: 2.5px solid var(--fact); transform: rotate(-9deg); }
-.stamps li:nth-child(3n) i { transform: rotate(7deg); }
+.stamps i { width: 70px; height: 70px; border-radius: 50%; display: grid; place-items: center; background: #effaf6; border: 2.5px solid #1d7561; transform: rotate(-5deg); }
+.stamps li:nth-child(3n + 2) i { transform: rotate(4deg); }
+.titles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.titles button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--paper-2); color: var(--ink); font-size: 15px; font-weight: 600; }
+.titles button[aria-pressed="true"] { background: #1d7561; color: #fff; }
+.title-rest { list-style: none; margin: 8px 0 0; padding: 0; }
+.title-rest li { display: flex; gap: 12px; align-items: baseline; padding: 9px 0; font-size: 15px; }
+.title-rest li + li { border-top: 1px solid var(--line); }
+.title-rest b { color: var(--ink-2); font-family: var(--serif); font-weight: 400; }
+.title-rest span { flex: 1; word-break: keep-all; }
+.title-rest small { color: var(--ink-2); font-size: 13.5px; font-weight: 600; }
 
 /* 나비의 룰렛 */
 .spin { position: fixed; inset: 0; z-index: 60; background: var(--map-water); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; padding: calc(var(--safe-top) + 6px) 16px calc(var(--safe-bottom) + 18px); }

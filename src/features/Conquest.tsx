@@ -1,12 +1,13 @@
 // 정복 현황: 전국 시군구 N곳 중 M곳 + 시도별 막대
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { back, go } from "../lib/router";
-import { chainOf, keyRegion, quests, useAdj } from "../lib/play";
-import { Back, Paw } from "../ui/bits";
-import { CatSay } from "./Hud";
+import { chainOf, keyRegion, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
+import { usePrefs } from "../lib/store";
+import { Back } from "../ui/bits";
+import { StampArt } from "../ui/StampArt";
 import "./extras.css";
 
 export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: { countries: number; sido: number; trips: number } }) {
@@ -22,6 +23,11 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
   const total = totalSgg();
   const adj = useAdj();
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
+  const [allStamps, setAllStamps] = useState(false), [allTitles, setAllTitles] = useState(false);
+  const { title, setTitle } = usePrefs();
+  const open = q.open.slice(0, 3), poses = posesFor(open);
+  const ts = titles(q.best, q.done), mine = ts.filter((t) => t.got >= t.need), rest = ts.filter((t) => t.got < t.need), now = titleNow(ts, title);
+  const step = rest.find((t) => /^n\d/.test(t.id));
   return (
     <main className="page paper recap-page" aria-label="정복 현황">
       <div className="page-inner">
@@ -42,13 +48,27 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
         </section>
         <section className="card play-card">
           <h2>퀘스트</h2>
-          <CatSay who="nyang">{q.best.length ? `도장 ${q.best.length}개 모았어! 다음은 이거 어때?` : "도장을 모아 보자!"}</CatSay>
-          {q.open.slice(0, 3).map((x) => (
+          {open.map((x, i) => (
             <div key={x.id} className="quest">
+              <img src={poses[i]} alt="" width={76} height={76} />
               <b>{x.title}</b><small>{x.got}/{x.need}</small>
               <Bar got={x.got} total={x.need} />
             </div>
           ))}
+        </section>
+        <section className="card play-card">
+          <h2>칭호</h2>
+          {mine.length > 0 ? (
+            <>
+              <p className="muted chain-names">마음에 드는 칭호를 누르면 지도 위에 달려요.</p>
+              <div className="titles" role="group" aria-label="얻은 칭호">
+                {mine.map((t) => <button key={t.id} aria-pressed={t === now} onClick={() => setTitle(t.id)}>{t.name}</button>)}
+              </div>
+            </>
+          ) : <p className="chain-n">첫 도장을 받으면 칭호가 생겨요.</p>}
+          {step && <div className="quest title-next"><b>다음 칭호까지 도장 {step.need - step.got}개</b><small>{step.got}/{step.need}</small><Bar got={step.got} total={step.need} /></div>}
+          {allTitles && <ul className="title-rest">{rest.map((t) => <li key={t.id}><b>???</b><span>{t.hint}</span>{t.need > 1 && <small>{t.got}/{t.need}</small>}</li>)}</ul>}
+          {rest.length > 0 && <button className="btn chain-next" aria-expanded={allTitles} onClick={() => setAllTitles(!allTitles)}>{allTitles ? "접기" : `숨은 칭호 ${rest.length}개 보기`}</button>}
         </section>
         {adj && chain.lands.length > 0 && (
           <section className="card play-card">
@@ -61,7 +81,8 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
         {q.best.length > 0 && (
           <section className="card play-card">
             <h2>모은 도장 {q.best.length}개</h2>
-            <ul className="stamps">{q.best.map((x) => <li key={x.id}><i><Paw size={26} /></i>{x.title}</li>)}</ul>
+            <ul className="stamps">{(allStamps ? q.best : q.best.slice(0, 3)).map((x) => <li key={x.id}><i><StampArt kind={kindOf(x)} /></i>{x.title}</li>)}</ul>
+            {q.best.length > 3 && <button className="btn chain-next" aria-expanded={allStamps} onClick={() => setAllStamps(!allStamps)}>{allStamps ? "접기" : `${q.best.length - 3}개 더 보기`}</button>}
           </section>
         )}
         <section className="card conq-list">

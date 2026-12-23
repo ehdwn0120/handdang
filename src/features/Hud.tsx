@@ -4,17 +4,21 @@ import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
-import { quests, useAdj } from "../lib/play";
+import { posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
+import { usePrefs } from "../lib/store";
 import "./game.css";
 
 export function LandGauge({ trips }: { trips: TripFull[] }) {
   const got = useMemo(() => firstVisits(trips).size, [trips]);
   const pct = landPct(got);
+  const picked = usePrefs((s) => s.title), adj = useAdj();
+  const title = useMemo(() => { const q = quests(trips); return titleNow(titles(q.best, q.done), picked); }, [trips, picked, adj]);
   return (
-    <button className="hud card" onClick={() => go({ conq: true })} aria-label={`우리 땅 ${pct}퍼센트, ${totalSgg()}곳 중 ${got}곳. 자세히 보기`}>
-      <img src="./art/nyangf.webp" alt="" width={52} height={52} />
+    <button className="hud card" onClick={() => go({ conq: true })} aria-label={`대한민국 ${pct}퍼센트, ${totalSgg()}곳 중 ${got}곳${title ? `, 칭호 ${title.name}` : ""}. 자세히 보기`}>
+      <span className="hud-flag kr" style={{ backgroundImage: "url(flags/KR.png)" }} />
       <span className="hud-main">
-        <span className="hud-row"><b>우리 땅 {pct}%</b><small>{got} / {totalSgg()}곳</small></span>
+        {title && <em className="hud-title">{title.name}</em>}
+        <span className="hud-row"><b>대한민국</b><small>{got} / {totalSgg()}곳</small></span>
         <span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${pct}%)` }} /></span>
       </span>
     </button>
@@ -47,10 +51,10 @@ export function Goal({ trips }: { trips: TripFull[] }) {
   const left = q ? q.need - q.got : 0;
   return (
     <button className="goal card" onClick={() => go({ conq: true })}>
-      <img src="./art/nabif.webp" alt="" width={46} height={46} />
+      <img src={q ? posesFor([q])[0] : "./art/pose/flat.webp"} alt="" width={54} height={54} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
-        <small>{q ? `${left}${q.id.startsWith("again") ? "번" : q.id.startsWith("season") ? "계절" : "곳"}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
+        <small>{q ? `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
       </span>
     </button>
   );

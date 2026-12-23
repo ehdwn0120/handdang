@@ -3,10 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion, pathOf, placePath, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggKey, sggName, sidoOfKey } from "../lib/stats";
-import { chainOf, quests, useAdj } from "../lib/play";
+import { chainOf, kindOf, quests, titles, useAdj } from "../lib/play";
 import { useStamps } from "../lib/store";
 import { topJosa } from "../lib/josa";
-import { Paw } from "../ui/bits";
+import { StampArt } from "../ui/StampArt";
 import { useShape } from "../ui/RegionShape";
 import Paint from "./Paint";
 import "./game.css";
@@ -57,9 +57,10 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
   const plus = useMemo(() => {
     if (phase === "paint" || !adj) return null;
     const last = trips.reduce<TripFull | null>((a, t) => (!a || t.updatedAt > a.updatedAt ? t : a), null);
-    const old = new Set(quests(trips.filter((t) => t !== last)).done.map((q) => q.id));
+    const was = quests(trips.filter((t) => t !== last)), is = quests(trips);
+    const old = new Set(was.done.map((q) => q.id)), had = new Set(titles(was.best, was.done).filter((t) => t.got >= t.need).map((t) => t.id));
     const chain = r.key ? chainOf(new Set(firstVisits(trips).keys()), r.key).lands.length : 0;
-    return { chain, stamps: quests(trips).done.filter((q) => !old.has(q.id)) };
+    return { chain, title: titles(is.best, is.done).filter((t) => t.got >= t.need && !had.has(t.id)).at(-1), stamps: is.done.filter((q) => !old.has(q.id)) };
   }, [phase, adj, trips, r.key]);
 
   // 뒤로 가기·Esc로도 닫힘 (저장하면서 화면이 옮겨 가는 동안은 빼고)
@@ -75,7 +76,10 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
 
   const abroad = !!codes[0] && pathOf(codes[0])[0] !== "KR";
   const name = r.names.length > 1 ? `${r.names[0]} 외 ${r.names.length - 1}곳` : r.names[0] ?? "새 땅";
-  const say = r.left === 0 && r.sido ? `${r.sido} 완전 정복이라니… 제법인데?`
+  // 정복할 때마다 다른 동작으로
+  const pose = abroad ? "pose/plane" : ["nyang", "pose/jump", "pose/hike", "pose/pair"][id % 4];
+  const say = phase === "win" && plus?.title ? `새 칭호를 얻었네. 오늘부터 우리는 '${plus.title.name}'!`
+    : r.left === 0 && r.sido ? `${r.sido} 완전 정복이라니… 제법인데?`
     : r.left != null && r.sido ? `${r.sido}${topJosa(r.sido)} 이제 ${r.left}곳 남았네. 또 갈 거지?`
     : abroad ? "바다까지 건넜어? 간식은 사 왔지?" : "여기는 우리 땅이니까 구석구석 봐야지.";
 
@@ -92,14 +96,14 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
       <div className="cq-stage">
         {phase === "paint" && shape && <Paint shape={shape} onDone={win} />}
         {phase === "win" && shape && <svg viewBox="-14 -14 328 336" aria-hidden="true"><path className="s" d={shape} transform="translate(0 12)" /><path className="t" d={shape} /></svg>}
-        {phase === "win" && <img src="./art/nyang.webp" alt="깃발을 꽂은 냥이" />}
+        {phase === "win" && <img src={`./art/${pose}.webp`} alt="깃발을 꽂은 냥이" />}
       </div>
       <div className="cq-foot">
         <div className="cq-say"><img src="./art/nabif.webp" alt="나비" width={54} height={54} /><p>{phase === "paint" ? "손가락으로 문질러서 칠해 봐. 꼼꼼하게!" : say}</p></div>
         {plus && (plus.chain > 1 || plus.stamps.length > 0) && (
           <div className="cq-plus">
             {plus.chain > 1 && <span>우리 땅 {plus.chain}곳 연결!</span>}
-            {plus.stamps.slice(0, 2).map((q) => <span key={q.id} className="st"><Paw /> {q.title}</span>)}
+            {plus.stamps.slice(0, 2).map((q) => <span key={q.id} className="st"><i><StampArt kind={kindOf(q)} /></i>{q.title}</span>)}
             {plus.stamps.length > 2 && <span className="st">도장 {plus.stamps.length - 2}개 더!</span>}
           </div>
         )}

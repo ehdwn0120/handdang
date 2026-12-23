@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion, shortSido } from "../geo/regions";
 import { adjOf, loadAdj } from "./cart";
-import { allSgg, firstVisits, sggKey, sggName } from "./stats";
+import { distM } from "./here";
+import { allSgg, firstVisits, sggKey } from "./stats";
 
 const SGG = /^KR-\d{5}$/;
 const codes = (s: string) => new Set(s.split(" ").map((c) => sggKey(`KR-${c}`)));
@@ -57,15 +58,15 @@ export function chainOf(got: Set<string>, from?: string): Chain {
 /** 시군구 키 → 지도에서 열 수 있는 코드 (여러 구로 된 시는 시·도) */
 export const keyRegion = (key: string) => (key.includes(":") ? key.split(":")[0] : key);
 
-export type Quest = { id: string; title: string; got: number; need: number; region?: string };
+export type Quest = { id: string; title: string; got: number; need: number; unit: string; region?: string };
 /** 모든 퀘스트. 단계가 있는 것은 이룬 단계 전부와 다음 단계 하나 */
 export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best: Quest[] } {
   const real = trips.filter((t) => t.status === "confirmed");
   const fv = firstVisits(real), keys = new Set(fv.keys());
   const list: Quest[] = [];
-  const steps = (id: string, got: number, needs: number[], title: (n: number) => string) => {
+  const steps = (id: string, got: number, needs: number[], title: (n: number) => string, unit = "곳") => {
     for (const need of needs) {
-      list.push({ id: `${id}-${need}`, title: title(need), got: Math.min(got, need), need });
+      list.push({ id: `${id}-${need}`, title: title(need), got: Math.min(got, need), need, unit });
       if (got < need) break;
     }
   };
@@ -80,22 +81,129 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
   steps("land", keys.size, [1, 5, 10, 30, 50, 100, 150, 200], (n) => `우리 땅 ${n}곳`);
   steps("sido", [...allSgg().values()].filter((s) => [...s].some((k) => keys.has(k))).length, [3, 5, 8, 12, 16], (n) => `시·도 ${n}곳 밟아 보기`);
   steps("trip", Math.max(0, ...perTrip.map((s) => s.size)), [2, 3, 5], (n) => `한 번 여행에 땅 ${n}곳`);
-  steps("again", Math.max(0, ...again.values()), [3, 5, 10], (n) => `단골 땅 만들기 (같은 곳 ${n}번)`);
-  steps("season", new Set(real.filter((t) => t.startDate).map((t) => Math.floor((Number(t.startDate!.slice(5, 7)) % 12) / 3))).size, [4], () => "봄·여름·가을·겨울 여행 모으기");
+  steps("again", Math.max(0, ...again.values()), [3, 5, 10], (n) => `단골 땅 만들기 (같은 곳 ${n}번)`, "번");
+  steps("season", new Set(real.filter((t) => t.startDate).map((t) => Math.floor((Number(t.startDate!.slice(5, 7)) % 12) / 3))).size, [4], () => "봄·여름·가을·겨울 여행 모으기", "계절");
+  more(real, steps);
   // 해마다 새로 시작하는 퀘스트
   const now = new Date().getFullYear(), years = new Set([now, ...[...fv.values()].filter((d) => !!d).map((d) => Number(d!.slice(0, 4)))]);
   for (const y of years) steps(`y${y}`, [...fv.values()].filter((d) => d?.startsWith(String(y))).length, [1, 3, 5, 10, 20], (n) => `${y}년 새 땅 ${n}곳`);
   for (const [code, set] of allSgg()) {
     const got = [...set].filter((k) => keys.has(k)).length;
-    if (got && set.size > 1) list.push({ id: `all-${code}`, title: `${shortSido(getRegion(code)?.name ?? "")} 완전 정복`, got, need: set.size, region: code });
+    if (got && set.size > 1) list.push({ id: `all-${code}`, title: `${shortSido(getRegion(code)?.name ?? "")} 완전 정복`, got, need: set.size, unit: "곳", region: code });
   }
   const done = list.filter((q) => q.got >= q.need);
   // 조금만 더 하면 되는 것부터. 지난해 퀘스트는 이룰 수 없으니 뺌
+  const left = (q: Quest) => q.need - q.got + (q.got ? 0 : 2); // 이미 시작한 것이 먼저
   const open = list.filter((q) => q.got < q.need && (!/^y\d/.test(q.id) || q.id.startsWith(`y${now}`)))
-    .sort((a, b) => (a.need - a.got) - (b.need - b.got) || b.got / b.need - a.got / a.need);
+    .sort((a, b) => left(a) - left(b) || b.got / b.need - a.got / a.need);
+  // 도장의 귀한 정도: 완전 정복, 그다음 높은 단계, 같은 단계면 해외가 먼저
+  const rank = (q: Quest) => (q.region ? 100 : done.filter((d) => stampKey(d) === stampKey(q)).length) + (/^w(?!inter)/.test(q.id) ? 0.5 : 0);
   // 단계가 있는 것은 가장 높이 오른 도장 하나만 (id = 종류-단계)
-  const best = [...new Map(done.map((q) => [q.id.startsWith("all-") ? q.id : q.id.split("-")[0], q])).values()];
+  const best = [...new Map(done.map((q) => [stampKey(q), q])).values()]
+    .sort((a, b) => rank(b) - rank(a)); // 어렵게 딴 도장이 앞에
   return { open, done, best };
 }
 
-export { sggName };
+/** 퀘스트 종류: 도장 그림과 고양이 동작을 고를 때 */
+export const kindOf = (q: Quest) => q.id.split("-")[0].replace(/^y\d+$/, "year");
+const stampKey = (q: Quest) => (q.id.startsWith("all-") ? q.id : q.id.split("-")[0]);
+
+// 장소를 검색해서 고른 기록의 분류 이름으로 셈 (카카오는 끝의 두 단계만 남아 있어서 음식 이름을 직접 봄)
+const CAFE = /카페|커피|제과|베이커리|디저트|찻집|cafe|coffee|bakery/i;
+const FOOD = /음식|식당|한식|중식|중국요리|일식|양식|분식|뷔페|고기|갈비|삼겹살|곱창|막창|족발|보쌈|국밥|곰탕|감자탕|설렁탕|해장국|삼계탕|추어|찌개|전골|국수|칼국수|냉면|수제비|쌈밥|한정식|순대|두부|죽$|생선|해물|해산물|조개|장어|아구|복어|게,대게|참치|초밥|돈까스|라면|우동|샤브샤브|닭|치킨|오리|피자|햄버거|패스트푸드|떡볶이|스테이크|이탈리안|레스토랑|술집|호프|포장마차|restaurant|food/i;
+const SPOT: [string, RegExp, number[], (n: number) => string][] = [
+  ["food", FOOD, [3, 10, 30, 50], (n) => `맛집 ${n}곳`],
+  ["cafe", CAFE, [3, 10, 30], (n) => `카페 ${n}곳`],
+  ["market", /시장(?!조사)/, [1, 3, 5, 10], (n) => `시장 구경 ${n}곳`],
+  ["spa", /온천|찜질방|사우나|목욕탕|스파|hot_spring|\bspa\b/i, [1, 3, 5], (n) => `온천·찜질방 ${n}곳`],
+  ["mount", /산$|산봉우리|오름|등산|둘레길|봉$|\bpeak\b/i, [1, 3, 10], (n) => `산과 오름 ${n}곳`],
+  ["museum", /박물관|미술관|기념관|전시관|과학관|museum|gallery/i, [1, 3, 5, 10], (n) => `박물관·미술관 ${n}곳`],
+];
+type Steps = (id: string, got: number, needs: number[], title: (n: number) => string, unit?: string) => void;
+const dayGap = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+/** 해외, 먹고 놀기, 언제, 추억 */
+function more(real: TripFull[], steps: Steps) {
+  const abroad = real.map((t) => t.places.filter((p) => p.regionPath[0] !== "KR")).filter((ps) => ps.length);
+  const areas = abroad.map((ps) => new Set(ps.map((p) => p.regionPath[1] ?? p.regionPath[0])));
+  const lands = abroad.map((ps) => new Set(ps.map((p) => p.regionPath[0])));
+  const per = new Map<string, number>();
+  for (const s of lands) for (const c of s) per.set(c, (per.get(c) ?? 0) + 1);
+  const seoul = { lat: 37.55, lng: 126.99 };
+  const far = new Set(abroad.flat().filter((p) => {
+    const c = getRegion(p.regionCode)?.center;
+    return c && distM(seoul, { lat: p.lat ?? c[1], lng: p.lng ?? c[0] }) > 5e6;
+  }).map((p) => p.regionPath[0]));
+  steps("wland", per.size, [1, 3, 5, 10, 20], (n) => `다녀온 나라 ${n}곳`);
+  steps("wcity", new Set(areas.flatMap((s) => [...s])).size, [2, 5, 10, 20], (n) => `해외 지역 ${n}곳`);
+  steps("wtrip", abroad.length, [1, 3, 5, 10], (n) => `해외여행 ${n}번`, "번");
+  steps("wmany", Math.max(0, ...areas.map((s) => s.size)), [2, 3, 5], (n) => `한 번 해외여행에 ${n}곳`);
+  steps("wagain", Math.max(0, ...per.values()), [2, 3, 5], (n) => `같은 나라 ${n}번 가기`, "번");
+  steps("wfar", far.size, [1, 3, 5], (n) => `지구 저편 먼 나라 ${n}곳`);
+
+  const spots = new Map(real.flatMap((t) => t.places).filter((p) => p.poi && p.poi.source !== "city").map((p) => [p.name.replace(/\s/g, ""), p]));
+  const num = Object.fromEntries(SPOT.map(([k]) => [k, 0]));
+  for (const p of spots.values()) {
+    const c = p.poi!.category, is = (k: string) => SPOT.find((x) => x[0] === k)![1].test(c) || (!/^(food|cafe)$/.test(k) && c === "" && SPOT.find((x) => x[0] === k)![1].test(p.name));
+    // 카페는 맛집에서 빼고, 이름이 '○○시장 국밥'인 식당은 시장이 아님
+    const kind = ["cafe", "food", "market", "spa", "museum", "mount"].find(is);
+    if (kind) num[kind]++;
+  }
+  for (const [k, , needs, title] of SPOT) steps(k, num[k], needs, title);
+
+  const dated = real.filter((t) => t.startDate);
+  const nights = (t: TripFull) => (t.endDate ? dayGap(t.startDate!, t.endDate) : 0);
+  const month = (t: TripFull) => Number(t.startDate!.slice(5, 7));
+  steps("day", dated.filter((t) => nights(t) === 0).length, [3, 10, 30], (n) => `당일치기 ${n}번`, "번");
+  steps("stay", dated.filter((t) => nights(t) >= 2).length, [1, 5, 10], (n) => `2박 넘게 놀기 ${n}번`, "번");
+  steps("winter", dated.filter((t) => [12, 1, 2].includes(month(t))).length, [1, 3, 5, 10], (n) => `한겨울 여행 ${n}번`, "번");
+  steps("month", new Set(dated.map(month)).size, [6, 12], (n) => (n === 12 ? "1월부터 12월까지 다 여행하기" : `서로 다른 ${n}달에 여행하기`), "달");
+  // 12월 31일이나 1월 1일을 여행지에서
+  steps("newyear", dated.filter((t) => { const a = Date.parse(t.startDate!); return Array.from({ length: Math.min(60, Math.max(0, nights(t))) + 1 }, (_, i) => new Date(a + i * 864e5).toISOString().slice(5, 10)).some((d) => d === "12-31" || d === "01-01"); }).length, [1, 3], (n) => `여행지에서 해넘이 ${n}번`, "번");
+
+  steps("photo", real.reduce((n, t) => n + t.media.filter((m) => m.kind === "photo").length, 0), [10, 50, 100, 500], (n) => `사진 ${n}장 모으기`, "장");
+  steps("story", real.filter((t) => t.memo.trim().length >= 200).length, [1, 5, 20], (n) => `긴 이야기 ${n}편 쓰기 (200자 넘게)`, "편");
+  steps("family", new Set(real.map((t) => t.author).filter(Boolean)).size, [2], () => "가족 둘이 같이 기록하기", "명");
+}
+
+export type Title = { id: string; name: string; hint: string; got: number; need: number };
+/** 칭호: 앞의 일곱은 도장 개수, 뒤는 분야별 */
+export function titles(best: Quest[], done: Quest[]): Title[] {
+  const n = best.length, reach = (kind: string) => Math.max(0, ...done.filter((q) => kindOf(q) === kind).map((q) => q.need));
+  const world = best.filter((q) => ["wland", "wcity", "wtrip", "wmany", "wagain", "wfar"].includes(kindOf(q))).length;
+  const by = (kind: string, need: number) => (reach(kind) >= need ? 1 : 0);
+  return [
+    ...([[1, "이불 밖은 신난다"], [5, "여행초심가"], [10, "주말이 모자라"], [15, "엉덩이가 가벼운 가족"], [20, "동네방네 소문난 가족"], [30, "걸어 다니는 지도"], [40, "김정호도 놀란 가족"]] as [number, string][])
+      .map(([need, name]) => ({ id: `n${need}`, name, hint: `도장 ${need}개 모으기`, got: Math.min(n, need), need })),
+    { id: "world", name: "먼나라이웃나라", hint: "해외 도장 5개 모으기", got: Math.min(world, 5), need: 5 },
+    { id: "sea", name: "짠내 나는 가족", hint: "바다 있는 땅 10곳", got: by("sea", 10), need: 1 },
+    { id: "isle", name: "섬며들다", hint: "섬 땅 3곳", got: by("isle", 3), need: 1 },
+    { id: "food", name: "금강산도 식후경", hint: "맛집 10곳", got: by("food", 10), need: 1 },
+    { id: "again", name: "명예 주민", hint: "같은 곳 10번 가기", got: by("again", 10), need: 1 },
+    { id: "all", name: "땅부자", hint: "시·도 완전 정복 3곳", got: Math.min(3, best.filter((q) => q.id.startsWith("all-")).length), need: 3 },
+    { id: "winter", name: "추위를 잊은 냥", hint: "한겨울 여행 5번", got: by("winter", 5), need: 1 },
+    { id: "photo", name: "남는 건 사진뿐", hint: "사진 100장", got: by("photo", 100), need: 1 },
+  ];
+}
+/** 달고 있는 칭호: 고른 것, 없으면 도장 개수로 가장 높이 오른 것 */
+export function titleNow(list: Title[], picked: string | null): Title | undefined {
+  const mine = list.filter((t) => t.got >= t.need);
+  return mine.find((t) => t.id === picked) ?? mine.filter((t) => /^n\d/.test(t.id)).at(-1);
+}
+
+const POSE: Record<string, string> = {
+  sea: "swim", chain: "pair", isle: "swim", land: "jump", sido: "lost", trip: "run", again: "boxed", season: "party", year: "jump", all: "crown",
+  wland: "plane", wcity: "lost", wtrip: "plane", wmany: "bags", wagain: "pair", wfar: "flip",
+  food: "eat", cafe: "mug", market: "bags", spa: "spa", mount: "hike", museum: "book",
+  day: "run", stay: "flat", winter: "snow", month: "party", newyear: "party", photo: "photo", story: "book", family: "pair",
+};
+/** 퀘스트마다 어울리는 고양이 동작. 함께 보이는 것끼리는 겹치지 않게 */
+export function posesFor(qs: Quest[]): string[] {
+  const used = new Set<string>();
+  return qs.map((q) => {
+    const want = POSE[kindOf(q)] ?? "jump";
+    const p = !used.has(want) ? want : ["flip", "boxed", "party", "run", "crown", "flat"].find((x) => !used.has(x))!;
+    used.add(p);
+    return `./art/pose/${p}.webp`;
+  });
+}
