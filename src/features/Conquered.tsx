@@ -59,7 +59,7 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
 
   return (
     <div className="cq" role="dialog" aria-modal="true" aria-label={`${name} 정복`}>
-      <div className="cq-rays" aria-hidden="true" />
+      <div className="cq-paws" aria-hidden="true" />
       <div className="cq-confetti" aria-hidden="true">
         {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: COLORS[i % 4], animationDelay: `${(i % 9) * 0.13}s`, animationDuration: `${2.2 + (i % 5) * 0.35}s` }} />)}
       </div>
