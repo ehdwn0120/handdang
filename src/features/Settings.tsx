@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, leave, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsent, useMe, useSync, verifyPhotos, type Usage } from "../sync/sync";
+import { deleteAccount, familyNames, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
@@ -30,6 +30,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     } catch (x) { setMig((x as Error).message); }
   }
   const me = useMe((s) => s.me);
+  const teams = useTeams((s) => s.teams), many = teams.length > 1;
   const [names, setNames] = useState<{ id: string; name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
   const [name, setName] = useState(author);
@@ -45,12 +46,17 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast((x as Error).message); }
   }
 
+  async function quit() {
+    if (!(await ask({ title: "이 팀에서 나갈까요?", message: "이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.", ok: "나가기", danger: true }))) return;
+    try { await leaveTeam(); } catch (x) { toast((x as Error).message); }
+  }
+
   async function newInvite() {
     try { setInvite(await newFamilyInvite()); } catch (x) { toast((x as Error).message); }
   }
 
   async function remove(action: "delete_me" | "delete_family") {
-    const what = action === "delete_me" ? "내 계정을" : "가족 전체 기록과 사진, 가족 구성원을";
+    const what = action === "delete_me" ? "내 계정을" : many ? "이 팀의 모든 기록과 사진을" : "가족 전체 기록과 사진, 가족 구성원을";
     if (!(await ask({ title: `${what} 지울까요?`, message: "되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     if (!(await ask({ title: "정말 지울까요?", message: "'백업 → 내보내기' 파일에는 글만 들어가요. 사진은 따로 저장해 두세요.", ok: "그래도 지우기", danger: true }))) return;
     try { await deleteAccount(action); } catch (x) { toast((x as Error).message); }
@@ -58,7 +64,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
   async function logout() {
     await syncNow(); // 안 올라간 게 있으면 먼저 올려 봄
-    const n = await unsent();
+    const n = await unsentAll();
     const ok = await ask(n
       ? { title: `아직 안 올라간 것이 ${n}개 있어요`, message: "지금 로그아웃하면 이 폰에서 지워지고 되돌릴 수 없어요. 인터넷을 확인하고 잠시 뒤에 하는 걸 권해요.", ok: "그래도 로그아웃", danger: true }
       : { title: "로그아웃할까요?", message: "이 폰에서는 기록이 비워지고, 다시 로그인하면 그대로 돌아와요.", ok: "로그아웃" });
@@ -96,7 +102,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         <section className="card set-card">
           <h3>나</h3>
-          <Row label="이름" sub="가족에게 보이고 기록에 표시돼요" value={author || "정하기"} open={editName} onClick={() => { setEditName(!editName); setName(author); }} />
+          <Row label="이름" sub={many ? "이 팀에서만 쓰는 이름이에요" : "가족에게 보이고 기록에 표시돼요"} value={author || "정하기"} open={editName} onClick={() => { setEditName(!editName); setName(author); }} />
           {editName && (
             <form className="set-form" onSubmit={async (e) => {
               e.preventDefault();
@@ -130,7 +136,9 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               </div>
             ))}
             {me.role === "owner" && <Row label="우리 팀에 부르기" sub="우리 가족 기록을 함께 보고 칠해요" onClick={() => go({ pop: "team" })} />}
-            {(me.admin || me.open_signup) && <Row label="새 가족 초대하기" sub="따로 쓰는 새 지도를 만들어 줘요" onClick={() => void newInvite()} />}
+            {(many || me.admin || me.open_signup) && <Row label={many ? "다른 팀 보기" : "내 팀 하나 더 만들기"} sub={many ? `${teams.length}팀에 들어가 있어요` : "본가처럼 따로 쓰는 지도를 만들어요"} onClick={() => go({ pop: "teams" })} />}
+            {(me.admin || me.open_signup) && <Row label="새 가족 초대하기" sub="다른 집에 새 지도를 만들어 줘요. 나는 못 봐요" onClick={() => void newInvite()} />}
+            {many && names.length > 1 && <Row label="이 팀에서 나가기" sub="다른 팀은 그대로예요" onClick={() => void quit()} />}
             {invite && (
               <div className="invite-box">
                 <p><b>새 가족을 만드는 링크</b><br />7일 동안 한 번만 쓸 수 있어요</p>
@@ -194,8 +202,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             <h3>계정</h3>
             <div className="set-row"><span className="set-l">이메일</span><span className="set-v">{session.user.email}</span></div>
             <Row label="로그아웃" onClick={() => void logout()} />
-            <Row label="내 계정 지우기" sub={names.length === 1 ? "가족에 나 혼자라 기록과 사진도 지워져요" : "로그인만 사라지고 가족 기록은 남아요"} onClick={() => void remove("delete_me")} />
-            {me?.role === "owner" && <Row label="가족 전체 지우기" sub="모두의 기록과 사진이 지워져요" danger onClick={() => void remove("delete_family")} />}
+            <Row label="내 계정 지우기" sub={many ? "모든 팀에서 나가요. 나 혼자인 팀은 기록도 지워져요" : names.length === 1 ? "가족에 나 혼자라 기록과 사진도 지워져요" : "로그인만 사라지고 가족 기록은 남아요"} onClick={() => void remove("delete_me")} />
+            {me?.role === "owner" && <Row label="가족 전체 지우기" sub={many ? "지금 보는 팀의 기록과 사진만 지워져요" : "모두의 기록과 사진이 지워져요"} danger onClick={() => void remove("delete_family")} />}
           </section>
         )}
 

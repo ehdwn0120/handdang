@@ -20,23 +20,28 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: { user } } = await admin.auth.getUser(token);
   if (!user) return json({ error: "로그인이 필요해요" }, 401);
-  const { action } = await req.json().catch(() => ({}));
-  const { data: me } = await admin.from("members").select("family_id, role").eq("user_id", user.id).maybeSingle();
+  const { action, family } = await req.json().catch(() => ({}));
+  const { data: mine, error: err } = await admin.from("members").select("family_id, role").eq("user_id", user.id).order("created_at").order("family_id");
+  if (err) return json({ error: err.message }, 500);
 
   if (action === "delete_family") {
+    // 앱이 알려 준 팀(정말 그 팀 가족장일 때만). 알려 주지 않으면 처음 들어간 팀
+    const me = family ? mine.find((m) => m.family_id === family) : mine[0];
     if (!me?.family_id || me.role !== "owner") return json({ error: "가족장만 가족 전체를 지울 수 있어요" }, 403);
     const e = await wipeFamily(admin, me.family_id);
     return e ? json({ error: e }, 500) : json({ ok: true });
   }
 
   if (action === "delete_me") {
-    if (me?.family_id) {
-      const { data: others } = await admin.from("members").select("user_id, role").eq("family_id", me.family_id).neq("user_id", user.id).order("created_at");
-      if (!others?.length) {
+    for (const me of mine) { // 들어가 있는 모든 팀에서
+      const { data: others, error: e1 } = await admin.from("members").select("user_id, role").eq("family_id", me.family_id).neq("user_id", user.id).order("created_at");
+      if (e1) return json({ error: e1.message }, 500); // 남은 사람을 모르면 아무것도 지우지 않음
+      if (!others.length) {
         const e = await wipeFamily(admin, me.family_id); // 마지막 한 명이면 가족 기록·사진까지
         if (e) return json({ error: e }, 500);
       } else if (me.role === "owner" && !others.some((o) => o.role === "owner")) {
-        await admin.from("members").update({ role: "owner" }).eq("user_id", others[0].user_id); // 가족장 넘기기
+        const { error: e2 } = await admin.from("members").update({ role: "owner" }).eq("user_id", others[0].user_id).eq("family_id", me.family_id); // 가족장 넘기기
+        if (e2) return json({ error: e2.message }, 500);
       }
     }
     const { error } = await admin.auth.admin.deleteUser(user.id); // members 행은 함께 지워짐

@@ -2,14 +2,16 @@
 // 이 기기의 IndexedDB가 먼저(오프라인에서도 기록 가능), 서버는 둘이 나눠 갖는 사본.
 //  1) 사진 파일 올리기 → 2) 바뀐 행 올리기(push) → 3) 서버에서 그 뒤로 바뀐 행 받기(pull)
 // 같은 행을 둘이 고치면 updatedAt이 더 나중인 쪽이 남음 (서버 트리거 keep_newest도 같은 규칙).
-import { toast } from "../lib/Dialog";
+import Dexie from "dexie";
+import { ask, toast } from "../lib/Dialog";
 import { inApp } from "../lib/install";
 import { useCart } from "../lib/cart";
 import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/db";
+import { DB, db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/db";
+import { BASE, NOW, SCOPE, dbName, famNow, scoped, setFam } from "../data/scope";
 import { supabase } from "./supabase";
-import { usePrefs } from "../lib/store";
+import { DRAFT, useDraft, usePrefs } from "../lib/store";
 import { callFn } from "../lib/tour";
 import { noteError } from "../lib/diag";
 
@@ -53,7 +55,7 @@ export type SyncState = {
 };
 export const useSync = create<SyncState>(() => ({ phase: "off", lastSync: null, pending: 0, error: null }));
 
-const cursorKey = (t: TableName) => `handdang-sync:${t}`;
+const cursorKey = (t: TableName) => scoped(`handdang-sync:${t}`);
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -117,7 +119,92 @@ function cleanUrl() {
 }
 function dropInvite() { localStorage.removeItem(INVITE); cleanUrl(); }
 
-const FAMILY = "handdang-family"; // 이 폰에 있는 기록이 어느 가족 것인지
+// ───────── 여러 팀 ─────────
+export type Team = { id: string; team: string; name: string; by: string; members: number; trips: number; news: number };
+/** 내가 들어간 팀들. 인터넷이 없어도 고를 수 있게 이 폰에 적어 둠 */
+const TEAMS = "handdang-teams";
+const cachedTeams = (): Team[] => { try { return JSON.parse(localStorage.getItem(TEAMS) ?? "[]"); } catch { return []; } };
+export const useTeams = create<{ teams: Team[] }>(() => ({ teams: cachedTeams() }));
+export async function loadTeams(): Promise<Team[]> {
+  const since: Record<string, string> = {};
+  for (const t of useTeams.getState().teams) { const c = localStorage.getItem(scoped("handdang-sync:trips", t.id)); if (c) since[t.id] = c; }
+  const got = await rpc<Team[] | null>("my_teams", { p_since: since });
+  const teams = Array.isArray(got) ? got : [];
+  localStorage.setItem(TEAMS, JSON.stringify(teams));
+  useTeams.setState({ teams });
+  return teams;
+}
+
+/** 다른 팀 지도로. 쓰던 새 기록이 있으면 함께 옮겨 감 */
+export async function switchTeam(id: string, carry = false) {
+  if (id === famNow()) return;
+  // 안 올라간 게 있으면 잠깐 올려 봄. 못 올려도 이 팀 저장함에 남아 있다가 다시 열 때 올라감
+  if (navigator.onLine && (await unsent())) await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 5000))]);
+  const d = useDraft.getState().draft;
+  if (carry && d && !d.id) {
+    const to = new DB(dbName(id)), ids = d.photos.map((p) => p.id);
+    const blobs = (await db.blobs.bulkGet(ids)).filter((b): b is PhotoBlob => !!b);
+    await to.blobs.bulkPut(blobs);
+    to.close();
+    sessionStorage.setItem(DRAFT, JSON.stringify(d));
+    await db.blobs.bulkDelete(ids);
+  }
+  openTeam(id);
+}
+const SAY = "handdang-say"; // 새로 연 뒤에 보여 줄 말
+/** 앱을 새로 열면서 그 팀으로 */
+function openTeam(id: string | null) {
+  if (id) localStorage.setItem(NOW, id); else localStorage.removeItem(NOW);
+  usePrefs.getState().setAuthor(useTeams.getState().teams.find((t) => t.id === id)?.name ?? "");
+  location.reload();
+}
+/** 다른 팀 저장함에 아직 안 올라간 것 */
+export async function unsentIn(id: string) {
+  if (id === famNow()) return unsent();
+  if (!(await Dexie.exists(dbName(id)))) return 0;
+  const d = new DB(dbName(id));
+  return unsent(d).finally(() => d.close());
+}
+export async function newTeam(name: string) { openTeam(await rpc<string>("new_team", { p_name: name })); }
+/** 지금 팀에서 나가기 (내가 쓴 기록은 팀에 남음) */
+export async function leaveTeam() {
+  await rpc("leave_team");
+  stopSync();
+  await running?.catch(() => {});
+  await dropTeam("팀에서 나왔어요");
+}
+/** 이 팀을 이 폰에서 지우고 남은 팀으로 */
+async function dropTeam(say: string) {
+  const left = useTeams.getState().teams.filter((t) => t.id !== famNow());
+  await clearLocal();
+  localStorage.setItem(TEAMS, JSON.stringify(left));
+  sessionStorage.setItem(SAY, say);
+  openTeam(left[0]?.id ?? null);
+}
+
+let joining = false;
+/** 이미 팀이 있는 사람이 다른 팀 초대를 열었을 때: 물어보고 들어감 (지금 팀은 그대로) */
+async function joinMore(code: string) {
+  if (joining) return;
+  joining = true;
+  try {
+    const i = await inviteInfo(code);
+    if (!i?.ok) { dropInvite(); toast("초대 링크가 끝났어요. 새 링크를 보내 달라고 해 주세요"); return; }
+    if (i.new) { dropInvite(); toast("새 가족을 만드는 링크예요. 이미 팀이 있어서 쓰지 않았어요"); return; }
+    if (i.mine) { dropInvite(); toast("이미 들어와 있는 팀이에요"); return; }
+    const yes = await ask({ title: `${teamLabel(i.team, i.by)}에 들어갈까요?`, message: "지금 팀은 그대로 있어요. 지도 맨 위에서 골라 볼 수 있어요.", ok: "들어가기" });
+    if (!yes) return dropInvite();
+    const id = await rpc<string>("accept_invite", { p_code: code });
+    dropInvite();
+    sessionStorage.setItem(SAY, `${teamLabel(i.team, i.by)}에 들어왔어요. 이 팀에서 쓸 이름은 설정에서 바꿔요`);
+    await switchTeam(id);
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (!/fetch|network/i.test(msg)) dropInvite(); // 인터넷이 끊긴 거면 다음에 다시
+    toast(msg);
+  } finally { joining = false; }
+}
+
 let checkedAt = 0;
 /** 가족이 없는 계정이면 아무것도 올리거나 받지 않음 (RLS가 막지만, 화면에 이유를 보여 주려고). 초대 코드가 있으면 여기서 들어감 */
 async function checkMember() {
@@ -125,7 +212,13 @@ async function checkMember() {
   if (useMe.getState().me?.family_id && Date.now() - checkedAt < 10 * 60_000) return;
   let me = await rpc<MyInfo>("my_info");
   const code = pendingInvite();
-  if (me.family_id && code) { dropInvite(); toast("이미 팀에 들어와 있어서 이 초대는 쓰지 않았어요"); }
+  const teams = await loadTeams().catch((e) => { if (me.family_id) return null; throw e; }); // 팀이 없다고 나왔으면 목록까지 확인한 뒤에만 비움
+  if (!me.family_id && (teams?.length || SCOPE)) {
+    setLocalWriteListener(null);
+    await dropTeam("이제 그 팀에 들어가 있지 않아요");
+    return new Promise<never>(() => {}); // 새로 열리는 중: 더 올리거나 받지 않음
+  }
+  if (me.family_id && code) void joinMore(code);
   if (!me.family_id && code) {
     const { error } = await supabase!.rpc("accept_invite", { p_code: code });
     if (!error || !/fetch|network/i.test(error.message)) dropInvite(); // 인터넷이 끊긴 거면 초대 코드를 남겨 두고 다음에 다시
@@ -133,14 +226,15 @@ async function checkMember() {
     me = await rpc<MyInfo>("my_info");
   }
   // 가족에서 내보내졌거나 다른 가족으로 옮겼으면 이 폰에 남은 이전 가족 기록을 비움
-  const before = localStorage.getItem(FAMILY);
+  const before = famNow();
   if (before && before !== me.family_id) await clearLocal();
-  if (me.family_id) localStorage.setItem(FAMILY, me.family_id);
+  if (me.family_id && !SCOPE) localStorage.setItem(BASE, me.family_id);
+  setFam(me.family_id);
   checkedAt = Date.now();
   useMe.setState({ me });
   if (!me.family_id) throw new Error("아직 가족에 들어가 있지 않아요. 가족에게 초대 링크를 받아 열어 주세요.");
   // 새 휴대폰: 서버에 정해 둔 내 이름을 그대로 씀
-  if (me.name && !usePrefs.getState().author) usePrefs.getState().setAuthor(me.name);
+  if (me.name && (!usePrefs.getState().author || useTeams.getState().teams.length > 1)) usePrefs.getState().setAuthor(me.name);
 }
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -155,6 +249,7 @@ export async function saveMyName(name: string) {
   if (supabase && useMe.getState().me?.family_id) {
     await rpc("set_my_name", { p_name: name, p_old: old || null });
     useMe.setState((s) => ({ me: s.me && { ...s.me, name: name.trim() } }));
+    void loadTeams().catch(() => {});
   }
   usePrefs.getState().setAuthor(name.trim());
   await withRemote(async () => { if (old) await db.trips.filter((t) => t.author === old).modify({ author: name.trim() }); }).catch(() => {});
@@ -172,16 +267,13 @@ export const removeMember = (id: string) => rpc<void>("remove_member", { p_user:
 
 /** 계정 지우기 / 가족 전체 지우기 → 이 기기 기록도 지우고 로그아웃 */
 export async function deleteAccount(action: "delete_me" | "delete_family") {
-  const raw = await callFn("account", { action });
+  const more = action === "delete_family" && useTeams.getState().teams.length > 1; // 다른 팀이 있으면 로그아웃하지 않고 그리로
+  const raw = await callFn("account", { action, family: famNow() });
   const j = JSON.parse(raw || "{}");
   if (!j.ok) throw new Error(j.error ?? "지우지 못했어요");
   stopSync();
-  resetCursors();
-  localStorage.removeItem(OWNER);
-  localStorage.removeItem(FAMILY);
-  usePrefs.setState({ author: "", home: null });
-  useCart.getState().set([]);
-  await db.delete();
+  if (more) { await running?.catch(() => {}); return dropTeam("팀 기록을 모두 지웠어요"); }
+  await clearAll();
   await supabase!.auth.signOut().catch(() => {});
   location.reload();
 }
@@ -198,8 +290,9 @@ export const closeInvites = () => rpc<void>("close_invites");
 export async function setTeamName(name: string) {
   await rpc("set_team_name", { p_name: name });
   useMe.setState((s) => ({ me: s.me && { ...s.me, team: name.trim() } }));
+  void loadTeams().catch(() => {});
 }
-export type InviteInfo = { ok: boolean; new?: boolean; team?: string; by?: string; lands?: number };
+export type InviteInfo = { ok: boolean; new?: boolean; team?: string; by?: string; lands?: number; mine?: boolean };
 export const inviteInfo = (code: string) => rpc<InviteInfo>("invite_info", { p_code: code });
 /** "김가네" → "김가네 팀". 안 지었으면 "엄마네 팀" */
 export const teamLabel = (team?: string, by?: string) => (team ? (team.endsWith("팀") ? team : `${team} 팀`) : by ? `${by}네 팀` : "우리 팀");
@@ -267,7 +360,7 @@ async function pathOf(mediaId: string) {
 }
 
 async function photoOp<T>(body: object): Promise<T> {
-  const { data, error } = await supabase!.functions.invoke("photo", { body });
+  const { data, error } = await supabase!.functions.invoke("photo", { body: { ...body, family: famNow() } });
   if (!error) return data as T;
   const why = await (error as { context?: Response }).context?.json?.().catch(() => null);
   throw new Error(why?.error ?? `사진 서버: ${error.message}`);
@@ -310,7 +403,7 @@ async function uploadPhotos(): Promise<Error | null> {
 
 /** 지운 지 30일 넘은 사진 파일을 서버에서 정리 (하루 한 번) */
 async function purgeDaily() {
-  const k = "handdang-purge", day = new Date().toDateString();
+  const k = scoped("handdang-purge"), day = new Date().toDateString();
   if (localStorage.getItem(k) === day) return;
   localStorage.setItem(k, day);
   await photoOp({ op: "purge" }).catch((e) => console.warn("purge", e));
@@ -384,6 +477,8 @@ const onOnline = () => scheduleSync(300);
 
 export function startSync() {
   if (!supabase || channel) return;
+  const say = sessionStorage.getItem(SAY);
+  if (say) { sessionStorage.removeItem(SAY); toast(say); }
   setLocalWriteListener(() => scheduleSync());
   channel = supabase.channel("handdang-changes");
   for (const t of TABLES) channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => scheduleSync(500));
@@ -414,23 +509,41 @@ function resetCursors() {
 const OWNER = "handdang-owner"; // 이 폰에 있는 기록의 주인(user id)
 
 /** 아직 서버에 안 올라간 것 (기록 행 + 사진) */
-export async function unsent(): Promise<number> {
-  const trips = await db.trips.where("dirty").equals(1).count();
-  const rest = (await db.places.where("dirty").equals(1).count()) + (await db.media.where("dirty").equals(1).count());
+export async function unsent(d: DB = db): Promise<number> {
+  const trips = await d.trips.where("dirty").equals(1).count();
+  const rest = (await d.places.where("dirty").equals(1).count()) + (await d.media.where("dirty").equals(1).count());
   let photos = 0;
-  for (const b of await db.blobs.where("uploaded").equals(0).toArray()) { const m = await db.media.get(b.id); if (m && !m.deletedAt) photos++; }
+  for (const b of await d.blobs.where("uploaded").equals(0).toArray()) { const m = await d.media.get(b.id); if (m && !m.deletedAt) photos++; }
   return Math.max(trips, rest ? 1 : 0) + photos;
 }
 
-/** 이 폰에 저장된 기록·사진·이름·집 위치를 비움 (화면 설정은 그대로) */
-export async function clearLocal() {
+/** 이 폰의 모든 팀에서 아직 안 올라간 것 */
+export async function unsentAll() {
+  let n = await unsent();
+  for (const name of await otherDBs()) { const d = new DB(name); n += await unsent(d).finally(() => d.close()); }
+  return n;
+}
+const otherDBs = async () => (await Dexie.getDatabaseNames()).filter((n) => /^handdang(-|$)/.test(n) && n !== db.name);
+
+/** 이 폰에 저장된 지금 팀 기록·사진을 비움 */
+async function clearLocal() {
   await Promise.all([db.trips.clear(), db.places.clear(), db.media.clear(), db.blobs.clear()]);
   resetCursors();
   signed.clear();
-  localStorage.removeItem(OWNER);
-  localStorage.removeItem(FAMILY);
-  usePrefs.setState({ author: "", home: null });
+  if (!SCOPE) localStorage.removeItem(BASE);
+  usePrefs.setState({ author: "" });
   useCart.getState().set([]);
+}
+/** 이 폰에 저장된 모든 팀의 기록·사진·이름·집 위치를 비움 (화면 설정은 그대로). 부른 쪽에서 앱을 새로 열어야 함 */
+export async function clearAll() {
+  await clearLocal();
+  for (const n of await otherDBs()) await Dexie.delete(n);
+  for (const k of Object.keys(localStorage)) if (/^handdang-(sync|purge):/.test(k)) localStorage.removeItem(k);
+  for (const k of [OWNER, BASE, NOW, TEAMS]) localStorage.removeItem(k);
+  sessionStorage.removeItem(DRAFT);
+  usePrefs.setState({ home: null });
+  useTeams.setState({ teams: [] });
+  setFam(null);
 }
 
 /** 로그인한 계정이 이 폰 기록의 주인인지. 처음이면 주인으로 적음 */
@@ -449,5 +562,6 @@ export async function leave() {
   if (error) throw new Error("인터넷에 연결한 뒤 다시 로그아웃해 주세요.");
   stopSync();
   await running?.catch(() => {}); // 하던 동기화가 끝난 뒤에 비움
-  await clearLocal();
+  await clearAll();
+  if (SCOPE) location.reload(); // 다음 사람은 처음 저장함부터
 }

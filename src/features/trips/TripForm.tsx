@@ -14,6 +14,7 @@ import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
 import { getRegion, levelLabel, loadCities, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
 import { Back, Layers, Pin, Search, X } from "../../ui/bits";
+import { TeamField, TeamNote } from "../Teams";
 import "./form.css";
 
 type Props = { editId: string; trips: TripFull[]; hidden: boolean; initialRegion: string | null };
@@ -258,6 +259,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           <span style={{ width: 44 }} />
         </div>
 
+        {!draft.id && <TeamField />}
+
         {/* 장소 */}
         <div className="field">
           <span>{isPlan ? "어디 가 볼까요?" : "어디 다녀왔어요?"} {placeCount > 0 && `· ${placeCount}곳`}</span>
@@ -486,6 +489,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       </div>
 
       <div className="form-save">
+        <TeamNote />
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving || placeCount === 0} onClick={save}>
           {placeCount === 0 ? (isPlan ? "가 볼 곳을 하나 이상 골라 주세요" : "다녀온 곳을 하나 이상 골라 주세요") : isPlan ? "계획 저장" : "저장하고 지도에 칠하기"}
         </button>

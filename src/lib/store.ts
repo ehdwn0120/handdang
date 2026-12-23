@@ -48,8 +48,16 @@ export const emptyDraft = (): Draft => ({
   title: "", startDate: today(), endDate: null, memo: "", tags: [], regionCodes: [], pois: [], youtube: [], blogs: [], photos: [],
 });
 
+/** 기록을 쓰다가 팀을 바꾸면 여기에 담아 새로 연 화면으로 넘김 */
+export const DRAFT = "handdang-draft";
+function carried(): Draft | null {
+  const s = sessionStorage.getItem(DRAFT);
+  sessionStorage.removeItem(DRAFT);
+  try { return s ? JSON.parse(s) : null; } catch { return null; }
+}
+
 export const useDraft = create<DraftState>((set) => ({
-  draft: null,
+  draft: carried(),
   base: "",
   setDraft: (draft, filled) => set({ draft, base: filled ? "" : JSON.stringify(draft) }),
   patch: (p) => set((s) => ({ draft: s.draft ? { ...s.draft, ...p } : s.draft })),

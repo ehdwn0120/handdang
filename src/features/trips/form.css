@@ -17,8 +17,9 @@
 .yt-row img { width: 88px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; }
 .form-save {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; padding: 12px 18px calc(var(--safe-bottom) + 12px);
-  background: linear-gradient(transparent, var(--paper) 30%); display: flex; justify-content: center;
+  background: linear-gradient(transparent, var(--paper) 30%); display: flex; flex-wrap: wrap; justify-content: center;
 }
+.form-save:has(.team-note) { padding-top: 26px; }
 .results-head { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--ink-2); padding: 8px 10px 2px; }
 .poi-hit > svg { flex: none; color: var(--link); }
 .poi-hit b { display: block; font-size: 15px; }

@@ -124,3 +124,25 @@ body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 17
 .invited p { font-size: 16px; line-height: 1.55; }
 .invited-n { margin-top: 6px; padding: 10px 20px; border-radius: 16px; background: #fff; }
 .invited-n b { color: #1d7a63; }
+
+/* 여러 팀 */
+:root { --team-bg: #edf6f3; }
+:root[data-theme="dark"] { --team-bg: #2a3633; }
+.team-pill { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0 12px 0 18px; border: 0; border-radius: 999px; background: #1d7a63; color: #fff; font: 400 17px Jua, sans-serif; box-shadow: var(--shadow); position: relative; }
+.team-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-pill svg { flex: none; width: 18px; transform: rotate(90deg); }
+.team-pill i { position: absolute; top: 1px; right: 3px; width: 13px; height: 13px; border-radius: 50%; background: #c94133; border: 2px solid #fff; }
+.many .nudge, .many .who-ask { top: calc(var(--safe-top) + 200px); }
+.team-row { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 14px 8px 10px; border: 3px solid transparent; border-radius: 20px; background: var(--team-bg); color: var(--ink); text-align: left; }
+.team-row.on { border-color: #2fa98c; }
+.team-row span { flex: 1; min-width: 0; }
+.team-row b { display: block; font: 400 19px Jua, sans-serif; word-break: keep-all; }
+.team-row small { font-size: 13.5px; color: var(--ink-2); }
+.team-row em { flex: none; font: 400 14px Jua, sans-serif; color: var(--ink-2); }
+.team-row em.news { padding: 4px 10px; border-radius: 999px; background: #c94133; color: #fff; }
+.team-form { display: flex; gap: 8px; margin: 0 !important; }
+.team-form .input { flex: 1; min-width: 0; }
+.team-seg { margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.team-seg button { flex: 1 1 40%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 16px; background: var(--team-bg); color: var(--ink-2); font: 400 16px Jua, sans-serif; word-break: keep-all; }
+.team-seg button[aria-pressed="true"] { background: #1d7a63; color: #fff; }
+.team-note { width: 100%; max-width: 640px; margin-bottom: 8px; text-align: center; font-size: 14px; color: var(--ink-2); }

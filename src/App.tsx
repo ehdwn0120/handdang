@@ -16,6 +16,7 @@ import Conquest from "./features/Conquest";
 import { firstVisits } from "./lib/stats";
 import Nudge from "./features/Nudge";
 import { TeamInvite } from "./features/Team";
+import { TeamPick, TeamPill } from "./features/Teams";
 import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton } from "./features/Help";
@@ -27,7 +28,8 @@ import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
 import { hasSupabase, supabase } from "./sync/supabase";
-import { clearLocal, isOwner, markLoggedOut, saveMyName, startSync, stopSync, unsent } from "./sync/sync";
+import { SCOPE } from "./data/scope";
+import { clearAll, isOwner, markLoggedOut, saveMyName, startSync, stopSync, unsentAll, useSync, useTeams } from "./sync/sync";
 import { ask } from "./lib/Dialog";
 import "./app.css";
 
@@ -45,10 +47,11 @@ export default function App() {
     let off = false;
     void (async () => {
       if (!isOwner(uid)) {
-        const n = await unsent();
+        const n = await unsentAll();
         if (n && !(await ask({ title: "다른 계정의 기록이 남아 있어요", message: `아직 서버에 안 올라간 것이 ${n}개 있어요. 계속하면 이 폰에서 지워져요.`, ok: "지우고 계속", danger: true }))) return void supabase!.auth.signOut({ scope: "local" });
-        await clearLocal();
+        await clearAll();
         isOwner(uid);
+        if (SCOPE) return location.reload();
       }
       if (off) return;
       setMine(uid);
@@ -146,7 +149,9 @@ function Main() {
     [picking, route.region, toggleRegion],
   );
 
-  const empty = trips !== undefined && all.length === 0;
+  const many = useTeams((s) => s.teams.length > 1);
+  const pulling = useSync((s) => s.phase === "syncing" && !s.lastSync); // 처음 여는 팀: 받는 중에 '첫 땅' 안내가 스치지 않게
+  const empty = trips !== undefined && all.length === 0 && !pulling;
   // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 연한 살구색
   const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
 
@@ -177,14 +182,14 @@ function Main() {
   }, [all, region]);
 
   return (
-    <div className="app">
+    <div className={`app${many ? " many" : ""}`}>
       <MapView
         region={region}
         visits={visits}
         pick={picking}
         selected={draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []}
         bottomInset={bottomInset}
-        topInset={picking ? 60 : 130}
+        topInset={(picking ? 60 : 130) + (many && !picking ? 52 : 0)}
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
@@ -197,6 +202,7 @@ function Main() {
 
       {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
       <header className="top">
+        {!picking && <TeamPill />}
         {!picking && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} />)}
         <div className="top-row">
           <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
@@ -253,6 +259,8 @@ function Main() {
 
       {route.home && <HomeSearch />}
       {route.pop === "team" && <TeamInvite lands={firstVisits(all).size} onClose={back} />}
+
+      {route.pop === "teams" && <TeamPick onClose={back} />}
 
       {showTabs && !picking && (
         <nav className="tabs" aria-label="메뉴">

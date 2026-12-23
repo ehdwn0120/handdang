@@ -1,4 +1,5 @@
 // 1단계 로컬 저장소 (IndexedDB). 필드는 Supabase 스키마(docs/PLAN.md)와 같게 맞춰 둠.
+import { SCOPE } from "./scope";
 import Dexie, { type Table } from "dexie";
 
 export type Trip = {
@@ -77,13 +78,13 @@ export type PhotoBlob = {
 /** 동기화용 표시: 1 = 이 기기에서 바뀌고 아직 서버에 안 올라감 */
 export type Syncable = { dirty?: 0 | 1 };
 
-class DB extends Dexie {
+export class DB extends Dexie {
   trips!: Table<Trip & Syncable, string>;
   places!: Table<Place & Syncable, string>;
   media!: Table<Media & Syncable, string>;
   blobs!: Table<PhotoBlob, string>;
-  constructor() {
-    super("handdang");
+  constructor(name: string) {
+    super(name);
     this.version(1).stores({
       trips: "id, startDate, status, updatedAt",
       places: "id, tripId, regionCode, *regionPath",
@@ -103,7 +104,7 @@ class DB extends Dexie {
   }
 }
 
-export const db = new DB();
+export const db = new DB(SCOPE ? `handdang-${SCOPE}` : "handdang");
 export const uid = () => crypto.randomUUID();
 
 // ───────── 바뀐 행 표시 ─────────

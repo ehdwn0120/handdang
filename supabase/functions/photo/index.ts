@@ -51,9 +51,10 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: { user } } = await admin.auth.getUser(token);
   if (!user) return json({ error: "로그인이 필요해요" }, 401);
-  const { op, keys } = await req.json().catch(() => ({}));
-  const { data: me } = await admin.from("members").select("family_id").eq("user_id", user.id).maybeSingle();
-  const fam: string | undefined = me?.family_id;
+  const { op, keys, family } = await req.json().catch(() => ({}));
+  // 앱이 알려 준 팀(정말 그 팀 사람일 때만). 알려 주지 않으면 처음 들어간 팀
+  const { data: mine } = await admin.from("members").select("family_id").eq("user_id", user.id).order("created_at").order("family_id");
+  const fam: string | undefined = (family ? mine?.find((m) => m.family_id === family) : mine?.[0])?.family_id;
   if (!fam) return json({ error: "가족이 없어요" }, 403);
 
   if (op === "put" || op === "get") {
