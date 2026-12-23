@@ -2,6 +2,7 @@
 // 이 기기의 IndexedDB가 먼저(오프라인에서도 기록 가능), 서버는 둘이 나눠 갖는 사본.
 //  1) 사진 파일 올리기 → 2) 바뀐 행 올리기(push) → 3) 서버에서 그 뒤로 바뀐 행 받기(pull)
 // 같은 행을 둘이 고치면 updatedAt이 더 나중인 쪽이 남음 (서버 트리거 keep_newest도 같은 규칙).
+import { toast } from "../lib/Dialog";
 import { inApp } from "../lib/install";
 import { useCart } from "../lib/cart";
 import { create } from "zustand";
@@ -106,10 +107,15 @@ export function captureInvite() {
   const c = u.searchParams.get("invite");
   if (!c) return;
   if (/^[0-9a-f]{32}$/.test(c)) localStorage.setItem(INVITE, c);
-  if (inApp) return; // 카톡 안: '다른 브라우저로 열기'로 넘어가도 초대가 따라가게 주소에 남겨 둠
-  u.searchParams.delete("invite");
-  history.replaceState(null, "", u.pathname + u.search + u.hash);
+  if (!inApp) cleanUrl(); // 카톡 안: '다른 브라우저로 열기'로 넘어가도 초대가 따라가게 주소에 남겨 둠
 }
+function cleanUrl() {
+  const u = new URL(location.href);
+  if (!u.searchParams.has("invite")) return;
+  u.searchParams.delete("invite");
+  history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+}
+function dropInvite() { localStorage.removeItem(INVITE); cleanUrl(); }
 
 const FAMILY = "handdang-family"; // 이 폰에 있는 기록이 어느 가족 것인지
 let checkedAt = 0;
@@ -119,10 +125,10 @@ async function checkMember() {
   if (useMe.getState().me?.family_id && Date.now() - checkedAt < 10 * 60_000) return;
   let me = await rpc<MyInfo>("my_info");
   const code = pendingInvite();
-  if (me.family_id && code) localStorage.removeItem(INVITE); // 이미 가족이 있으면 초대는 쓰지 않음
+  if (me.family_id && code) { dropInvite(); toast("이미 팀에 들어와 있어서 이 초대는 쓰지 않았어요"); }
   if (!me.family_id && code) {
     const { error } = await supabase!.rpc("accept_invite", { p_code: code });
-    if (!error || !/fetch|network/i.test(error.message)) localStorage.removeItem(INVITE); // 인터넷이 끊긴 거면 초대 코드를 남겨 두고 다음에 다시
+    if (!error || !/fetch|network/i.test(error.message)) dropInvite(); // 인터넷이 끊긴 거면 초대 코드를 남겨 두고 다음에 다시
     if (error) throw new Error(error.message);
     me = await rpc<MyInfo>("my_info");
   }

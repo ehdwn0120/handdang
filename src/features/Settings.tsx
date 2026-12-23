@@ -111,7 +111,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         {me?.family_id && (
           <section className="card set-card">
             <h3>우리 팀</h3>
-            <Row label="팀 이름" sub="초대할 때 보여요" value={teamLabel(me.team, names.find((n) => n.owner)?.name)} open={editTeam}
+            <Row label="팀 이름" sub="초대할 때 보여요" value={teamLabel(me.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name)} open={editTeam}
               onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
             {editTeam && (
               <form className="set-form" onSubmit={async (e) => {

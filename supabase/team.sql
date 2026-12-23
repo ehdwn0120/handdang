@@ -44,7 +44,7 @@ begin
     insert into public.invites (code, family_id, created_by, max_uses)
     values (replace(gen_random_uuid()::text, '-', ''), f, auth.uid(), 10) returning * into i;
   end if;
-  update public.invites set lands = greatest(0, coalesce(p_lands, 0)), created_by = auth.uid() where code = i.code;
+  update public.invites set lands = greatest(0, coalesce(p_lands, 0)) where code = i.code;
   return json_build_object('code', i.code, 'uses', i.uses, 'max', i.max_uses, 'expires', i.expires_at);
 end $$;
 
