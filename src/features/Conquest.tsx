@@ -2,9 +2,11 @@
 import { useMemo } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
-import { allSgg, firstVisits, landPct, totalSgg } from "../lib/stats";
+import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { back, go } from "../lib/router";
-import { Back } from "../ui/bits";
+import { chainOf, keyRegion, quests, useAdj } from "../lib/play";
+import { Back, Paw } from "../ui/bits";
+import { CatSay } from "./Hud";
 import "./extras.css";
 
 export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: { countries: number; sido: number; trips: number } }) {
@@ -18,6 +20,8 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
     return { got: fv.size, rows };
   }, [trips]);
   const total = totalSgg();
+  const adj = useAdj();
+  const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
   return (
     <main className="page paper recap-page" aria-label="정복 현황">
       <div className="page-inner">
@@ -36,6 +40,30 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}
           </div>
         </section>
+        <section className="card play-card">
+          <h2>퀘스트</h2>
+          <CatSay who="nyang">{q.best.length ? `도장 ${q.best.length}개 모았어! 다음은 이거 어때?` : "도장을 모아 보자!"}</CatSay>
+          {q.open.slice(0, 3).map((x) => (
+            <div key={x.id} className="quest">
+              <b>{x.title}</b><small>{x.got}/{x.need}</small>
+              <Bar got={x.got} total={x.need} />
+            </div>
+          ))}
+        </section>
+        {adj && chain.lands.length > 0 && (
+          <section className="card play-card">
+            <h2>땅 잇기</h2>
+            <p className="chain-n">{chain.lands.length > 1 ? <>가장 큰 우리 땅 <b>{chain.lands.length}곳 연결</b></> : "아직 이어진 땅이 없어요."}</p>
+            {chain.lands.length > 1 && <p className="muted chain-names">{chain.lands.slice(0, 12).map(sggName).join(" · ")}{chain.lands.length > 12 && ` 외 ${chain.lands.length - 12}곳`}</p>}
+            {chain.next && <button className="btn chain-next" onClick={() => go({ conq: false, region: keyRegion(chain.next!.key) })}><span><b>{sggName(chain.next.key)}</b>에 가면 땅 {chain.next.size}곳이 이어져요</span></button>}
+          </section>
+        )}
+        {q.best.length > 0 && (
+          <section className="card play-card">
+            <h2>모은 도장 {q.best.length}개</h2>
+            <ul className="stamps">{q.best.map((x) => <li key={x.id}><i><Paw size={26} /></i>{x.title}</li>)}</ul>
+          </section>
+        )}
         <section className="card conq-list">
           {rows.map((r) => (
             <button key={r.code} className="conq-row" onClick={() => go({ conq: false, region: r.code })}>

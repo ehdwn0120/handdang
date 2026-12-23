@@ -1,15 +1,20 @@
-// 새 땅을 칠한 순간: 그 지역 모양 위에 냥이가 깃발을 꽂고, 나비가 한마디
-import { useEffect, useMemo, useRef } from "react";
+// 새 땅을 칠한 순간: 손가락으로 문질러 칠하면 냥이가 깃발을 꽂고, 나비가 한마디
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion, pathOf, placePath, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggKey, sggName, sidoOfKey } from "../lib/stats";
+import { chainOf, quests, useAdj } from "../lib/play";
 import { useStamps } from "../lib/store";
 import { topJosa } from "../lib/josa";
+import { Paw } from "../ui/bits";
 import { useShape } from "../ui/RegionShape";
+import Paint from "./Paint";
 import "./game.css";
 
 const SGG = /^KR-\d{5}$/;
 const COLORS = ["var(--land)", "var(--primary)", "#fff", "#9fcbe6"];
+
+let recent: number[] = []; // 방금 칠한 시각들
 
 export default function Conquered({ id, codes, trips }: { id: number; codes: string[]; trips: TripFull[] }) {
   const done = useStamps((s) => s.done);
@@ -28,20 +33,45 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
     const got = new Set([...fv.keys(), ...fresh]).size;
     // 통합시는 이름이 하나라 이번에 간 구의 모양을 보여 줌
     const at = codes[0] && (fresh.length ? placePath(codes[0]).find((x) => SGG.test(x)) : codes[0]);
-    return { fresh: fresh.length, names, sido: sido && shortSido(getRegion(sido)?.name ?? ""), left, got, at: at ?? codes[0] };
+    return { fresh: fresh.length, names, sido: sido && shortSido(getRegion(sido)?.name ?? ""), left, got, at: at ?? codes[0], key: fresh[0] };
   }, [codes, trips]);
 
   const shape = useShape(r.at);
 
+  // 문질러 칠하기 → 정복. 옛 기록을 줄줄이 넣는 중이면(10분에 세 번) 칠하기는 건너뜀
+  const [phase, setPhase] = useState<"paint" | "win">(() => {
+    recent = recent.filter((t) => Date.now() - t < 6e5);
+    const abroad = !!codes[0] && pathOf(codes[0])[0] !== "KR";
+    return recent.length >= 3 || !(r.fresh || abroad) ? "win" : "paint"; // 처음 칠하는 땅만
+  });
+  const win = () => { recent.push(Date.now()); setPhase("win"); };
+  const late = useRef(false);
+  late.current = !shape;
+  useEffect(() => {
+    const t = setTimeout(() => { if (late.current) setPhase("win"); }, 2500); // 모양을 못 받으면 바로 정복
+    return () => clearTimeout(t);
+  }, []);
+
+  // 이번 기록으로 이어진 땅과 새로 받은 도장
+  const adj = useAdj();
+  const plus = useMemo(() => {
+    if (phase === "paint" || !adj) return null;
+    const last = trips.reduce<TripFull | null>((a, t) => (!a || t.updatedAt > a.updatedAt ? t : a), null);
+    const old = new Set(quests(trips.filter((t) => t !== last)).done.map((q) => q.id));
+    const chain = r.key ? chainOf(new Set(firstVisits(trips).keys()), r.key).lands.length : 0;
+    return { chain, stamps: quests(trips).done.filter((q) => !old.has(q.id)) };
+  }, [phase, adj, trips, r.key]);
+
   // 뒤로 가기·Esc로도 닫힘 (저장하면서 화면이 옮겨 가는 동안은 빼고)
   useEffect(() => {
-    ok.current?.focus({ preventScroll: true });
     const close = () => done(id);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
     addEventListener("keydown", key);
     const t = setTimeout(() => addEventListener("popstate", close), 700);
     return () => { clearTimeout(t); removeEventListener("keydown", key); removeEventListener("popstate", close); };
   }, [id, done]);
+
+  useEffect(() => ok.current?.focus({ preventScroll: true }), [phase]);
 
   const abroad = !!codes[0] && pathOf(codes[0])[0] !== "KR";
   const name = r.names.length > 1 ? `${r.names[0]} 외 ${r.names.length - 1}곳` : r.names[0] ?? "새 땅";
@@ -52,26 +82,34 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
   return (
     <div className="cq" role="dialog" aria-modal="true" aria-label={`${name} 정복`}>
       <div className="cq-paws" aria-hidden="true" />
-      <div className="cq-confetti" aria-hidden="true">
+      {phase === "win" && <div className="cq-confetti" aria-hidden="true">
         {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: COLORS[i % 4], animationDelay: `${(i % 9) * 0.13}s`, animationDuration: `${2.2 + (i % 5) * 0.35}s` }} />)}
-      </div>
-      <div className="cq-head">
+      </div>}
+      <div className="cq-head" key={phase}>
         <p>{r.fresh || abroad ? "새 땅을 찾았어요!" : "한 칸 더 칠했어요!"}</p>
-        <h2>{name}{name.length > 8 ? <br /> : " "}정복!</h2>
+        <h2>{name}{phase === "win" && <>{name.length > 8 ? <br /> : " "}정복!</>}</h2>
       </div>
       <div className="cq-stage">
-        {shape && <svg viewBox="-14 -14 328 336" aria-hidden="true"><path className="s" d={shape} transform="translate(0 12)" /><path className="t" d={shape} /></svg>}
-        <img src="./art/nyang.webp" alt="깃발을 꽂은 냥이" />
+        {phase === "paint" && shape && <Paint shape={shape} onDone={win} />}
+        {phase === "win" && shape && <svg viewBox="-14 -14 328 336" aria-hidden="true"><path className="s" d={shape} transform="translate(0 12)" /><path className="t" d={shape} /></svg>}
+        {phase === "win" && <img src="./art/nyang.webp" alt="깃발을 꽂은 냥이" />}
       </div>
       <div className="cq-foot">
-        <div className="cq-say"><img src="./art/nabif.webp" alt="나비" width={54} height={54} /><p>{say}</p></div>
-        {!abroad && (
+        <div className="cq-say"><img src="./art/nabif.webp" alt="나비" width={54} height={54} /><p>{phase === "paint" ? "손가락으로 문질러서 칠해 봐. 꼼꼼하게!" : say}</p></div>
+        {plus && (plus.chain > 1 || plus.stamps.length > 0) && (
+          <div className="cq-plus">
+            {plus.chain > 1 && <span>우리 땅 {plus.chain}곳 연결!</span>}
+            {plus.stamps.slice(0, 2).map((q) => <span key={q.id} className="st"><Paw /> {q.title}</span>)}
+            {plus.stamps.length > 2 && <span className="st">도장 {plus.stamps.length - 2}개 더!</span>}
+          </div>
+        )}
+        {phase === "win" && !abroad && (
           <div className="cq-pct card">
             <span><b>우리 땅 {landPct(r.got)}%</b>{r.fresh > 0 && <em>+{r.fresh}곳</em>}</span>
             <span className="gauge"><i style={{ width: `max(14px, ${landPct(r.got)}%)` }} /></span>
           </div>
         )}
-        <button ref={ok} className="btn btn-primary" onClick={() => done(id)}>좋아요!</button>
+        {phase === "paint" ? <button ref={ok} className="btn cq-skip" onClick={win}>바로 칠하기</button> : <button ref={ok} className="btn btn-primary" onClick={() => done(id)}>좋아요!</button>}
       </div>
     </div>
   );

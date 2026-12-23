@@ -1,6 +1,6 @@
 // 정복률·결산·추억 카드용 계산. 시군구는 일반구를 시 하나로 합쳐 센다 (수원 장안구·팔달구 → 수원시)
 import type { TripFull } from "../data/repo";
-import { childrenOf, getRegion, shortSido } from "../geo/regions";
+import { childrenOf, getRegion } from "../geo/regions";
 import { today } from "./store";
 
 const SGG = /^KR-\d{5}$/;
@@ -119,12 +119,3 @@ export const duePlans = (all: TripFull[]) =>
 
 /** 전국 시군구 중 다녀온 비율 "12.4" */
 export const landPct = (got: number) => ((got / (totalSgg() || 1)) * 100).toFixed(1);
-
-/** 다음 목표: 시작한 시도 가운데 가장 조금 남은 곳 (같으면 더 많이 채운 곳) */
-export function nextGoal(trips: TripFull[]): { code: string; name: string; left: number } | null {
-  const fv = firstVisits(trips);
-  const open = [...allSgg()].map(([code, set]) => ({ code, total: set.size, got: [...set].filter((k) => fv.has(k)).length }))
-    .filter((r) => r.got > 0 && r.got < r.total)
-    .sort((a, b) => (a.total - a.got) - (b.total - b.got) || b.got / b.total - a.got / a.total);
-  return open[0] ? { code: open[0].code, name: shortSido(getRegion(open[0].code)?.name ?? ""), left: open[0].total - open[0].got } : null;
-}

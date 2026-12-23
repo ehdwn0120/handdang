@@ -14,6 +14,7 @@ import { objJosa } from "../lib/josa";
 import { Back, Check, Plus } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
+import Roulette from "./Roulette";
 import CourseRow from "./CourseRow";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
@@ -354,6 +355,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const fv = useMemo(() => firstVisits(trips), [trips]);
   const pop = useRoute().pop;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
+  if (pop === "spin") return <Roulette trips={trips} />;
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
   const landOf = (c: string) => { const set = [...(allSgg().get(c) ?? [])]; return { got: set.filter((k) => fv.has(k)).length, total: set.length }; };
@@ -370,7 +372,8 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
         </div>
         {!sido ? (
           <>
-            <CatSay who="nabi">골라 봐. 안 가 본 데가 더 재밌을걸?</CatSay>
+            <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>
+            {!over && <button className="btn btn-primary spin-go" onClick={() => go({ pop: "spin" })}>나비 룰렛 돌리기</button>}
             <div className="sido-grid">
               {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)} aria-label={`${shortSido(x.name)}, ${landOf(x.code).total}곳 중 ${landOf(x.code).got}곳`}><Land name={shortSido(x.name)} {...landOf(x.code)} /></button>)}
             </div>

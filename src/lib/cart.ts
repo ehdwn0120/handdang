@@ -32,6 +32,8 @@ export function loadAdj(): Promise<void> {
   return loading;
 }
 
+export const adjOf = () => Object.entries(adj);
+
 /** 맞닿은 동네, 가까운 순 */
 export function neighbors(code: string): string[] {
   const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lat, lng }; };

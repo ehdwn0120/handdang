@@ -1,9 +1,9 @@
-// 지도 위 게임판: 우리 땅 게이지(위) + 나비가 알려 주는 다음 목표(아래)
+// 지도 위 게임판: 우리 땅 게이지(위) + 다음 퀘스트(아래)
 import { useMemo, type ReactNode } from "react";
 import type { TripFull } from "../data/repo";
-import { firstVisits, landPct, nextGoal, totalSgg } from "../lib/stats";
+import { firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
-import { subJosa } from "../lib/josa";
+import { quests, useAdj } from "../lib/play";
 import "./game.css";
 
 export function LandGauge({ trips }: { trips: TripFull[] }) {
@@ -20,14 +20,17 @@ export function LandGauge({ trips }: { trips: TripFull[] }) {
   );
 }
 
+/** 조금만 더 하면 되는 퀘스트 하나. 누르면 전부 보기 */
 export function Goal({ trips }: { trips: TripFull[] }) {
-  const goal = useMemo(() => nextGoal(trips), [trips]);
+  const adj = useAdj();
+  const q = useMemo(() => quests(trips).open[0], [trips, adj]);
+  const left = q ? q.need - q.got : 0;
   return (
-    <button className="goal card" onClick={() => (goal ? go({ region: goal.code }) : go({ edit: "new" }))}>
+    <button className="goal card" onClick={() => go({ conq: true })}>
       <img src="./art/nabif.webp" alt="" width={46} height={46} />
       <span>
-        <b>{goal ? `${goal.name} 완전 정복까지 ${goal.left}곳!` : "다음 땅은 어디로 할까?"}</b>
-        <small>{goal ? (goal.left === 1 ? "하나 남았는데… 안 갈 거야?" : `${goal.name}${subJosa(goal.name)} 제일 가까워. 가 볼래?`) : "깃발은 준비됐어."}</small>
+        <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
+        <small>{q ? `${left}${q.id.startsWith("again") ? "번" : q.id.startsWith("season") ? "계절" : "곳"}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
       </span>
     </button>
   );

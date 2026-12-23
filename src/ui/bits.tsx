@@ -68,3 +68,8 @@ export const Check = (p: IP) => <I {...p}><path d="M20 6 9 17l-5-5" /></I>;
 export const Trash = (p: IP) => <I {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></I>;
 export const Edit = (p: IP) => <I {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></I>;
 export const Layers = (p: IP) => <I {...p}><path d="m12 2 10 5-10 5L2 7Z" /><path d="m2 17 10 5 10-5M2 12l10 5 10-5" /></I>;
+
+/** 고양이 발바닥 (퀘스트 도장) */
+export function Paw({ size = 16 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="6" ry="5" /><ellipse cx="4.6" cy="10.4" rx="2.3" ry="3" /><ellipse cx="9.2" cy="6" rx="2.4" ry="3.2" /><ellipse cx="14.8" cy="6" rx="2.4" ry="3.2" /><ellipse cx="19.4" cy="10.4" rx="2.3" ry="3" /></svg>;
+}
