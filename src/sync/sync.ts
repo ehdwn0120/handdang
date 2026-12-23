@@ -2,6 +2,7 @@
 // 이 기기의 IndexedDB가 먼저(오프라인에서도 기록 가능), 서버는 둘이 나눠 갖는 사본.
 //  1) 사진 파일 올리기 → 2) 바뀐 행 올리기(push) → 3) 서버에서 그 뒤로 바뀐 행 받기(pull)
 // 같은 행을 둘이 고치면 updatedAt이 더 나중인 쪽이 남음 (서버 트리거 keep_newest도 같은 규칙).
+import { inApp } from "../lib/install";
 import { useCart } from "../lib/cart";
 import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -105,6 +106,7 @@ export function captureInvite() {
   const c = u.searchParams.get("invite");
   if (!c) return;
   if (/^[0-9a-f]{32}$/.test(c)) localStorage.setItem(INVITE, c);
+  if (inApp) return; // 카톡 안: '다른 브라우저로 열기'로 넘어가도 초대가 따라가게 주소에 남겨 둠
   u.searchParams.delete("invite");
   history.replaceState(null, "", u.pathname + u.search + u.hash);
 }
