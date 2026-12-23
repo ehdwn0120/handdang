@@ -77,7 +77,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     const blob = await exportJSON();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `kimgane-map-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `handdang-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -199,7 +199,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         <div className="about">
           <Seal size={52} />
-          <p className="serif" style={{ fontWeight: 700 }}>김가네 대동여지도</p>
+          <p className="serif about-name">한땅한땅</p>
           <p className="muted">행정동 경계 {geoVersion.replace(/(\d{4})(\d{2})(\d{2})/, "$1.$2.$3")} 기준 (vuski/admdongkor) · 국가 경계 Natural Earth</p>
           <p className="muted">버전 {VERSION} · <a href="./privacy.html">개인정보 안내</a></p>
         </div>
@@ -225,7 +225,7 @@ function Seg<T extends string>({ value, onPick, items }: { value: T | null; onPi
 const FAMILY_LIMIT = 1024 * 1024 * 1024; // 가족마다 사진 1GB (넘으면 안내만). 전체는 R2 무료 10GB
 
 async function share(url: string) {
-  const text = "김가네 대동여지도에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
+  const text = "한땅한땅에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
   if (navigator.share) { await navigator.share({ title: "가족 지도 초대", text, url }).catch(() => {}); return; }
   await navigator.clipboard?.writeText(url).catch(() => {});
   toast("링크를 복사했어요. 카톡에 붙여 넣으세요.");

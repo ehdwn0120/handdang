@@ -16,7 +16,7 @@ export function useSession(): Session | null | undefined {
 
 /** 이메일로 6자리 코드 보내기. 초대 링크로 들어온 사람만 새 계정을 만듦 */
 export async function sendCode(email: string) {
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: !!localStorage.getItem("kimgane-invite") } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: !!localStorage.getItem("handdang-invite") } });
   if (error) throw new Error(authMessage(error.message, error.status));
 }
 

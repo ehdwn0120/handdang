@@ -5,3 +5,7 @@ export const objJosa = (w: string) => (tail(w) ? "을" : "를");
 export const toJosa = (w: string) => (tail(w) && tail(w) !== 8 ? "으로" : "로");
 /** 과/와 */
 export const withJosa = (w: string) => (tail(w) ? "과" : "와");
+/** 이/가 */
+export const subJosa = (w: string) => (tail(w) ? "이" : "가");
+/** 은/는 */
+export const topJosa = (w: string) => (tail(w) ? "은" : "는");

@@ -25,7 +25,7 @@ export const usePrefs = create<Prefs>()(
       setHome: (home) => set({ home }),
       setNav: (nav) => set({ nav }),
     }),
-    { name: "kimgane-prefs" },
+    { name: "handdang-prefs" },
   ),
 );
 

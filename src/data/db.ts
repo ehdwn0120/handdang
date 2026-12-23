@@ -83,7 +83,7 @@ class DB extends Dexie {
   media!: Table<Media & Syncable, string>;
   blobs!: Table<PhotoBlob, string>;
   constructor() {
-    super("kimgane-map");
+    super("handdang");
     this.version(1).stores({
       trips: "id, startDate, status, updatedAt",
       places: "id, tripId, regionCode, *regionPath",

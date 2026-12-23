@@ -2,12 +2,12 @@ import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { sendCode, verifyCode } from "../sync/auth";
-import { Seal } from "../ui/bits";
 import { installMode, isStandalone, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import "./login.css";
+import "./game.css";
 
-const LAST = "kimgane-last-email";
+const LAST = "handdang-last-email";
 
 export default function Login() {
   const [email, setEmail] = useState(() => localStorage.getItem(LAST) ?? "");
@@ -49,13 +49,21 @@ export default function Login() {
     catch (x) { setErr((x as Error).message); setBusy(false); }
   }
 
-  return (
-    <main className="login paper">
-      <div className="login-card card">
-        <Seal size={64} />
-        <h1 className="serif">김가네 대동여지도</h1>
-        <p className="muted">{localStorage.getItem("kimgane-invite") ? "초대받으셨어요! 이메일로 로그인하면 가족 지도에 들어가요." : "우리 가족만 보는 여행 지도예요."}</p>
+  const sheet = usePop("login");
+  const invited = !!localStorage.getItem("handdang-invite");
 
+  return (
+    <main className="gate">
+      <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅" /></h1>
+      <div className="gate-foot">
+        <p className="gate-sub">{invited ? "가족 지도에 초대받았어요!" : "우리 가족이 한 땅 한 땅 칠하는 여행 지도"}</p>
+        <button className="btn btn-primary" onClick={sheet.open}>시작하기</button>
+      </div>
+      <HelpButton />
+      {sheet.on && (
+        <div className="gate-back" onClick={back}>
+          <div className="gate-sheet card" role="dialog" aria-label="로그인" onClick={(e) => e.stopPropagation()}>
+            <h2>{step === "email" ? "이메일로 시작해요" : "코드를 넣어 주세요"}</h2>
         {step === "email" ? (
           <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <label className="field">
@@ -109,7 +117,6 @@ export default function Login() {
           </form>
         )}
         {err && <p className="hint" role="alert">{err}</p>}
-      </div>
       {mode && !isStandalone() && (
         <p className="login-install muted">
           {mode === "inapp"
@@ -120,7 +127,9 @@ export default function Login() {
           <button className="link-btn" onClick={() => guide.open()}>방법 보기</button>
         </p>
       )}
-      <HelpButton bottom="calc(var(--safe-bottom) + 16px)" />
+          </div>
+        </div>
+      )}
       {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
     </main>
   );

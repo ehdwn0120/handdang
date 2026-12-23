@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import MapView, { countryColor, STEP_OPACITY } from "./map/MapView";
+import MapView from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
-import { childLayerUrl, geoVersion, getRegion, loadIndex, pathOf } from "./geo/regions";
+import { childLayerUrl, geoVersion, getRegion, loadIndex } from "./geo/regions";
 import { go, leavePick, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
-import { Breadcrumb, Check, Clock, CountUp, Gear, MapIcon, Plus, Seal } from "./ui/bits";
+import { Breadcrumb, Check, Clock, Gear, MapIcon, Plus, Seal } from "./ui/bits";
 import type { Snap } from "./ui/Sheet";
 import RegionSheet from "./features/RegionSheet";
 import TripDetail from "./features/trips/TripDetail";
@@ -16,8 +16,9 @@ import Conquest from "./features/Conquest";
 import Nudge from "./features/Nudge";
 import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
-import { HelpButton, Tutorial } from "./features/Help";
-import StampOverlay from "./features/StampOverlay";
+import { HelpButton } from "./features/Help";
+import Conquered from "./features/Conquered";
+import { Goal, LandGauge } from "./features/Hud";
 import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
@@ -69,7 +70,7 @@ function useTheme() {
   // 지도가 첫 렌더에서 CSS 변수를 읽으므로 렌더 중에 바로 반영
   if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17171c" : "#ffffff");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17171c" : "#fffdf8");
   }, [theme]);
   return theme;
 }
@@ -110,7 +111,8 @@ function Main() {
   const gone = !!trips && !!route.trip && !trips.some((t) => t.id === route.trip);
   useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);
   useEffect(() => { if (route.pick && !useDraft.getState().draft) go({ pick: false, edit: null }, { replace: true }); }, [route.pick]);
-  const showSheet = route.tab === "map" && !!region && !picking && !route.trip && !formOpen && !route.rec;
+  const atHome = !region || region === "KR"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
+  const showSheet = route.tab === "map" && !atHome && !picking && !route.trip && !formOpen && !route.rec;
   const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.conq && !route.home;
 
   const stats = useMemo(() => {
@@ -123,8 +125,6 @@ function Main() {
     }
     return { countries, sido, trips: all.filter((t) => t.status === "confirmed").length };
   }, [visits, all]);
-
-  const legendColor = (region && countryColor(pathOf(region)[0])) || "var(--primary)";
 
   const tabH = 60;
   const bottomInset = showSheet ? sheetH : picking ? 150 : 150;
@@ -146,6 +146,12 @@ function Main() {
   // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 점선
   const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
 
+  // 가장 최근에 간 곳에 냥이가 서 있음
+  const lastCode = useMemo(() => {
+    const t = all.filter((t) => t.status === "confirmed" && t.places.length).sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""))[0];
+    return t?.places[0].regionCode ?? null;
+  }, [all]);
+
   // 지금 보는 지역이 더 들어갈 수 없는 단계(동, 해외 나라)면 그 안의 가게 핀
   const pins = useMemo(() => {
     if (!region || childLayerUrl(region)) return [];
@@ -161,27 +167,32 @@ function Main() {
         pick={picking}
         selected={draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []}
         bottomInset={bottomInset}
-        topInset={picking ? 110 : 70}
+        topInset={picking ? 60 : 130}
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
         pins={picking ? [] : pins}
         plans={planCodes}
         home={home}
+        cat={picking ? null : lastCode}
         onPin={(id) => go({ trip: id })}
       />
 
-      {/* 상단: 브레드크럼만 */}
+      {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
       <header className="top">
-        <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
+        {!picking && trips && <LandGauge trips={all} />}
+        <div className="top-row">
+          <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
+          {region === "KR" && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
+        </div>
       </header>
 
       {/* 빈 화면 안내 */}
-      {empty && route.tab === "map" && !region && !formOpen && (
+      {empty && route.tab === "map" && atHome && !formOpen && (
         <div className="empty card">
-          <Seal size={56} />
-          <h2 className="serif">아직 칠해진 곳이 없어요</h2>
-          <p className="muted">다녀온 곳을 기록하면 세계 지도엔 국기가, 나라 안에선 그 나라 색이 칠해져요.</p>
+          <img src="./art/pair.webp" alt="냥이와 나비" width={150} height={150} style={{ margin: "-14px 0 -10px" }} />
+          <h2 className="serif">첫 땅에 깃발을 꽂아 볼까요?</h2>
+          <p className="muted">다녀온 곳을 기록하면 지도가 노랗게 칠해져요.</p>
           <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>
         </div>
       )}
@@ -190,23 +201,12 @@ function Main() {
         <WhoAmI />
       )}
 
-      {author && !empty && route.tab === "map" && !region && !formOpen && !route.trip && !picking && !route.rec && <Nudge trips={all} />}
+      {author && !empty && route.tab === "map" && atHome && !formOpen && !route.trip && !picking && !route.rec && <Nudge trips={all} />}
 
-      {/* 아래: 요약 + 범례 + ＋기록 */}
+      {/* 아래: 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock">
-          <div className="dock-card card">
-            <button className="dock-stats dock-stats-btn" onClick={() => go({ conq: true })} aria-label="얼마나 가 봤는지 보기">
-              <Stat n={stats.countries} label="나라" />
-              <Stat n={stats.sido} label="시·도" />
-              <Stat n={stats.trips} label="여행" />
-            </button>
-            <div className="legend" aria-label="방문 횟수 범례">
-              {["1", "2", "3–4", "5+"].map((l, i) => (
-                <span key={l}><i style={{ background: legendColor, opacity: STEP_OPACITY[i + 1] }} />{l}</span>
-              ))}
-            </div>
-          </div>
+          <Goal trips={all} />
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />기록</button>
         </div>
       )}
@@ -229,7 +229,7 @@ function Main() {
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
       {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={all} />}
-      {route.conq && <Conquest trips={all} countries={stats.countries} />}
+      {route.conq && <Conquest trips={all} stats={stats} />}
       {route.rec && region && !formOpen && <Recommend code={region} trips={all} />}
       {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
@@ -247,18 +247,8 @@ function Main() {
       {showTabs && !picking && !showSheet && (
         <HelpButton key={route.tab} bottom={route.tab === "settings" ? undefined : route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 92px)"} />
       )}
-      {author && <Tutorial />}
 
-      {stamps.map((s) => <StampOverlay key={s.id} id={s.id} codes={s.codes} />)}
-    </div>
-  );
-}
-
-function Stat({ n, label }: { n: number; label: string }) {
-  return (
-    <div className="stat">
-      <b><CountUp value={n} /></b>
-      <span>{label}</span>
+      {stamps[0] && <Conquered key={stamps[0].id} id={stamps[0].id} codes={stamps[0].codes} trips={all} />}
     </div>
   );
 }

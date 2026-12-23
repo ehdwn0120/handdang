@@ -6,10 +6,10 @@ import { PhotoThumb } from "../photos/Photos";
 import "./trips.css";
 
 const PATTERNS = [
-  "linear-gradient(135deg,#c9a27f,#7d8f8a)",
-  "linear-gradient(135deg,#9fb3a3,#d7b58f)",
-  "linear-gradient(135deg,#d49b7b,#6c7aa0)",
-  "linear-gradient(135deg,#e3c29b,#b5532e)",
+  "linear-gradient(135deg,#ffe6a3,#ffd05c)",
+  "linear-gradient(135deg,#cfe8f8,#9fcbe6)",
+  "linear-gradient(135deg,#ffd9d2,#ff9f92)",
+  "linear-gradient(135deg,#fbf2e0,#ecdcbc)",
 ];
 
 export function coverOf(t: TripFull): string {

@@ -31,7 +31,7 @@ const WEEK = 7 * 864e5;
 /** 이 동네의 '이어서 많이 가는 곳'. 폰에 일주일 저장 (하루 1,000번 한도라 아껴 씀) */
 export async function relations(code: string): Promise<Rel[]> {
   return (await Promise.all(sggOf(code).map(async (c) => {
-    const k = `kimgane-tour:rel:${c}`;
+    const k = `handdang-tour:rel:${c}`;
     try {
       const old = JSON.parse(localStorage.getItem(k) ?? "null");
       if (old && Date.now() - old.at < WEEK) return old.v as Rel[];

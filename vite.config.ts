@@ -15,18 +15,18 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "auto",
-      includeAssets: ["favicon.svg", "icons/apple-touch-icon.png"],
+      includeAssets: ["favicon.png", "icons/apple-touch-icon.png"],
       manifest: {
-        name: "김가네 대동여지도",
-        short_name: "대동여지도",
-        description: "우리 가족이 다녀온 곳을 지도에 칠하는 여행 일지",
+        name: "한땅한땅",
+        short_name: "한땅한땅",
+        description: "우리 가족이 한 땅 한 땅 칠하는 여행 지도",
         lang: "ko",
         start_url: "./",
         scope: "./",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#ffffff",
-        theme_color: "#ffffff",
+        background_color: "#cfe8f8",
+        theme_color: "#fffdf8",
         icons: [
           { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -36,7 +36,7 @@ export default defineConfig({
       workbox: {
         // 앱 화면 + 한국 전체 경계(약 2.8MB)는 미리 받아 둠 → 오프라인에서도 지도·기록이 열림
         // 글꼴은 글자 묶음별로 쪼개져 있어서 쓰는 것만 받아 두기(아래 runtimeCaching)
-        globPatterns: ["**/*.{js,css,html,svg,png}", "geo/**/*.json"],
+        globPatterns: ["**/*.{js,css,html,svg,png,webp}", "geo/**/*.json"],
         // HEIC 변환기, 해외 광역 경계·도시 목록은 쓸 때 받아서 보관 (아래 runtimeCaching)
         globIgnores: ["**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "flags/**"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
@@ -46,32 +46,32 @@ export default defineConfig({
           {
             urlPattern: ({ url }) => url.pathname.endsWith(".woff2"),
             handler: "CacheFirst",
-            options: { cacheName: "fonts", expiration: { maxEntries: 250 } },
+            options: { cacheName: "hd-fonts", expiration: { maxEntries: 250 } },
           },
           {
             urlPattern: ({ url }) => url.pathname.includes("/geo/world/"),
             handler: "StaleWhileRevalidate",
-            options: { cacheName: "geo-world", expiration: { maxEntries: 300 } },
+            options: { cacheName: "hd-geo-world", expiration: { maxEntries: 300 } },
           },
           {
             urlPattern: ({ url }) => url.pathname.includes("/flags/"),
             handler: "StaleWhileRevalidate",
-            options: { cacheName: "flags", expiration: { maxEntries: 300 } },
+            options: { cacheName: "hd-flags", expiration: { maxEntries: 300 } },
           },
           {
             urlPattern: ({ url }) => url.pathname.includes("heic2any"),
             handler: "CacheFirst",
-            options: { cacheName: "heic", expiration: { maxEntries: 4 } },
+            options: { cacheName: "hd-heic", expiration: { maxEntries: 4 } },
           },
           {
             urlPattern: ({ url }) => url.hostname === "tiles.openfreemap.org",
             handler: "CacheFirst",
-            options: { cacheName: "map-tiles", expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
+            options: { cacheName: "hd-map-tiles", expiration: { maxEntries: 1500, maxAgeSeconds: 60 * 60 * 24 * 30 }, cacheableResponse: { statuses: [0, 200] } },
           },
           {
             urlPattern: ({ url }) => url.hostname === "i.ytimg.com",
             handler: "CacheFirst",
-            options: { cacheName: "yt-thumbs", expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } },
+            options: { cacheName: "hd-yt-thumbs", expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 60 }, cacheableResponse: { statuses: [0, 200] } },
           },
         ],
       },

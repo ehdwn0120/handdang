@@ -1,7 +1,7 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { childLayerUrl, childrenOf, getRegion, pathOf } from "../geo/regions";
+import { childLayerUrl, childrenOf, getRegion, pathOf, shortSido } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, type Course, type Rel, type Tagged } from "../lib/course";
@@ -317,11 +317,6 @@ function kindOf(category: string): string | null {
   return k.split(",").at(-1)!;
 }
 
-/** 버튼용 짧은 시도 이름: 서울특별시 → 서울, 충청북도 → 충북, 전남광주통합특별시 → 전남·광주 */
-export function shortSido(n: string) {
-  const fix: Record<string, string> = { 전남광주통합특별시: "전남·광주", 충청북도: "충북", 충청남도: "충남", 경상북도: "경북", 경상남도: "경남", 전라남도: "전남", 전라북도: "전북" };
-  return fix[n] ?? n.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "");
-}
 
 /** 시군구 이름 줄이기: 수원시장안구 → 수원 장안구 */
 function shortSgg(n: string) {

@@ -1,7 +1,7 @@
 // 문의할 때 같이 보낼 정보: 앱 버전 · 폰 종류 · 최근 오류. 이 폰에만 저장하고, 사용자가 문의를 보낼 때만 나감
 declare const __APP_VERSION__: string;
 export const VERSION = __APP_VERSION__;
-const KEY = "kimgane-errors";
+const KEY = "handdang-errors";
 const EMAIL = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
 export const KAKAO = import.meta.env.VITE_CONTACT_KAKAO as string | undefined;
 

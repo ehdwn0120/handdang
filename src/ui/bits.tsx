@@ -1,22 +1,9 @@
 import { useEffect, useRef, useState, type SVGProps } from "react";
 import { getRegion, pathOf } from "../geo/regions";
 
-/** 낙관 로고 "김가네圖" */
-export function Seal({ size = 40, className = "" }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" className={className} role="img" aria-label="김가네 대동여지도">
-      <g transform="rotate(-4 50 50)" fill="none" stroke="var(--seal)">
-        <rect x="6" y="6" width="88" height="88" rx="7" strokeWidth="6" />
-        <rect x="14" y="14" width="72" height="72" rx="3" strokeWidth="1.5" opacity=".6" />
-      </g>
-      <g transform="rotate(-4 50 50)" fill="var(--seal)" fontFamily="Gowun Batang, serif" fontWeight="700" fontSize="31" textAnchor="middle">
-        <text x="33" y="46">김</text>
-        <text x="67" y="46">가</text>
-        <text x="33" y="80">네</text>
-        <text x="67" y="80">圖</text>
-      </g>
-    </svg>
-  );
+/** 냥이와 나비가 있는 앱 아이콘 */
+export function Seal({ size = 40 }: { size?: number }) {
+  return <img src="./art/icon.webp" width={size} height={size} alt="한땅한땅" style={{ borderRadius: size * 0.24 }} />;
 }
 
 export function Breadcrumb({ code, onGo }: { code: string | null; onGo: (c: string | null) => void }) {

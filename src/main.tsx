@@ -13,6 +13,8 @@ captureErrors();
 captureInstallEvents();
 captureInvite();
 keepFresh();
+// 첫 화면은 우리나라 지도
+if (!location.hash || location.hash === "#/") history.replaceState(history.state, "", "#/r/KR");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

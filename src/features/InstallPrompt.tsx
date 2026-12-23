@@ -5,7 +5,7 @@ import { back, usePop, useRoute } from "../lib/router";
 import { usePrefs } from "../lib/store";
 import "./install.css";
 
-const DISMISS = "kimgane-install-dismissed";
+const DISMISS = "handdang-install-dismissed";
 
 /** 지도 위 작은 설치 안내 (한 번 닫으면 안 뜸, 설정에서 다시 볼 수 있음) */
 export default function InstallPrompt() {
@@ -16,7 +16,7 @@ export default function InstallPrompt() {
   const route = useRoute();
   const author = usePrefs((s) => s.author);
   // 지도 첫 화면에서만, '누가 쓰나요?'에 답한 뒤에
-  const onHome = route.tab === "map" && !route.region && !route.edit && !route.trip && !route.pick && !!author;
+  const onHome = route.tab === "map" && (!route.region || route.region === "KR") && !route.edit && !route.trip && !route.pick && !!author;
   if (!mode) return null;
   const close = () => { localStorage.setItem(DISMISS, "1"); setHidden(true); };
   return (

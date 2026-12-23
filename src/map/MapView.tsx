@@ -24,6 +24,7 @@ type Props = {
   plans?: string[]; // 계획 지역 (점선)
   home?: { lat: number; lng: number } | null; // 내 집 표시
   onPin?: (tripId: string) => void;
+  cat?: string | null; // 냥이가 서 있을 곳 (가장 최근에 간 곳)
 };
 
 type LayerSpec = { key: string; url: string; depth: number; hide: string | null };
@@ -55,11 +56,11 @@ function tame(hex: string) {
   [r, g, b] = [f(h + 1 / 3), f(h), f(h - 1 / 3)];
   return "#" + [r, g, b].map((x) => Math.round(x * 255).toString(16).padStart(2, "0")).join("");
 }
-export function countryColor(iso: string | undefined | null): string | null {
+function countryColor(iso: string | undefined | null): string | null {
   const c = iso && flagColors?.[iso];
   return c ? tame(c) : null;
 }
-export const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
+const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
 
 function css(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -173,7 +174,7 @@ export default function MapView(p: Props) {
       // 필요 없는 레이어 제거
       for (const l of active.current) {
         if (!want.some((w) => w.key === l.key)) {
-          for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `fill-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
+          for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `fill-${l.key}`, `rim-${l.key}`, `shade-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
           if (m.getSource(`src-${l.key}`)) m.removeSource(`src-${l.key}`);
         }
       }
@@ -181,6 +182,10 @@ export default function MapView(p: Props) {
       want.forEach((l, i) => {
         if (m.getSource(`src-${l.key}`)) return;
         m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
+        // 땅 아래에 깔리는 흰 테두리와 그림자 → 도톰한 땅
+        const round = { "line-join": "round", "line-cap": "round" } as const;
+        m.addLayer({ id: `shade-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 9, "line-translate": [0, 5] } }, "ofm-water");
+        m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 8 } }, "ofm-water");
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
         m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
@@ -188,7 +193,7 @@ export default function MapView(p: Props) {
       });
       // 깊이 순서 유지
       for (const l of want) {
-        m.moveLayer(`fill-${l.key}`, "ofm-water");
+        for (const k of ["shade", "rim", "fill"]) m.moveLayer(`${k}-${l.key}`, "ofm-water");
         if (l.key === "world") for (const id of flagLayers.current.keys()) m.moveLayer(id, "ofm-water");
         m.moveLayer(`line-${l.key}`, "ofm-water");
       }
@@ -209,7 +214,7 @@ export default function MapView(p: Props) {
   useEffect(() => {
     ready.current?.then(() => flagColorsReady).then(() => { paint(); refreshLabels(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.visits, p.selected, p.pick, p.theme, p.plans]);
+  }, [p.visits, p.selected, p.pick, p.theme, p.plans, p.cat]);
 
   useEffect(() => {
     ready.current?.then(() => {
@@ -277,7 +282,6 @@ export default function MapView(p: Props) {
     const m = map.current!;
     const { visits, selected, pick, region } = props.current;
     const fallback = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
-    const land = css("--map-land");
     const lineC = css("--map-line");
     const ink = css("--ink");
     const primary = css("--primary");
@@ -286,37 +290,39 @@ export default function MapView(p: Props) {
 
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
-      const dim = isDeep ? 1 : 0.55;
+      const land = css(isDeep ? "--map-land" : "--map-far");
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
       const flagOp: (string | number)[] = [];
       for (const [code, v] of visits) {
         const s = shadeStep(v.visits);
         if (!s) continue;
-        const iso = pathOf(code)[0];
-        if (l.key === "world") {
-          // 세계 단계: 나라 모양 국기 (국기가 없으면 파란 단계색). 아래엔 대표색을 깔아 본토 밖 섬도 칠해지게
+        if (l.key === "world" && isDeep) {
+          // 세계 단계: 나라 모양 국기 (국기가 없으면 단계색). 아래엔 대표색을 깔아 본토 밖 섬도 칠해지게
           const c = code.length === 2 && flagColors?.[code] ? countryColor(code) : null;
           if (c) {
-            flagOp.push(code, Math.min(1, STEP_OPACITY[s] + 0.05) * dim);
+            flagOp.push(code, Math.min(1, STEP_OPACITY[s] + 0.05));
           }
           colorPairs.push(code, c ?? fallback[s]);
-          opPairs.push(code, (c ? STEP_OPACITY[s] : 0.92) * dim);
+          opPairs.push(code, c ? STEP_OPACITY[s] : 0.92);
         } else {
-          // 나라 안: 그 나라 국기 대표색을 투명도로
-          const c = countryColor(iso);
-          colorPairs.push(code, c ?? fallback[s]);
-          opPairs.push(code, (c ? STEP_OPACITY[s] : 0.92) * dim);
+          // 나라 안: 간 땅은 노랑 (많이 갈수록 진하게)
+          colorPairs.push(code, isDeep ? fallback[s] : css("--map-far-v"));
+          opPairs.push(code, 1);
         }
       }
       const color = colorPairs.length ? (["match", ["get", "code"], ...colorPairs, land] as unknown as ExpressionSpecification) : land;
-      const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 0.9 * dim] as unknown as ExpressionSpecification) : 0.9 * dim;
+      const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
-      for (const id of [`fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
+      for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
+      const thick = isDeep && l.key !== "world" ? 1 : 0;
+      m.setPaintProperty(`shade-${l.key}`, "line-color", css("--map-shade"));
+      m.setPaintProperty(`rim-${l.key}`, "line-color", lineC);
+      for (const k of ["shade", "rim"]) m.setPaintProperty(`${k}-${l.key}`, "line-opacity", thick);
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
       m.setPaintProperty(`fill-${l.key}`, "fill-opacity", opacity);
-      m.setPaintProperty(`line-${l.key}`, "line-color", isDeep ? css("--paper") : lineC);
-      m.setPaintProperty(`line-${l.key}`, "line-width", isDeep ? 1.1 : 0.7);
+      m.setPaintProperty(`line-${l.key}`, "line-color", lineC);
+      m.setPaintProperty(`line-${l.key}`, "line-width", isDeep ? 1.8 : 0.7);
       // 바로 위 단계만 경계선을 보여 줌 (더 위 단계는 단순화가 거칠어서 확대하면 지저분함)
       m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
 
@@ -378,7 +384,22 @@ export default function MapView(p: Props) {
       }
       return new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(d.at).addTo(m);
     });
+    placeCat();
     declutter();
+  }
+
+  // 냥이: 지금 단계에서 가장 최근에 간 지역 위에
+  const catMarker = useRef<maplibregl.Marker | null>(null);
+  function placeCat() {
+    catMarker.current?.remove();
+    catMarker.current = null;
+    const path = props.current.cat ? pathOf(props.current.cat) : [];
+    const at = labelData.current.find((d) => path.includes(d.code));
+    if (!at || active.current.length === 1) return;
+    const d = document.createElement("div");
+    d.className = "map-cat";
+    d.setAttribute("aria-hidden", "true");
+    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);
   }
 
   /** 겹치는 라벨 숨기기 (우선순위: 방문 많은 곳 → 큰 지역) */

@@ -10,7 +10,7 @@ import { PhotoThumb } from "./photos/Photos";
 import { coverOf } from "./trips/TripCard";
 import "./extras.css";
 
-const KEY = "kimgane-nudge";
+const KEY = "handdang-nudge";
 type Seen = { memory?: string; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 

@@ -141,3 +141,9 @@ export function searchCities(q: string, limit = 6): City[] {
   }
   return out;
 }
+
+/** 버튼용 짧은 시도 이름: 서울특별시 → 서울, 충청북도 → 충북, 전남광주통합특별시 → 전남·광주 */
+export function shortSido(n: string) {
+  const fix: Record<string, string> = { 전남광주통합특별시: "전남·광주", 충청북도: "충북", 충청남도: "충남", 경상북도: "경북", 경상남도: "경남", 전라남도: "전남", 전라북도: "전북" };
+  return fix[n] ?? n.replace(/(특별자치시|특별자치도|특별시|광역시|도)$/, "");
+}

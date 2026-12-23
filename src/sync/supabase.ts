@@ -8,6 +8,6 @@ export const hasSupabase = !!(URL && KEY);
 
 export const supabase: SupabaseClient | null = hasSupabase
   ? createClient(URL!, KEY!, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "kimgane-auth" },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "handdang-auth" },
     })
   : null;

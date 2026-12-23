@@ -21,7 +21,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
     setBusy(true);
     try {
       const blob = await drawRecap(r);
-      setImg({ url: URL.createObjectURL(blob), file: new File([blob], `kimgane-${year}.png`, { type: "image/png" }) });
+      setImg({ url: URL.createObjectURL(blob), file: new File([blob], `handdang-${year}.png`, { type: "image/png" }) });
       share.open();
     } finally { setBusy(false); }
   };
@@ -103,7 +103,7 @@ function ShareSheet({ img, onClose }: { img: { url: string; file: File }; onClos
 
 // ───────── 공유 이미지 (1080×1350, 인스타·카톡 세로 비율) ─────────
 const W = 1080, H = 1350, P = 72;
-const C = { bg: "#ffffff", soft: "#f2f4f6", ink: "#191f28", ink2: "#6b7684", blue: "#3182f6", blueSoft: "#e8f3ff", seal: "#e5483a" };
+const C = { bg: "#fffdf8", soft: "#fdeec4", ink: "#2b3a4a", ink2: "#66707d", blue: "#cf4a3c" };
 const F = (w: number, px: number) => `${w} ${px}px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 
 async function thumbBitmap(id: string): Promise<ImageBitmap | null> {
@@ -141,7 +141,7 @@ export async function drawRecap(r: Recap): Promise<Blob> {
   x.textBaseline = "alphabetic";
 
   // 머리
-  x.fillStyle = C.blue; x.font = F(700, 30); x.fillText("김가네 대동여지도", P, 112);
+  x.fillStyle = C.blue; x.font = F(700, 30); x.fillText("한땅한땅", P, 112);
   x.fillStyle = C.ink; x.font = F(800, 116); x.fillText(`${r.year}년`, P - 4, 250);
   x.fillStyle = C.ink2; x.font = F(600, 44); x.fillText("우리 가족 여행 결산", P, 318);
   // 숫자 네 칸

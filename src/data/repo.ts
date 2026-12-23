@@ -230,7 +230,7 @@ export async function exportJSON(): Promise<Blob> {
 
 export async function importJSON(file: File): Promise<number> {
   const j = JSON.parse(await file.text());
-  if (j.app !== "kimgane-map") throw new Error("김가네 대동여지도 내보내기 파일이 아니에요");
+  if (j.app !== "kimgane-map") throw new Error("한땅한땅 내보내기 파일이 아니에요");
   // 같은 id는 더 최근에 수정된 쪽을 남김
   await db.transaction("rw", db.trips, db.places, db.media, async () => {
     for (const [table, rows] of [[db.trips, j.trips], [db.places, j.places], [db.media, j.media]] as const) {

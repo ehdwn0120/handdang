@@ -31,7 +31,7 @@ const DAY = 864e5;
 /** 성공한 관광공사 결과는 폰에 하루 저장 (같은 요청이면 바로) */
 export async function tour(op: string, params: Record<string, string>): Promise<TourItem[]> {
   if (!supabase) return [];
-  const k = `kimgane-tour:${op}:${JSON.stringify(params)}`;
+  const k = `handdang-tour:${op}:${JSON.stringify(params)}`;
   try {
     const c = JSON.parse(localStorage.getItem(k) ?? "null");
     if (c && Date.now() - c.t < DAY) return c.v;
@@ -44,7 +44,7 @@ export async function tour(op: string, params: Record<string, string>): Promise<
 /** 관광공사 저장분 비우기 (old=true면 하루 지난 것만). 저장 공간이 차면 전부 */
 function pruneTour(old = false) {
   for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith("kimgane-tour:")) continue;
+    if (!key.startsWith("handdang-tour:")) continue;
     if (old) { try { if (Date.now() - JSON.parse(localStorage.getItem(key)!).t < DAY) continue; } catch { /* 깨진 값은 지움 */ } }
     localStorage.removeItem(key);
   }

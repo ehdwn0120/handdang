@@ -51,7 +51,7 @@ export type SyncState = {
 };
 export const useSync = create<SyncState>(() => ({ phase: "off", lastSync: null, pending: 0, error: null }));
 
-const cursorKey = (t: TableName) => `kimgane-sync:${t}`;
+const cursorKey = (t: TableName) => `handdang-sync:${t}`;
 
 let running: Promise<void> | null = null;
 let again = false;
@@ -97,7 +97,7 @@ export async function syncNow(): Promise<void> {
 // ───────── 내 가족 ─────────
 export type MyInfo = { family_id: string | null; role: "owner" | "member" | null; name: string; admin: boolean; open_signup: boolean };
 export const useMe = create<{ me: MyInfo | null }>(() => ({ me: null }));
-const INVITE = "kimgane-invite";
+const INVITE = "handdang-invite";
 export const pendingInvite = () => localStorage.getItem(INVITE);
 /** 초대 링크(?invite=코드)로 들어오면 코드를 기억해 두고 주소에서 지움 */
 export function captureInvite() {
@@ -109,7 +109,7 @@ export function captureInvite() {
   history.replaceState(null, "", u.pathname + u.search + u.hash);
 }
 
-const FAMILY = "kimgane-family"; // 이 폰에 있는 기록이 어느 가족 것인지
+const FAMILY = "handdang-family"; // 이 폰에 있는 기록이 어느 가족 것인지
 let checkedAt = 0;
 /** 가족이 없는 계정이면 아무것도 올리거나 받지 않음 (RLS가 막지만, 화면에 이유를 보여 주려고). 초대 코드가 있으면 여기서 들어감 */
 async function checkMember() {
@@ -290,7 +290,7 @@ async function uploadPhotos(): Promise<Error | null> {
 
 /** 지운 지 30일 넘은 사진 파일을 서버에서 정리 (하루 한 번) */
 async function purgeDaily() {
-  const k = "kimgane-purge", day = new Date().toDateString();
+  const k = "handdang-purge", day = new Date().toDateString();
   if (localStorage.getItem(k) === day) return;
   localStorage.setItem(k, day);
   await photoOp({ op: "purge" }).catch((e) => console.warn("purge", e));
@@ -365,7 +365,7 @@ const onOnline = () => scheduleSync(300);
 export function startSync() {
   if (!supabase || channel) return;
   setLocalWriteListener(() => scheduleSync());
-  channel = supabase.channel("kimgane-changes");
+  channel = supabase.channel("handdang-changes");
   for (const t of TABLES) channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => scheduleSync(500));
   channel.subscribe();
   document.addEventListener("visibilitychange", onFocus);
@@ -391,7 +391,7 @@ function resetCursors() {
 }
 
 // ───────── 이 폰의 기록은 한 계정 것만 ─────────
-const OWNER = "kimgane-owner"; // 이 폰에 있는 기록의 주인(user id)
+const OWNER = "handdang-owner"; // 이 폰에 있는 기록의 주인(user id)
 
 /** 아직 서버에 안 올라간 것 (기록 행 + 사진) */
 export async function unsent(): Promise<number> {
