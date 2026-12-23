@@ -1,4 +1,4 @@
-# 대문 제목: 네모 칸 없이 큰 글자 + 두꺼운 흰 테두리
+# 대문 제목: 흰 글자 + 짙은 초록 받침 (sy 는 비스듬히 보는 만큼만 보정)
 from land import *
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
@@ -22,10 +22,11 @@ def glyph(ch):
     for q in cs:
         if (area_(q)>0)!=sg:g=g.difference(Polygon(q).buffer(0))
     x0,y0,x1,y1=g.bounds;return scale(translate(g,-(x0+x1)/2,-(y0+y1)/2),1/(y1-y0),1/(y1-y0),origin=(0,0))
-def title(y,col,w=6.35,sy=1.42):
+def title(y,col,w=6.3,sy=1.13):
     from shapely.affinity import rotate
-    G=[glyph(c) for c in '한땅한땅'];gap=.17;W=sum(g.bounds[2]-g.bounds[0] for g in G)+gap*3;k=w/W;x=-w/2;L=[]
+    FAT=.032;top,bot=col
+    G=[glyph(c) for c in '한땅한땅'];gap=.13;W=sum(g.bounds[2]-g.bounds[0] for g in G)+gap*3;k=w/W;x=-w/2;L=[]
     for n,g in enumerate(G):
-        gw=(g.bounds[2]-g.bounds[0])*k;L.append(translate(rotate(scale(g,k,k*sy,origin=(0,0)),[3,-3,2,-3][n],origin=(0,0)),x+gw/2,y+(.1 if n%2 else -.06)));x+=gw+gap*k
-    slab(unary_union([rnd(g.buffer(.17),.06) for g in L]).buffer(.03).buffer(-.03),.01,.34,'#ffffff',.1)
-    for g in L:slab(g.buffer(-.012),.3,.66,col,.06)
+        gw=(g.bounds[2]-g.bounds[0])*k;L.append(translate(rotate(scale(g,k,k*sy,origin=(0,0)),[2,-2,2,-2][n],origin=(0,0)),x+gw/2,y+(.05 if n%2 else -.04)));x+=gw+gap*k
+    slab(unary_union([Polygon(p.exterior) for p in polys(unary_union([rnd(g.buffer(.2),.08) for g in L]).buffer(.12).buffer(-.12))]),.01,.34,bot,.1)
+    for g in L:slab(g.buffer(FAT,join_style=1),.3,.6,top,.07)

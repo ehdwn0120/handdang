@@ -41,6 +41,7 @@ export default defineConfig({
         globIgnores: ["**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "geo/clay/[0-9]*", "flags/**", "guide/**"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "index.html",
+        navigateFallbackDenylist: [/\.pdf$/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

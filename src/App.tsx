@@ -312,7 +312,7 @@ function WhoAmI() {
     <form className="who-ask card" role="dialog" aria-label="이름 정하기" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <p><b>가족에게 보일 이름을 정해 주세요</b> <span className="muted">기록에 작게 표시돼요</span></p>
       <div style={{ display: "flex", gap: 8, width: "100%" }}>
-        <input className="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 동주, 엄마" />
+        <input className="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 아빠, 엄마" />
         <button className="btn btn-sm btn-primary" disabled={!name.trim()}>저장</button>
       </div>
       {err && <p className="hint">{err}</p>}
