@@ -1,12 +1,13 @@
 // 정복 현황: 전국 시군구 N곳 중 M곳 + 시도별 막대
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { go, useRoute } from "../lib/router";
 import { chainOf, keyRegion, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
 import { usePrefs } from "../lib/store";
-import { Pane, Row } from "../ui/Pane";
+import { Pane, Row, Seg } from "../ui/Pane";
+import { CATS, catNow, catSrc } from "../lib/cats";
 import { StampArt } from "../ui/StampArt";
 import "./extras.css";
 
@@ -24,7 +25,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
   const adj = useAdj();
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
   const pop = useRoute().pop;
-  const { title, setTitle } = usePrefs();
+  const { title, setTitle, cat: picked } = usePrefs(), cat = catNow(picked);
   const open = q.open.slice(0, 3), poses = posesFor(open);
   const ts = titles(q.best, q.done), mine = ts.filter((t) => t.got >= t.need), rest = ts.filter((t) => t.got < t.need), now = titleNow(ts, title);
   const step = rest.find((t) => /^n\d/.test(t.id));
@@ -58,6 +59,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
           <Row label="모은 도장" value={`${q.best.length}개`} onClick={() => go({ pop: "land-stamp" })} />
           <Row label="칭호" value={now?.name ?? "아직 없어요"} onClick={() => go({ pop: "land-title" })} />
           {adj && <Row label="땅 잇기" value={chain.lands.length > 1 ? `${chain.lands.length}곳 연결` : "아직 없어요"} onClick={() => go({ pop: "land-chain" })} />}
+          <Row label="지도 위 고양이" value={<img className="cat-now" src={catSrc(cat)} alt={catName(cat)} />} onClick={() => go({ pop: "land-cat" })} />
         </section>
 
         {pop === "land-area" && (
@@ -91,6 +93,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
             {rest.length > 0 && <><h3 className="set-line">숨은 칭호 {rest.length}개</h3><ul className="title-rest">{rest.map((t) => <li key={t.id}><b>???</b><span>{t.hint}</span>{t.need > 1 && <small>{t.got}/{t.need}</small>}</li>)}</ul></>}
           </Pane>
         )}
+        {pop === "land-cat" && <CatPick cat={cat} />}
         {pop === "land-chain" && (
           <Pane title="땅 잇기">
             <p className="chain-n">{chain.lands.length > 1 ? <>가장 큰 우리 땅 <b>{chain.lands.length}곳 연결</b></> : "아직 이어진 땅이 없어요."}</p>
@@ -100,6 +103,21 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
         )}
       </div>
     </main>
+  );
+}
+
+const catName = (id: string) => Object.keys(CATS).find((n) => CATS[n].includes(id))!;
+function CatPick({ cat }: { cat: string }) {
+  const [who, setWho] = useState(catName(cat));
+  return (
+    <Pane title="지도 위 고양이">
+      <div className="cat-show" aria-hidden="true"><img key={cat} src={catSrc(cat)} alt="" /></div>
+      <Seg value={who} onPick={setWho} items={Object.keys(CATS).map((n) => [n, n])} />
+      <div className="cat-pick" role="group" aria-label={who}>
+        {CATS[who].map((id, i) => <button key={id} aria-pressed={id === cat} aria-label={`${who} ${i + 1}`} onClick={() => usePrefs.getState().setCat(id)}><img src={catSrc(id)} alt="" /></button>)}
+      </div>
+      <p className="muted set-note cat-note">이 폰에서만 바뀌어요</p>
+    </Pane>
   );
 }
 

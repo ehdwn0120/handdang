@@ -8,7 +8,7 @@ maplibregl.setWorkerUrl(workerUrl);
 import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL, shortSido } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
-import { catOf, catSrc } from "../lib/cats";
+import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
 import { clayAt, loadClay, tint } from "./clay";
 import "./map.css";
@@ -433,8 +433,7 @@ export default function MapView(p: Props) {
     if (!at || active.current.length === 1) return;
     const d = document.createElement("div");
     d.className = "map-cat";
-    const look = usePrefs.getState().cat;
-    d.style.backgroundImage = `url(${catSrc(catOf(look) ? look : "nyang")})`;
+    d.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
     catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);
   }

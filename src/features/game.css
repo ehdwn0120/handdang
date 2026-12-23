@@ -138,7 +138,15 @@
 .spin-go { width: 100%; margin-bottom: 14px; min-height: 54px; border-radius: 20px; }
 
 /* 지도 위 고양이 고르기 */
-.cat-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 6px 0 20px; }
-.cat-pick button { aspect-ratio: 1; padding: 6px; border: 3px solid transparent; border-radius: 18px; background: #cfe8f8; }
+.cat-now { width: 38px; height: 38px; object-fit: contain; display: block; }
+.cat-show { height: 160px; margin: 12px 0; border-radius: 22px; background: #bfe1f4; display: grid; place-items: center; position: relative; overflow: hidden; }
+.cat-show::before { content: ""; position: absolute; inset: 84px 14% -60px; border: 5px solid #fff; border-radius: 46% 54% 0 0; background: #86dcc0; }
+.cat-show img { position: relative; width: 118px; height: 118px; object-fit: contain; margin-top: -10px; filter: drop-shadow(0 4px 4px rgba(43, 58, 74, .28)); animation: cq-pop .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cat-show + .set-pick { max-width: none; }
+.cat-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0 6px; }
+.cat-pick button { position: relative; aspect-ratio: 1; padding: 6px; border: 3px solid transparent; border-radius: 18px; background: #cfe8f8; }
 .cat-pick button[aria-pressed="true"] { border-color: #1d7561; }
+.cat-pick button[aria-pressed="true"]::after { content: "✓"; position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; background: #1d7561; color: #fff; font: 700 14px/24px sans-serif; }
 .cat-pick img { width: 100%; height: 100%; object-fit: contain; }
+.cat-note { text-align: center; }
+@media (max-height: 600px) { .cat-show { height: 116px; margin: 8px 0; } .cat-show::before { top: 60px; } .cat-show img { width: 92px; height: 92px; } }

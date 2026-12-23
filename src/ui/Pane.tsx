@@ -26,3 +26,8 @@ export function Row({ label, sub, value, onClick, danger, disabled, open }: { la
     </button>
   );
 }
+
+/** 몇 가지 중 하나 고르기 */
+export function Seg<T extends string>({ value, onPick, items }: { value: T | null; onPick: (v: T) => void; items: [T, string][] }) {
+  return <div className="set-pick">{items.map(([v, l]) => <button key={v} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>;
+}
