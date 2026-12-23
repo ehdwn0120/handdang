@@ -27,7 +27,7 @@ export default function HomeSearch() {
   const save = (a: Addr) => { setHome({ lat: a.lat, lng: a.lng, addr: a.name || a.address }); toast("집으로 저장했어요"); back(); };
   async function useHere() {
     setBusy(true); setMsg(null);
-    const p = await getHere();
+    const p = await getHere(true);
     if (!p) { setBusy(false); return setMsg("위치를 알 수 없어요. 위치 권한을 켜거나 주소로 찾아 주세요."); }
     const address = await addressAt(p).catch(() => "");
     setBusy(false);

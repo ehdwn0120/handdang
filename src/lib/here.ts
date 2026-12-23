@@ -4,8 +4,9 @@ let cached: { at: number; pos: Here } | null = null;
 let denied = false;
 let pending: Promise<Here | null> | null = null;
 
-export function getHere(): Promise<Here | null> {
-  if (denied || !("geolocation" in navigator)) return Promise.resolve(null);
+/** again: 버튼을 직접 눌렀을 때는 앞서 거절했어도 다시 확인 */
+export function getHere(again = false): Promise<Here | null> {
+  if ((denied && !again) || !("geolocation" in navigator)) return Promise.resolve(null);
   if (cached && Date.now() - cached.at < 10 * 60_000) return Promise.resolve(cached.pos);
   if (pending) return pending;
   pending = new Promise<Here | null>((res) => {

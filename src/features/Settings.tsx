@@ -9,7 +9,7 @@ import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { back, go, usePop } from "../lib/router";
 import { Chevron, Seal } from "../ui/bits";
-import { VERSION } from "../lib/diag";
+import { VERSION, hasDesk } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { author, theme, setTheme, home, nav, setNav } = usePrefs();
@@ -37,7 +37,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const [invite, setInvite] = useState<{ url: string; newFamily: boolean } | null>(null);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
-  const guide = usePop("install");
+  const guide = usePop("install"), help = usePop("help");
 
   async function kick(n: { id: string; name: string }) {
     if (!(await ask({ title: `'${n.name}' 님을 내보낼까요?`, message: "이제 우리 가족 기록을 볼 수 없어요. 그동안 쓴 기록은 가족에 남아요.", ok: "내보내기", danger: true }))) return;
@@ -186,6 +186,12 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             {me?.role === "owner" && <Row label="가족 전체 지우기" sub="모두의 기록과 사진이 지워져요" danger onClick={() => void remove("delete_family")} />}
           </section>
         )}
+
+        <section className="card set-card">
+          <h3>도움말</h3>
+          <Row label="사용 안내" sub="처음부터 차근차근 알려 드려요" onClick={() => location.assign("./guide.html")} />
+          {hasDesk && <Row label="고객센터" value="한땅연구소" onClick={help.open} />}
+        </section>
 
         {usage?.left != null && (
           <details className="card set-card set-admin">

@@ -65,6 +65,8 @@
 .help-btn::after { content: ""; position: absolute; inset: -4px; } /* 누르는 자리는 48px */
 .help-menu { display: grid; padding: 6px; border-radius: 16px; min-width: 190px; }
 .help-menu a { padding: 13px 14px; font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; border-radius: 10px; }
+.help-lab { margin: 6px 14px 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); }
+.help-lab b { font-family: var(--serif); font-weight: 400; font-size: 15px; color: var(--fact); }
 .help-menu a:active { background: var(--paper-2); }
 .help-dim { position: absolute; inset: 0; z-index: 26; }
 .tut { position: fixed; inset: 0; z-index: 100; background: var(--paper-2); display: grid; grid-template-rows: auto 1fr auto; padding: var(--safe-top) 0 var(--safe-bottom); }
