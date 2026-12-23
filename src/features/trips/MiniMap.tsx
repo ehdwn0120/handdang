@@ -55,7 +55,7 @@ export default function MiniMap({ codes, pins = [] }: { codes: string[]; pins?: 
         <path key={f.properties!.code} d={toPath(f.geometry)} fill="var(--map-land)" stroke="var(--map-line)" strokeWidth="1" />
       ))}
       {shapes.hit.map((f) => (
-        <path key={f.properties!.code} d={toPath(f.geometry)} fill="var(--v2)" stroke="var(--primary)" strokeWidth="2.5" />
+        <path key={f.properties!.code} d={toPath(f.geometry)} fill="var(--v2)" stroke="var(--fact)" strokeWidth="2.5" />
       ))}
       {pins.map((p, i) => {
         const [x, y] = proj(p.lng, p.lat).split(",").map(Number);

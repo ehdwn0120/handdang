@@ -245,7 +245,7 @@ function Main() {
       )}
 
       {showTabs && !picking && !showSheet && (
-        <HelpButton key={route.tab} bottom={route.tab === "settings" ? undefined : route.tab !== "map" ? "calc(var(--tabbar-h) + 16px)" : empty ? "calc(var(--tabbar-h) + 262px)" : "calc(var(--tabbar-h) + 92px)"} />
+        <HelpButton key={route.tab} bottom={route.tab !== "map" ? undefined : empty ? "calc(var(--tabbar-h) + 334px)" : "calc(var(--tabbar-h) + 92px)"} />
       )}
 
       {stamps[0] && <Conquered key={stamps[0].id} id={stamps[0].id} codes={stamps[0].codes} trips={all} />}

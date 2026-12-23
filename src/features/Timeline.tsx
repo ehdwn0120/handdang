@@ -1,6 +1,7 @@
 import type { TripFull } from "../data/repo";
 import TripCard from "./trips/TripCard";
 import { go } from "../lib/router";
+import { CatSay } from "./Hud";
 
 export default function Timeline({ trips }: { trips: TripFull[] }) {
   const plans = trips.filter((t) => t.status === "draft").sort((a, b) => (a.startDate ?? "9").localeCompare(b.startDate ?? "9"));
@@ -9,12 +10,14 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
     const y = t.startDate?.slice(0, 4) ?? "날짜 없음";
     (years.get(y) ?? years.set(y, []).get(y)!).push(t);
   }
+  const done = trips.filter((t) => t.status === "confirmed").length;
   const month = new Date().getMonth();
   const recapYear = new Date().getFullYear() - (month === 0 ? 1 : 0);
   return (
     <main className="page paper under-tabs">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>타임라인</h1></div>
+        <CatSay who="nyang">{done ? `지금까지 ${done}번 다녀왔어! 또 어디 갈까?` : "첫 깃발은 내가 꽂을래!"}</CatSay>
         {(month === 11 || month === 0) && (
           <button className="recap-banner" onClick={() => go({ recap: String(recapYear) })}>{recapYear}년 결산 보기 <span>›</span></button>
         )}

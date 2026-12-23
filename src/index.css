@@ -1,5 +1,5 @@
 :root {
-  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트 · 누르는 것 코랄 */
+  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트 · 누르는 것과 깃발만 코랄 · 숫자와 기록은 진한 민트(--fact) */
   --paper: #fbfdfd;
   --paper-2: #edf4f5;
   --card: #ffffff;
@@ -7,17 +7,20 @@
   --ink: #2b3a4a;
   --ink-2: #66707d;
   --line: #dfe9ea;
-  --primary: #cf4a3c;
+  --primary: #c94436;
   --primary-deep: #b23a2e;
   --primary-soft: #ffece8;
   --land: #7fd9bd;
   --on-primary: #fff;
-  --link: #cf4a3c;
-  --seal: #cf4a3c;
-  --v1: #b9ecd9;
-  --v2: #8fdcc3;
-  --v3: #62c8a9;
-  --v4: #41b392;
+  --link: #c94436;
+  --fact: #1d7561;
+  --fact-soft: #dcf4ec;
+  --seal: #c94436;
+  --v0: #d6f2e8; /* 군까지만 기록한 곳의 동네 */
+  --v1: #86dcc0;
+  --v2: #56c6a6;
+  --v3: #2fa98c;
+  --v4: #1b8a78;
   --map-water: #bfe1f4;
   --map-land: #eff4f4;
   --map-line: #ffffff;
@@ -42,23 +45,26 @@
   --ink: #f2f4f6;
   --ink-2: #9ea6b2;
   --line: #2f2f38;
-  --primary: #d9594b;
+  --primary: #cb4738;
   --primary-deep: #ff9a8d;
   --primary-soft: #42282a;
   --on-primary: #fff;
   --link: #ff9a8d;
+  --fact: #7fe0c3;
+  --fact-soft: #213e37;
   --seal: #ff6b5e;
-  --v1: #2b6152;
-  --v2: #337f6a;
-  --v3: #43a489;
-  --v4: #62cfae;
+  --v0: #2b423d;
+  --v1: #2f7a66;
+  --v2: #3a9a80;
+  --v3: #4dbb9b;
+  --v4: #74dcbc;
   --map-water: #16232f;
   --map-land: #2f3238;
   --map-line: #16232f;
   --map-shade: #0d161e;
   --clay-base: #46545f;
   --map-far: #1f2b35;
-  --map-far-v: #24443f;
+  --map-far-v: #203a39;
   --shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }
@@ -98,10 +104,10 @@ p { margin: 0; }
 }
 .btn:active { transform: scale(.97); }
 /* 꾹 눌리는 젤리 버튼 */
-.btn-primary { background: #d9594b; color: var(--on-primary); font-size: 17px; font-weight: 400; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .16); }
+.btn-primary { background: var(--primary); color: var(--on-primary); font-size: 17px; font-weight: 400; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .16); }
 .btn-primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .16); }
 .btn-ghost { background: transparent; border-color: transparent; }
-.btn-sm { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 13px; }
+.btn-sm { min-height: 44px; padding: 0 12px; font-size: 14px; border-radius: 13px; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 0; background: transparent; }
 
@@ -114,7 +120,7 @@ p { margin: 0; }
   border-radius: 999px; border: 0; background: var(--paper-2); font-size: 13.5px;
 }
 .who {
-  font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); white-space: nowrap;
+  font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); white-space: nowrap;
 }
 
 .field { display: grid; gap: 6px; }
@@ -128,12 +134,17 @@ textarea.input { min-height: 84px; resize: vertical; }
 
 /* 사진 썸네일 (예전 폴라로이드 자리) */
 .polaroid { border-radius: 14px; overflow: hidden; background: var(--paper-2); flex: none; transform: none !important; }
+.land-thumb { display: grid; place-items: center; background: var(--map-water); }
+.land-thumb svg { width: 88%; height: 88%; }
+.land-thumb path { fill: var(--v1); stroke: #fff; stroke-width: 16; stroke-linejoin: round; paint-order: stroke; }
+.land-thumb .flag path { fill: #ff7a6b; stroke: #fff; stroke-width: 12; stroke-linecap: round; }
+.land-thumb.plan path { fill: var(--map-land); stroke: var(--link); stroke-width: 8; stroke-dasharray: 22 16; paint-order: fill; }
 .polaroid > div { width: 100%; height: 100%; background-size: cover; background-position: center; }
 
 /* 방문 배지 (파란 알약) */
 .stamp {
   display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
-  background: var(--primary-soft); color: var(--primary-deep); font-weight: 700; font-size: 13px; white-space: nowrap;
+  background: var(--fact-soft); color: var(--fact); font-weight: 700; font-size: 13px; white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -142,5 +153,8 @@ textarea.input { min-height: 84px; resize: vertical; }
 
 .maplibregl-ctrl-attrib { font-size: 10px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--ink-2); }
 .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
-.link-btn { border: 0; background: none; color: var(--primary); font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; text-transform: none; letter-spacing: 0; }
-.hint { font-size: 13px; color: var(--primary); }
+.link-btn { border: 0; background: none; color: var(--link); font: inherit; font-size: 13.5px; font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.hint { font-size: 13px; color: var(--fact); }
+
+.place-chips .chip { min-height: 44px; }
+.field > span small { font-size: 12px; }

@@ -7,7 +7,7 @@ import { fmtRange, today } from "../lib/store";
 import { go } from "../lib/router";
 import { X } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
-import { coverOf } from "./trips/TripCard";
+import { TripCover } from "./trips/TripCard";
 import "./extras.css";
 
 const KEY = "handdang-nudge";
@@ -57,5 +57,5 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
 
 function Cover({ trip }: { trip: TripFull }) {
   const ph = trip.media.find((m) => m.kind === "photo");
-  return <div className="nudge-cover">{ph ? <PhotoThumb id={ph.id} /> : <div style={{ background: `${coverOf(trip)} center / cover` }} />}</div>;
+  return <div className="nudge-cover">{ph ? <PhotoThumb id={ph.id} /> : <TripCover trip={trip} />}</div>;
 }

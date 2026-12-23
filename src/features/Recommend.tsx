@@ -17,6 +17,9 @@ import PlaceSheet from "./PlaceSheet";
 import CourseRow from "./CourseRow";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
+import { allSgg, firstVisits, sggKey } from "../lib/stats";
+import { Bar } from "./Conquest";
+import { CatSay } from "./Hud";
 import "./recommend.css";
 
 /** why: 이 가게를 고른 이유 (실제 근거만) */
@@ -205,8 +208,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, dates[0], dates[1]]);
 
-  if (r && isCountry) return <PickSido />;
-  if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} over />;
+  if (r && isCountry) return <PickSido trips={trips} />;
+  if (picking) return <PickSido from={r ? (r.level === 1 ? r.code : pathOf(r.code)[1] ?? null) : null} over trips={trips} />;
   if (!r || !at) return null;
 
   const toggle = ({ hit, img }: Rec, kind: Kind) => { const had = inCart(hit); setPicks(had ? picks.filter((p) => p !== had) : [...picks, { hit, img, code, kind }]); };
@@ -347,11 +350,13 @@ function placeLabel(code: string) {
 
 /** 지역 고르기: 시도 → 구·시·군 (고를 게 2곳 이하면 바로 시도 추천)
  *  over 면 추천 화면 위에 덮어 쓰는 "지역 바꾸기". 어느 시도를 보는지는 주소(pop=area:시도)에 있어서 뒤로 가면 시도 목록 */
-function PickSido({ from, over }: { from?: string | null; over?: boolean }) {
+function PickSido({ from, over, trips }: { from?: string | null; over?: boolean; trips: TripFull[] }) {
+  const fv = useMemo(() => firstVisits(trips), [trips]);
   const pop = useRoute().pop;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
+  const landOf = (c: string) => { const set = [...(allSgg().get(c) ?? [])]; return { got: set.filter((k) => fv.has(k)).length, total: set.length }; };
   const pick = (c: string) => go({ region: c }, { replace: over });
   const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : go({ pop: `area:${c}` }));
   const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
@@ -365,17 +370,17 @@ function PickSido({ from, over }: { from?: string | null; over?: boolean }) {
         </div>
         {!sido ? (
           <>
-            <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>가고 싶은 지역을 골라 주세요.</p>
+            <CatSay who="nabi">골라 봐. 안 가 본 데가 더 재밌을걸?</CatSay>
             <div className="sido-grid">
-              {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)}>{shortSido(x.name)}</button>)}
+              {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)} aria-label={`${shortSido(x.name)}, ${landOf(x.code).total}곳 중 ${landOf(x.code).got}곳`}><Land name={shortSido(x.name)} {...landOf(x.code)} /></button>)}
             </div>
           </>
         ) : (
           <>
-            <p className="muted" style={{ margin: "4px 0 14px", fontSize: 14 }}>{sName}에서 어디로 갈까요?</p>
+            <CatSay who="nabi">{sName}에서 어디로 갈래?</CatSay>
             <button className="btn btn-primary sido-all" onClick={() => pick(sido)}>{sName} 전체</button>
             <div className="sido-grid">
-              {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}</button>)}
+              {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}{fv.has(sggKey(x.code)) && <i className="been-dot" role="img" aria-label="가 봤어요" />}</button>)}
             </div>
             {from && <button className="btn sido-other" onClick={() => go({ pop: "area:" })}>다른 시·도 고르기</button>}
           </>
@@ -383,6 +388,11 @@ function PickSido({ from, over }: { from?: string | null; over?: boolean }) {
       </div>
     </main>
   );
+}
+
+/** 시·도 버튼: 이름 + 칠한 만큼 */
+function Land({ name, got, total }: { name: string; got: number; total: number }) {
+  return <span className="sido-land"><b>{name}</b><Bar got={got} total={total} /><small>{got}/{total}</small></span>;
 }
 
 function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {

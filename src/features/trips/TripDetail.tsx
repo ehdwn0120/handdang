@@ -132,7 +132,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
         <div className="place-chips">
           {trip.places.filter((p) => !p.poi).map((p) => (
             <button key={p.id} className="chip" onClick={() => go({ trip: null, recap: null, tab: "map", region: p.regionCode })}>
-              <Pin size={14} /> {p.name} <span className="muted" style={{ fontSize: 11.5 }}>{regionCaption(p.regionCode)}</span>
+              <Pin size={14} /> {p.name} <span className="muted" style={{ fontSize: 12 }}>{regionCaption(p.regionCode)}</span>
             </button>
           ))}
         </div>

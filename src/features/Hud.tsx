@@ -1,5 +1,5 @@
 // 지도 위 게임판: 우리 땅 게이지(위) + 나비가 알려 주는 다음 목표(아래)
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { TripFull } from "../data/repo";
 import { firstVisits, landPct, nextGoal, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
@@ -31,4 +31,9 @@ export function Goal({ trips }: { trips: TripFull[] }) {
       </span>
     </button>
   );
+}
+
+/** 고양이 한마디. 한 화면에 한 마리만 */
+export function CatSay({ who, children }: { who: "nyang" | "nabi"; children: ReactNode }) {
+  return <div className="cat-say"><img src={`./art/${who}f.webp`} alt="" width={56} height={56} /><p>{children}</p></div>;
 }

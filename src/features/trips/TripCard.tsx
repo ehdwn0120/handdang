@@ -3,20 +3,13 @@ import { fmtRange } from "../../lib/store";
 import { go } from "../../lib/router";
 import { ytThumb } from "../../lib/youtube";
 import { PhotoThumb } from "../photos/Photos";
+import { LandThumb } from "../../ui/RegionShape";
 import "./trips.css";
 
-const PATTERNS = [
-  "linear-gradient(135deg,#c9f1e2,#7fd9bd)",
-  "linear-gradient(135deg,#cfe8f8,#9fcbe6)",
-  "linear-gradient(135deg,#ffd9d2,#ff9f92)",
-  "linear-gradient(135deg,#eef4f5,#cfe0e4)",
-];
-
-export function coverOf(t: TripFull): string {
-  const yt = t.media.find((m) => m.kind === "youtube" && m.youtubeId);
-  if (yt) return `url(${ytThumb(yt.youtubeId!, "mq")})`;
-  const h = [...t.id].reduce((a, c) => a + c.charCodeAt(0), 0);
-  return PATTERNS[h % PATTERNS.length];
+/** 사진 없는 기록의 그림: 영상 표지, 없으면 다녀온 지역 모양 */
+export function TripCover({ trip }: { trip: TripFull }) {
+  const yt = trip.media.find((m) => m.kind === "youtube" && m.youtubeId);
+  return yt ? <div style={{ background: `url(${ytThumb(yt.youtubeId!, "mq")}) center / cover` }} /> : <LandThumb trip={trip} />;
 }
 
 /** 계획 꼬리표: D-3 / 오늘 / 지난 계획 */
@@ -34,7 +27,7 @@ export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }
   return (
     <button className="trip-card" onClick={() => go({ trip: trip.id })}>
       <div className="polaroid" style={{ width: 64, height: 72, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}>
-        {photos.length ? <div><PhotoThumb id={photos[0].id} /></div> : <div style={{ background: `${coverOf(trip)} center / cover` }} />}
+        {photos.length ? <div><PhotoThumb id={photos[0].id} /></div> : <TripCover trip={trip} />}
       </div>
       <div className="trip-card-body">
         <h4>

@@ -324,7 +324,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   <li key={r.code}>
                     <button role="option" aria-selected={on} onClick={() => { toggleRegion(r.code); setQ(""); }}>
                       <b>{r.name}</b> <span className="muted">{regionCaption(r.code) || levelLabel(r.code)}</span>
-                      {on && <span className="stamp" style={{ marginLeft: "auto", fontSize: 11 }}>선택됨</span>}
+                      {on && <span className="stamp" style={{ marginLeft: "auto", fontSize: 12 }}>선택됨</span>}
                     </button>
                   </li>
                 );

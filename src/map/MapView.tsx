@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // 워커를 한 파일로 번들해서 명시적으로 지정 (Vite 사전 번들링/빌드에서도 깨지지 않게)
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
-import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL } from "../geo/regions";
+import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL, shortSido } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { flagShape } from "./flagShapes";
 import { clayAt, loadClay, tint } from "./clay";
@@ -306,7 +306,8 @@ export default function MapView(p: Props) {
 
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
-      const land = css(isDeep ? "--map-land" : "--map-far");
+      // 군까지만 기록했으면 안쪽 동네는 아주 연하게
+      const land = css(!isDeep ? "--map-far" : /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key) && visits.has(l.key) ? "--v0" : "--map-land");
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
       const flagOp: (string | number)[] = [];
@@ -397,7 +398,7 @@ export default function MapView(p: Props) {
         div.innerHTML = `<span class="mb-flag" style="background-image:url(flags/${d.code}.png)"><b>${v}</b></span>`;
       } else {
         div.className = `map-label${sel.has(d.code) ? " selected" : ""}`;
-        div.textContent = d.name;
+        div.textContent = /^KR-\d{2}$/.test(d.code) ? shortSido(d.name) : d.name; // 긴 이름이 작은 땅을 가리지 않게
       }
       return new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(d.at).addTo(m);
     });
@@ -426,7 +427,7 @@ export default function MapView(p: Props) {
     const hits = (r: { left: number; right: number; top: number; bottom: number }) =>
       placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top);
     const onHouse = (r: DOMRect, off: { x: number; y: number }) => !!house &&
-      r.left - off.x < house.right && r.right - off.x > house.left && r.top - off.y < house.bottom && r.bottom - off.y > house.top;
+      r.left - off.x < house.right + 2 && r.right - off.x > house.left - 2 && r.top - off.y < house.bottom && r.bottom - off.y > house.top;
     // 국기 배지는 겹치면 옆으로 살짝 비켜서 보여 줌 (그래도 겹치면 숨김)
     const nudges: [number, number][] = [[0, 0], [26, -8], [-26, -8], [0, -28], [26, 18], [-26, 18], [0, 28]];
     /** 집 표시의 위·아래·오른쪽·왼쪽에 바로 붙는 자리 */
