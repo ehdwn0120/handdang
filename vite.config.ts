@@ -37,8 +37,8 @@ export default defineConfig({
         // 앱 화면 + 한국 전체 경계(약 2.8MB)는 미리 받아 둠 → 오프라인에서도 지도·기록이 열림
         // 글꼴은 글자 묶음별로 쪼개져 있어서 쓰는 것만 받아 두기(아래 runtimeCaching)
         globPatterns: ["**/*.{js,css,html,svg,png,webp}", "geo/**/*.json"],
-        // HEIC 변환기, 해외 광역 경계·도시 목록은 쓸 때 받아서 보관 (아래 runtimeCaching)
-        globIgnores: ["**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "flags/**"],
+        // HEIC 변환기, 시·도 안쪽 입체 지도, 해외 광역 경계·도시 목록은 쓸 때 받아서 보관 (아래 runtimeCaching)
+        globIgnores: ["**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "geo/clay/[0-9]*", "flags/**"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
@@ -52,6 +52,11 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.includes("/geo/world/"),
             handler: "StaleWhileRevalidate",
             options: { cacheName: "hd-geo-world", expiration: { maxEntries: 300 } },
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes("/geo/clay/"),
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "hd-clay", expiration: { maxEntries: 60 } },
           },
           {
             urlPattern: ({ url }) => url.pathname.includes("/flags/"),

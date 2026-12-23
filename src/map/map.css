@@ -7,6 +7,7 @@
   color: var(--ink);
   white-space: nowrap;
 }
+.map-label { z-index: 1; } /* 냥이보다 앞: 이름이 가려지지 않게 */
 .map-label.selected { color: var(--link); }
 .map-label.selected::before { content: "✓ "; }
 .map-label.is-hidden { visibility: hidden; }

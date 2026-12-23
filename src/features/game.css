@@ -18,7 +18,7 @@
 .goal > span { min-width: 0; display: grid; gap: 1px; word-break: keep-all; }
 .goal b { font-size: 16.5px; line-height: 1.25; }
 .goal small { line-height: 1.35; }
-.map-cat { width: 58px; height: 58px; pointer-events: none; background: url(/art/nyang.webp) center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
+.map-cat { width: 50px; height: 50px; pointer-events: none; background: url(/art/nyang.webp) center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
 
 /* 정복한 순간 */
 .cq { position: fixed; inset: 0; z-index: 95; overflow: hidden; background: #bfe1f4; color: #2b3a4a; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; padding: calc(var(--safe-top) + 6vh) 20px calc(var(--safe-bottom) + 22px); animation: fade-in .2s; }

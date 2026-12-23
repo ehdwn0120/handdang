@@ -1,11 +1,10 @@
 // 입체 점토 지도: 색 없는 3D 그림(art/map.py로 만듦)에 다녀온 만큼 색을 입혀 지도 위에 덮음
-type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray };
-const FILES: Record<string, string> = { KR: "kr", "KR-11": "11", "KR-44": "44" }; // 서울, 충남 먼저
+type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray };
 const cache = new Map<string, Promise<Clay | null>>();
 
 /** 이 지역의 점토 지도. 없거나 못 불러오면 null (그러면 평면 지도 그대로) */
 export function loadClay(key: string): Promise<Clay | null> {
-  const f = FILES[key];
+  const f = key === "KR" ? "kr" : /^KR-(\d{2})$/.exec(key)?.[1]; // 전국과 시·도 안쪽
   if (!f) return Promise.resolve(null);
   if (!cache.has(key)) cache.set(key, build(`geo/clay/${f}`).catch(() => { cache.delete(key); return null; }));
   return cache.get(key)!;
@@ -23,7 +22,7 @@ async function build(path: string): Promise<Clay> {
     return { canvas, data: x.getImageData(0, 0, canvas.width, canvas.height) };
   };
   const [meta, art, id] = await Promise.all([fetch(`${path}.json`).then((r) => r.json()), pixels(`${path}.webp`), pixels(`${path}-id.png`)]);
-  return { at: meta.at, codes: meta.codes, canvas: art.canvas, art: art.data, ids: id.data.data };
+  return { at: meta.at, codes: meta.codes, far: meta.far, names: meta.names, canvas: art.canvas, art: art.data, ids: id.data.data };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

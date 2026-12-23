@@ -10,9 +10,14 @@ my=lambda la:math.log(math.tan(math.pi/4+math.radians(la)/2))
 F=[(f['properties']['code'],shape(f['geometry']).buffer(0)) for f in json.load(open(src))['features']]
 from shapely.ops import transform
 F=[(c,transform(lambda x,y:([math.radians(a) for a in x],[my(b) for b in y]),g)) for c,g in F]
+main=max(polys(unary_union([g.buffer(1e-5) for _,g in F])),key=lambda p:p.area);mb=main.bounds
+k=9/max(mb[2]-mb[0],mb[3]-mb[1])
+# 본토에서 너무 먼 섬(백령도)은 그림에서 빼고 평면으로 그리게 json의 far에 담음 → 본토가 콩알만 해지지 않게
+gone=[(c,p) for c,g in F for p in polys(g) if p.distance(main)*k>12]
+F=[(c,unary_union([p for p in polys(g) if p.distance(main)*k<=12])) for c,g in F]
+FAR=[{'type':'Feature','properties':{'code':c},'geometry':{'type':'Polygon','coordinates':[[[round(math.degrees(x),5),round(math.degrees(2*math.atan(math.exp(y))-math.pi/2),5)] for x,y in p.exterior.coords]]}} for c,p in gone]
 B=unary_union([g for _,g in F]).bounds
-main=max(polys(unary_union([g.buffer(1e-5) for _,g in F])),key=lambda p:p.area).bounds
-k=9/max(main[2]-main[0],main[3]-main[1]);ox,oy=(B[0]+B[2])/2,(B[1]+B[3])/2
+ox,oy=(B[0]+B[2])/2,(B[1]+B[3])/2
 F=[(c,affine_transform(g,[k,0,0,k,-ox*k,-oy*k])) for c,g in F]
 
 # 이웃한 땅이 같은 선을 나눠 갖게 한 채로 경계를 매끈한 곡선으로
@@ -21,7 +26,7 @@ from shapely.ops import linemerge,polygonize
 from shapely.geometry import LineString,GeometryCollection
 gs=list(shapely.coverage_simplify([g for _,g in F],SM))
 def lines(g):return [g] if g.geom_type=='LineString' else [l for l in getattr(g,'geoms',[]) if l.geom_type=='LineString']
-net=linemerge(unary_union([g.boundary for g in gs]))
+net=unary_union([g.boundary for g in gs]);net=net if net.geom_type=='LineString' else linemerge(net)   # 세종처럼 하나뿐이면 이을 선이 없음
 def curve(l):
     p=list(l.coords);closed=p[0]==p[-1]
     for _ in range(4):
@@ -70,7 +75,11 @@ S.cycles.samples=1;S.cycles.use_denoising=False;S.cycles.pixel_filter_type='BOX'
 inv=lambda x,y:(math.degrees(x/k+ox),math.degrees(2*math.atan(math.exp(y/k+oy))-math.pi/2))
 dy=TOP*math.tan(T);hy=W_*h/w/2/math.cos(T)
 x0,x1,y0,y1=-W_/2,W_/2,-hy-dy,hy-dy
-json.dump({'at':[[round(v,5) for v in inv(*p)] for p in((x0,y1),(x1,y1),(x1,y0),(x0,y0))],'codes':[c for c,_ in F]},open(out+'.json','w'))
+names={}   # 먼 섬을 뺀 지역의 이름표는 그림 안에 남은 가장 큰 땅 위로
+for c in {c for c,_ in gone}:
+    g=dict(F)[c]
+    if not g.is_empty:q=max(polys(g),key=lambda p:p.area).representative_point();names[c]=[round(v,5) for v in inv(q.x,q.y)]
+json.dump({'at':[[round(v,5) for v in inv(*p)] for p in((x0,y1),(x1,y1),(x1,y0),(x0,y0))],'codes':[c for c,_ in F],**({'far':{'type':'FeatureCollection','features':FAR},'names':names} if FAR else {})},open(out+'.json','w'))
 from PIL import Image
 import numpy as np
 a=np.asarray(Image.open(out+'.png').convert('RGBA')).astype(float);d=np.asarray(Image.open(out+'-raw.png').convert('RGBA'))

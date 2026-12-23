@@ -254,6 +254,8 @@ export default function MapView(p: Props) {
       return;
     }
     let [w, s, e, n] = r.bbox;
+    const art = clay.current;
+    if (art?.far) [[w, n], , [e, s]] = art.at; // 먼 섬까지 다 넣으면 본토가 너무 작아짐
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
     if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
     m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
@@ -302,6 +304,14 @@ export default function MapView(p: Props) {
       if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
       m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
       m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");
+    }
+    // 입체 그림에 못 넣은 먼 섬(백령도 등)은 평면으로
+    if (m.getSource("far")) { m.removeLayer("far-rim"); m.removeLayer("far"); m.removeSource("far"); }
+    if (art?.far) {
+      m.addSource("far", { type: "geojson", data: art.far });
+      m.addLayer({ id: "far-rim", type: "line", source: "far", layout: { "line-join": "round" }, paint: { "line-width": 8, "line-color": lineC } }, "ofm-water");
+      const col = new Map(art.far.features.map((f) => [f.properties!.code as string, fallback[shadeStep(visits.get(f.properties!.code)?.visits ?? 0)] || css("--map-land")]));
+      m.addLayer({ id: "far", type: "fill", source: "far", paint: { "fill-color": ["match", ["get", "code"], ...[...col].flat(), css("--map-land")] as unknown as ExpressionSpecification } }, "ofm-water");
     }
 
     active.current.forEach((l, i) => {
@@ -372,7 +382,7 @@ export default function MapView(p: Props) {
     const deep = datas[datas.length - 1];
     const isWorld = want.length === 1;
     labelData.current = deep.features
-      .map((f) => ({ code: f.properties!.code, name: f.properties!.name, at: [f.properties!.lx, f.properties!.ly] as [number, number] }))
+      .map((f) => ({ code: f.properties!.code, name: f.properties!.name, at: clay.current?.names?.[f.properties!.code] ?? ([f.properties!.lx, f.properties!.ly] as [number, number]) }))
       .filter((d) => d.code !== want[want.length - 1].hide);
     if (isWorld) labelData.current = labelData.current.filter((d) => d.code === "KR" || props.current.visits.has(d.code));
     refreshLabels();
