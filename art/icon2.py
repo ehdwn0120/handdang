@@ -1,6 +1,6 @@
 from cat import *
 import sys
-p=PALS['B']
+p=PALS['M']
 slab(Polygon([(-30,-30),(30,-30),(30,30),(-30,30)]),-.6,0,p['sea'],.05)
 def pl(r,x=0,y=0):return rnd(Polygon([(x+r*(1+.05*math.sin(3*t+.5)+.03*math.sin(5*t))*math.cos(t),y+r*.82*(1+.05*math.sin(3*t+.5))*math.sin(t)) for t in [i*math.pi/90 for i in range(180)]]),.15)
 slab(pl(2.45,0,.1),.01,.3,p['base'],.12);slab(pl(2.3,0,.1),.2,.75,p['on'],.17)

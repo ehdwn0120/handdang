@@ -138,4 +138,5 @@ def letter(ch,x,y,z,size,col):
 PALS={ # 바다, 안 간 땅, 간 땅, 포인트, 글자, 나무
 'A':dict(sea='#d9f1ea',base='#fffaf0',off='#f3e6cf',on='#8fd6bb',pt='#ff7a6b',tree='#54b893'),
 'B':dict(sea='#cfe8f8',base='#fffdf7',off='#f5e9d3',on='#ffd672',pt='#ff7a6b',tree='#f3b93a'),
-'C':dict(sea='#fdeedd',base='#ffffff',off='#f4e6d6',on='#ffae9f',pt='#2f9e8f',tree='#ff8a78')}
+'C':dict(sea='#fdeedd',base='#ffffff',off='#f4e6d6',on='#ffae9f',pt='#2f9e8f',tree='#ff8a78'),
+'M':dict(sea='#cfe8f8',base='#ffffff',off='#eef3f4',on='#7fd9bd',pt='#ff7a6b',tree='#45b795')}   # 지금 쓰는 색: 민트
