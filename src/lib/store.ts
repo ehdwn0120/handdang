@@ -5,6 +5,8 @@ import type { TripInput } from "../data/repo";
 type Prefs = {
   author: string; // 1단계: 이 기기를 쓰는 사람
   theme: "system" | "light" | "dark";
+  color: "mint" | "pink" | "lavender" | "forest" | "cocoa"; // 색 테마 (이 폰에만)
+  setColor: (c: Prefs["color"]) => void;
   setAuthor: (a: string) => void;
   setTheme: (t: Prefs["theme"]) => void;
   home: { lat: number; lng: number; addr?: string } | null; // 길 안내 출발지 '집'
@@ -22,6 +24,8 @@ export const usePrefs = create<Prefs>()(
     (set) => ({
       author: "",
       theme: "system",
+      color: "mint",
+      setColor: (color) => set({ color }),
       setAuthor: (author) => set({ author }),
       setTheme: (theme) => set({ theme }),
       home: null,

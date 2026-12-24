@@ -42,17 +42,16 @@
 .rs-conq { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin: 0; min-height: 44px; font-size: 13px; color: var(--ink-2); }
 .rs-conq b { color: var(--fact); }
 
-.nudge { position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 148px); z-index: 12; max-width: 520px; margin: 0 auto; display: flex; gap: 12px; padding: 10px; border-radius: 18px; }
-.nudge-open { flex: 1; min-width: 0; display: flex; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
-.nudge-cover { width: 56px; height: 56px; flex: none; border-radius: 12px; overflow: hidden; background: var(--paper-2); }
+.nudge { position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 140px); z-index: 12; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 22px; }
+.nudge-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
+.nudge-cover { width: 48px; height: 48px; flex: none; align-self: flex-start; border-radius: 14px; overflow: hidden; background: var(--paper-2); }
 .nudge-cover > *, .nudge-cover .ph-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nudge-body { flex: 1; min-width: 0; }
-.nudge-body h4 { margin: 1px 0 2px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nudge-body .muted { font-size: 13px; }
-.nudge-cap { font-size: 12px; color: var(--fact); font-weight: 700; }
+.nudge-body h4 { margin: 0 0 3px; font: 400 16px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nudge-cap { font-size: 13px; line-height: 1.4; color: var(--fact); font-weight: 600; }
 .nudge-btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .nudge-no { color: var(--ink-2); }
-.nudge-x { flex: none; width: 44px; height: 44px; color: var(--ink-2); }
+.nudge-x { flex: none; margin-right: -10px; width: 44px; height: 44px; color: var(--ink-2); }
 .year-title-btn { min-height: 44px; border: 0; background: none; padding: 0; font: inherit; color: inherit; display: flex; align-items: baseline; gap: 8px; }
 .recap-banner { width: 100%; margin-top: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border: 0; background: var(--fact-soft); color: var(--fact); font-weight: 700; font-size: 15px; border-radius: 16px; }
 .dock-stats-btn { border: 0; background: none; padding: 0; color: inherit; text-align: left; }
@@ -106,21 +105,19 @@ body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 17
 .nudge-cat > img { object-fit: contain; }
 .invited { position: absolute; inset: 0 0 110px; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 0 24px; text-align: center; word-break: keep-all; }
 .invited h1 { font: 400 clamp(26px, 8.4vw, 34px)/1.35 var(--serif); }
-.invited h1 em { font-style: normal; color: #1d7a63; }
+.invited h1 em { font-style: normal; color: var(--deep); }
 .invited p { font-size: 16px; line-height: 1.55; }
 .invited-n { margin-top: 6px; padding: 10px 20px; border-radius: 16px; background: #fff; }
-.invited-n b { color: #1d7a63; }
+.invited-n b { color: var(--deep); }
 
 /* 여러 팀 */
-:root { --team-bg: #edf6f3; }
-:root[data-theme="dark"] { --team-bg: #2a3633; }
-.team-pill { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0 12px 0 18px; border: 0; border-radius: 999px; background: #1d7a63; color: #fff; font: 400 18px Jua, sans-serif; box-shadow: var(--shadow); position: relative; }
+.team-pill { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0 10px 0 14px; border: 0; border-radius: 999px; background: var(--deep); color: #fff; font: 400 18px Jua, sans-serif; box-shadow: var(--shadow); position: relative; }
 .team-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-pill svg { flex: none; width: 18px; transform: rotate(90deg); }
 .team-pill i { position: absolute; top: 1px; right: 3px; width: 13px; height: 13px; border-radius: 50%; background: #c94133; border: 2px solid #fff; }
-.many .nudge, .many .who-ask { top: calc(var(--safe-top) + 200px); }
-.team-row { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 14px 8px 10px; border: 3px solid transparent; border-radius: 20px; background: var(--team-bg); color: var(--ink); text-align: left; }
-.team-row.on { border-color: #2fa98c; }
+.many .who-ask { top: calc(var(--safe-top) + 200px); }
+.team-row { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 8px 14px 8px 10px; border: 3px solid transparent; border-radius: 20px; background: var(--paper-2); color: var(--ink); text-align: left; }
+.team-row.on { border-color: var(--v3); }
 .team-row span { flex: 1; min-width: 0; }
 .team-row b { display: block; font: 400 18px Jua, sans-serif; word-break: keep-all; }
 .team-row small { font-size: 14px; color: var(--ink-2); }
@@ -129,8 +126,8 @@ body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 17
 .team-form { display: flex; gap: 8px; margin: 0 !important; }
 .team-form .input { flex: 1; min-width: 0; }
 .team-seg { margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
-.team-seg button { flex: 1 1 40%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 16px; background: var(--team-bg); color: var(--ink-2); font: 400 16px Jua, sans-serif; word-break: keep-all; }
-.team-seg button[aria-pressed="true"] { background: #1d7a63; color: #fff; }
+.team-seg button { flex: 1 1 40%; min-height: 48px; padding: 6px 10px; border: 0; border-radius: 16px; background: var(--paper-2); color: var(--ink-2); font: 400 16px Jua, sans-serif; word-break: keep-all; }
+.team-seg button[aria-pressed="true"] { background: var(--deep); color: #fff; }
 .team-note { width: 100%; max-width: 640px; margin-bottom: 8px; text-align: center; font-size: 14px; color: var(--ink-2); }
 .team-list { display: grid; gap: 10px; }
 .team-new { justify-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--fact); font: 400 18px Jua, sans-serif; }

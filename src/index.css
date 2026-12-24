@@ -1,5 +1,5 @@
-:root {
-  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트 · 누르는 것과 깃발만 코랄 · 숫자와 기록은 진한 민트(--fact) */
+:root, [data-color="mint"] {
+  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트(또는 고른 색) · 누르는 것과 깃발만 코랄 · 숫자와 기록은 진한 민트(--fact) */
   --paper: #fbfdfd;
   --paper-2: #edf4f5;
   --card: #ffffff;
@@ -11,6 +11,11 @@
   --primary-deep: #b23a2e;
   --primary-soft: #ffece8;
   --land: #7fd9bd;
+  /* 밝기와 상관없이 늘 같은 색: 진한 글씨 · 연한 바탕 · 아주 연한 바탕 · 바다 */
+  --deep: #1d7561;
+  --mist: #dcf4ec;
+  --foam: #effaf6;
+  --sky: #cfe8f6;
   --on-primary: #fff;
   --link: #c94436;
   --fact: #1d7561;
@@ -24,12 +29,12 @@
   --v2: #56c6a6;
   --v3: #2fa98c;
   --v4: #1b8a78;
-  --map-water: #bfe1f4;
+  --map-water: #cfe8f6;
   --map-land: #eff4f4;
   --map-line: #ffffff;
-  --map-shade: #98c3dc;
+  --map-shade: #a9cde2;
   --clay-base: #ffffff;
-  --map-far: #d9eaf1; /* 지금 보는 곳 바깥 땅 */
+  --map-far: #e2eff4; /* 지금 보는 곳 바깥 땅 */
   --map-far-v: #cdebe3;
   --shadow: 0 3px 0 rgba(43, 58, 74, .07), 0 10px 22px -12px rgba(43, 58, 74, .28);
   --serif: Jua, Pretendard, sans-serif; /* 제목·버튼·숫자에만 */
@@ -40,7 +45,7 @@
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"], [data-theme="dark"] [data-color="mint"] {
   --paper: #17171c;
   --paper-2: #26262d;
   --card: #202027;
@@ -74,6 +79,16 @@
   --shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.7);
   color-scheme: dark;
 }
+
+/* 고르는 색: 간 땅·숫자·바탕만 바뀌고, 바다와 누르는 색은 그대로. 민트의 밝기를 두고 색만 돌린 값 */
+[data-color="pink"] { --land: #fea8bb; --deep: #934b5d; --mist: #ffe7eb; --foam: #fff4f6; --fact: #934b5d; --fact-soft: #ffe7eb; --v0: #ffe2e7; --v1: #feaec0; --v2: #f18ba4; --v3: #d26f88; --v4: #ac5a6f; --map-far-v: #fadae0; --paper: #fefcfc; --paper-2: #f7f0f2; --sunken: #fbf6f7; --line: #eee4e6; --pick: #cdd2fb; --pick-line: #8d97e3; --plan: #e6e8fc; }
+[data-theme="dark"][data-color="pink"], [data-theme="dark"] [data-color="pink"] { --fact: #feb1c2; --fact-soft: #4a2e35; --v0: #4c353a; --v1: #965364; --v2: #be697e; --v3: #e5819a; --v4: #ffa8bc; --map-far-v: #452d32; --paper: #1c1617; --paper-2: #2d2426; --sunken: #241d1e; --line: #372d2f; --pick: #6168a6; --pick-line: #9aa4ee; --plan: #3f4362; }
+[data-color="lavender"] { --land: #ceb6fd; --deep: #6d5891; --mist: #f0eaff; --foam: #f8f5ff; --fact: #6d5891; --fact-soft: #f0eaff; --v0: #eee6fe; --v1: #d1baff; --v2: #ba9def; --v3: #9e81d1; --v4: #8169ab; --map-far-v: #e6dff8; --paper: #fdfcfe; --paper-2: #f3f1f7; --sunken: #f8f7fb; --line: #e8e5ed; }
+[data-theme="dark"][data-color="lavender"], [data-theme="dark"] [data-color="lavender"] { --fact: #d3bdfe; --fact-soft: #3b3349; --v0: #3f394b; --v1: #725f95; --v2: #9078bc; --v3: #b093e3; --v4: #cfb6ff; --map-far-v: #373144; --paper: #18171c; --paper-2: #28252c; --sunken: #1f1e23; --line: #312e37; }
+[data-color="forest"] { --land: #a4d494; --deep: #4a713c; --mist: #e5f3e0; --foam: #f3f9f1; --fact: #4a713c; --fact-soft: #e5f3e0; --v0: #e0f0db; --v1: #a9d899; --v2: #89c176; --v3: #6da45a; --v4: #588648; --map-far-v: #d8e9d3; --paper: #fcfdfc; --paper-2: #f0f4ef; --sunken: #f6f9f5; --line: #e3e9e2; }
+[data-theme="dark"][data-color="forest"], [data-theme="dark"] [data-color="forest"] { --fact: #a8db97; --fact-soft: #2e3d29; --v0: #354131; --v1: #527745; --v2: #679657; --v3: #7fb66c; --v4: #a0d78e; --map-far-v: #2c3928; --paper: #151914; --paper-2: #242822; --sunken: #1c201b; --line: #2c322a; }
+[data-color="cocoa"] { --land: #eab998; --deep: #825b40; --mist: #f9eae1; --foam: #fcf5f1; --fact: #825b40; --fact-soft: #f9eae1; --v0: #f8e7dc; --v1: #edbd9d; --v2: #d9a17b; --v3: #bc855f; --v4: #996c4d; --map-far-v: #f1dfd4; --paper: #fefcfb; --paper-2: #f7f1ee; --sunken: #fbf7f5; --line: #ede5e0; --pick: #cdd2fb; --pick-line: #8d97e3; --plan: #e6e8fc; }
+[data-theme="dark"][data-color="cocoa"], [data-theme="dark"] [data-color="cocoa"] { --fact: #f2be9b; --fact-soft: #43342a; --v0: #463a32; --v1: #876249; --v2: #aa7b5b; --v3: #ce9771; --v4: #efb893; --map-far-v: #3f3229; --paper: #1b1613; --paper-2: #2c2521; --sunken: #231d1a; --line: #372e28; --pick: #6168a6; --pick-line: #9aa4ee; --plan: #3f4362; }
 
 * { box-sizing: border-box; }
 html, body, #root {

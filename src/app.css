@@ -3,7 +3,7 @@
 
 .top {
   position: absolute; top: 0; left: 0; right: 0; z-index: 10; pointer-events: none;
-  padding: calc(var(--safe-top) + 10px) 12px 0; display: grid; gap: 8px; justify-items: start;
+  padding: calc(var(--safe-top) + 10px) 12px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start;
 }
 .top > * { pointer-events: auto; }
 
@@ -15,6 +15,7 @@
 .crumb::-webkit-scrollbar { display: none; }
 .crumb > span { display: flex; align-items: center; color: var(--ink-2); }
 .crumb button { border: 0; background: none; min-height: 44px; min-width: 44px; padding: 0 7px; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.crumb.crumb-up button { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 2px; color: var(--ink); font-weight: 600; }
 .crumb button.here { color: var(--ink); font-weight: 700; }
 
 .dock {
@@ -48,7 +49,7 @@
 .empty p { font-size: 14px; margin-bottom: 6px; }
 
 .who-ask {
-  position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 148px); z-index: 13; max-width: 420px;
+  position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 140px); z-index: 13; max-width: 420px;
   padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px;
 }
 

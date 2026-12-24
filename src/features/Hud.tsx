@@ -17,9 +17,8 @@ export function LandGauge({ trips }: { trips: TripFull[] }) {
     <button className="hud card" onClick={() => go({ tab: "land" })} aria-label={`대한민국 ${pct}퍼센트, ${totalSgg()}곳 중 ${got}곳${title ? `, 칭호 ${title.name}` : ""}. 자세히 보기`}>
       <span className="hud-flag kr" style={{ backgroundImage: "url(flags/KR.png)" }} />
       <span className="hud-main">
-        {title && <em className="hud-title">{title.name}</em>}
-        <span className="hud-row"><b>대한민국</b><small>{got} / {totalSgg()}곳</small></span>
-        <span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${pct}%)` }} /></span>
+        <span className="hud-row"><b>대한민국</b>{title && <em className="hud-title">{title.name}</em>}</span>
+        <span className="hud-row"><span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${pct}%)` }} /></span><small>{got} / {totalSgg()}곳</small></span>
       </span>
     </button>
   );
@@ -34,10 +33,10 @@ export function AbroadGauge({ region, visits }: { region: string | null; visits:
   const bar = got > 0 && subs.length > 1;
   return (
     <div className="hud card">
-      {code ? <span className="hud-flag" style={{ backgroundImage: `url(flags/${code}.png)` }} /> : <img src="./art/nyangf.webp" alt="" width={52} height={52} />}
+      {code ? <span className="hud-flag" style={{ backgroundImage: `url(flags/${code}.png)` }} /> : <img src="./art/nyangf.webp" alt="" width={48} height={48} />}
       <span className="hud-main">
-        <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b>{bar && <small>{got} / {subs.length}곳</small>}</span>
-        {bar ? <span className="gauge"><i style={{ width: `max(14px, ${(got / subs.length) * 100}%)` }} /></span>
+        <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b></span>
+        {bar ? <span className="hud-row"><span className="gauge"><i style={{ width: `max(14px, ${(got / subs.length) * 100}%)` }} /></span><small>{got} / {subs.length}곳</small></span>
           : <small>{n ? (code ? `${n}번 다녀왔어요` : `${n}개 나라 다녀왔어요`) : "아직 안 가 봤어요"}</small>}
       </span>
     </div>

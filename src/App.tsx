@@ -65,7 +65,7 @@ export default function App() {
 }
 
 function useTheme() {
-  const pref = usePrefs((s) => s.theme);
+  const pref = usePrefs((s) => s.theme), color = usePrefs((s) => s.color);
   const [sys, setSys] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme: dark)");
@@ -75,11 +75,13 @@ function useTheme() {
   }, []);
   const theme = pref === "system" ? (sys ? "dark" : "light") : pref;
   // 지도가 첫 렌더에서 CSS 변수를 읽으므로 렌더 중에 바로 반영
-  if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  if (root.dataset.theme !== theme) root.dataset.theme = theme;
+  if (root.dataset.color !== color) root.dataset.color = color;
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#17171c" : "#fbfdfd");
-  }, [theme]);
-  return theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--paper").trim());
+  }, [theme, color]);
+  return `${theme} ${color}`;
 }
 
 function Main() {
@@ -151,6 +153,7 @@ function Main() {
   );
 
   const many = useTeams((s) => s.teams.length > 1);
+  const pillRow = many && !hud; // 지역 안에서만 팀 이름표가 한 줄을 따로 씀
   const pulling = useSync((s) => s.phase === "syncing" && !s.lastSync); // 처음 여는 팀: 받는 중에 '첫 땅' 안내가 스치지 않게
   const empty = trips !== undefined && all.length === 0 && !pulling;
   // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 연한 살구색
@@ -183,14 +186,14 @@ function Main() {
   }, [all, region]);
 
   return (
-    <div className={`app${many ? " many" : ""}`}>
+    <div className={`app${pillRow ? " many" : ""}`}>
       <MapView
         region={region}
         visits={visits}
         pick={picking}
         selected={draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []}
         bottomInset={bottomInset}
-        topInset={(picking ? 60 : hud ? 130 : 66) + (many && !picking ? 52 : 0)}
+        topInset={(picking ? 60 : hud ? 130 : 66) + (pillRow && !picking ? 52 : 0)}
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
@@ -203,10 +206,11 @@ function Main() {
 
       {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
       <header className="top">
-        {!picking && <TeamPill />}
+        {!picking && !hud && <TeamPill />}
         {hud && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} />)}
         <div className="top-row">
-          <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
+          <Breadcrumb code={region} up={hud && !!trips} onGo={(c) => go({ region: c })} />
+          {hud && <TeamPill />}
           {region === "KR" && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
         </div>
       </header>
@@ -216,7 +220,7 @@ function Main() {
         <div className="empty card">
           <img src="./art/pair.webp" alt="냥이와 나비" width={150} height={150} style={{ margin: "-14px 0 -10px" }} />
           <h2 className="serif">첫 땅에 깃발을 꽂아 볼까요?</h2>
-          <p className="muted">다녀온 곳을 기록하면 지도가 민트색으로 칠해져요.</p>
+          <p className="muted">다녀온 곳을 기록하면 지도가 예쁘게 칠해져요.</p>
           <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>
         </div>
       )}

@@ -135,6 +135,8 @@ export async function drawRecap(r: Recap): Promise<Blob> {
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
   const x = cv.getContext("2d")!;
+  const st = getComputedStyle(document.documentElement); // 고른 색 테마로
+  C.blue = st.getPropertyValue("--deep").trim(); C.soft = st.getPropertyValue("--mist").trim();
   x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
   x.textBaseline = "alphabetic";
 

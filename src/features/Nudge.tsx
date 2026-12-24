@@ -25,8 +25,8 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
     <div className="nudge card" role="region" aria-label="새 팀원">
       <div className="nudge-cover nudge-cat"><img src="./art/pose/party.webp" alt="" /></div>
       <div className="nudge-body">
-        <p className="nudge-cap">새 팀원</p>
         <h4>{team.joined.map((n) => n.name).join(", ")} 님이 들어왔어요!</h4>
+        <p className="nudge-cap">새 팀원</p>
         <div className="nudge-btns">
           <button className="btn btn-primary btn-sm" onClick={team.ok}>반가워요</button>
           {team.owner && <button className="btn btn-sm nudge-no" onClick={() => { team.ok(); go({ tab: "settings" }); }}>모르는 사람이에요</button>}
@@ -42,8 +42,8 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
       <div className="nudge card" role="region" aria-label="지난 계획">
         <Cover trip={plan} />
         <div className="nudge-body">
-          <p className="nudge-cap">{fmtRange(plan.startDate, plan.endDate)} 계획</p>
           <h4>{plan.title} 다녀오셨어요?</h4>
+          <p className="nudge-cap">{fmtRange(plan.startDate, plan.endDate)} 계획</p>
           <div className="nudge-btns">
             <button className="btn btn-primary btn-sm" onClick={async () => { await markVisited(plan.id); go({ edit: plan.id }); }}>기록으로 남기기</button>
             <button className="btn btn-sm" onClick={later}>다음에</button>
@@ -59,7 +59,7 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
     <div className="nudge card" role="region" aria-label="팀 초대">
       <button className="nudge-open" onClick={() => go({ pop: "team" })}>
         <div className="nudge-cover nudge-cat"><img src="./art/pose/pair.webp" alt="" /></div>
-        <div className="nudge-body"><p className="nudge-cap">우리 팀</p><h4>같이 칠할 사람 초대하기</h4><p className="muted">같은 지도를 함께 칠해요</p></div>
+        <div className="nudge-body"><h4>같이 칠할 사람 초대하기</h4><p className="nudge-cap">같은 지도를 함께 칠해요</p></div>
       </button>
       <button className="icon-btn nudge-x" aria-label="그만 보기" onClick={() => save({ ...seen, team: true })}><X size={18} /></button>
     </div>
@@ -69,9 +69,8 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
       <button className="nudge-open" onClick={() => go({ trip: mem.trip.id })}>
         <Cover trip={mem.trip} />
         <div className="nudge-body">
-          <p className="nudge-cap">📷 {mem.years}년 전 {mem.exact ? "오늘" : "이맘때"}</p>
           <h4>{mem.trip.title}</h4>
-          <p className="muted">{fmtRange(mem.trip.startDate, mem.trip.endDate)}</p>
+          <p className="nudge-cap">{mem.years}년 전 {mem.exact ? "오늘" : "이맘때"} · {fmtRange(mem.trip.startDate, mem.trip.endDate)}</p>
         </div>
       </button>
       <button className="icon-btn nudge-x" aria-label="오늘은 그만 보기" onClick={() => save({ ...seen, memory: t })}><X size={18} /></button>

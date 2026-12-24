@@ -15,7 +15,7 @@ import { TeamList } from "./Teams";
 import { VERSION, hasDesk } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
-  const { author, theme, setTheme, home, nav, setNav } = usePrefs();
+  const { author, theme, setTheme, color, setColor, home, nav, setNav } = usePrefs();
   const file = useRef<HTMLInputElement>(null);
   const session = useSession();
   const sync = useSync();
@@ -122,7 +122,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         <section className="card set-card">
           <Row label="내 이름" value={author || "정하기"} onClick={() => { setName(author); go({ pop: "set-me" }); }} />
           <Row label="길 안내" value={[home && "집", nav && NAV[nav]].filter(Boolean).join(" · ") || "정하기"} onClick={() => go({ pop: "set-nav" })} />
-          <Row label="화면 밝기" value={THEME[theme]} onClick={() => go({ pop: "set-view" })} />
+          <Row label="화면 색" value={`${COLOR[color]}, ${THEME[theme]}`} onClick={() => go({ pop: "set-view" })} />
           <Row label="기록 보관" value={<>{hasSupabase && <i className={`sync-dot sync-${sync.phase}`} />}{saved}</>} onClick={() => go({ pop: "set-data" })} />
           {session && <Row label="계정" onClick={() => go({ pop: "set-account" })} />}
         </section>
@@ -187,9 +187,12 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         )}
 
         {pop === "set-view" && (
-          <Pane title="화면 밝기">
+          <Pane title="화면 색">
+            <div className="cat-pick color-pick" role="group" aria-label="지도 색">
+              {(Object.keys(COLOR) as (keyof typeof COLOR)[]).map((c) => <span key={c} data-color={c}><button aria-pressed={c === color} aria-label={COLOR[c]} onClick={() => setColor(c)}><i className="land" /></button>{COLOR[c]}</span>)}
+            </div>
             <div className="set-row set-seg"><Seg value={theme} onPick={setTheme} items={Object.entries(THEME) as [keyof typeof THEME, string][]} /></div>
-            <p className="muted set-note">자동은 폰 설정을 따라가요.</p>
+            <p className="muted set-note">자동은 폰 설정을 따라가요. 색은 이 폰에서만 바뀌어요.</p>
           </Pane>
         )}
 
@@ -273,6 +276,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 }
 
 const NAV = { naver: "네이버 지도", kakao: "카카오내비" }, THEME = { system: "자동", light: "밝게", dark: "어둡게" };
+const COLOR = { mint: "민트", pink: "벚꽃", lavender: "라벤더", forest: "숲", cocoa: "코코아" };
 
 const FAMILY_LIMIT = 1024 * 1024 * 1024; // 가족마다 사진 1GB (넘으면 안내만). 전체는 R2 무료 10GB
 
