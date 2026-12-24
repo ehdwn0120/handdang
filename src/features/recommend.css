@@ -236,7 +236,7 @@
 .where-go b { font-weight: 400; color: var(--fact); }
 .where-go > :last-child:nth-child(2) { grid-column: 1 / -1; }
 
-/* 이번 주말 어디 갈까 */
+/* 안 가 본 땅 추천 */
 .wk { padding: 18px; margin-top: 14px; }
 .wk-head { display: flex; align-items: center; gap: 14px; }
 .wk-head svg { flex: none; width: 92px; height: 92px; padding: 6px; border-radius: 22px; background: var(--map-water); }

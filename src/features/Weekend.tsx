@@ -1,4 +1,4 @@
-// 이번 주말 어디 갈까: 안 가 본 가까운 땅 하나와 하루 코스를 한 장으로
+// 안 가 본 땅 추천: 안 가 본 가까운 땅 하나와 하루 코스를 한 장으로
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, shortSido } from "../geo/regions";
@@ -10,11 +10,12 @@ import { hasKakao, nick, searchKakaoCategory } from "../lib/poi";
 import { fmtMin, review } from "../lib/route";
 import { go } from "../lib/router";
 import { firstVisits, sggKey } from "../lib/stats";
-import { nextWeekend, usePrefs } from "../lib/store";
+import { useDates, usePrefs } from "../lib/store";
 import { tour } from "../lib/tour";
 import { PageBar } from "../ui/bits";
 import { useShape } from "../ui/RegionShape";
 import { Thumb } from "./CartSheet";
+import DatePick from "./DatePick";
 import Modes, { NoFit } from "./Modes";
 import { fromTour, type Rec } from "./Recommend";
 import "./recommend.css";
@@ -36,6 +37,7 @@ async function courseIn(code: string, on: Fit[]): Promise<Course | null> {
 }
 
 export default function Weekend({ trips }: { trips: TripFull[] }) {
+  const { dates, setDates } = useDates();
   const home = usePrefs((s) => s.home), on = useFit((s) => s.on), onKey = on.join();
   const [from, setFrom] = useState<From | null | undefined>();
   useEffect(() => {
@@ -52,17 +54,16 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [home]);
 
-  const dates = useMemo(nextWeekend, []);
-  // 안 가 본 가까운 땅 열 곳. 시작하는 곳은 주말마다 달라짐
+  // 안 가 본 가까운 땅 열 곳. 시작하는 곳은 주마다 달라짐
   const pool = useMemo(() => {
     if (!from) return [];
     const fv = firstVisits(trips);
     const near = childrenOf("KR").flatMap((s) => childrenOf(s.code)).filter((r) => childLayerUrl(r.code) && !FAR_ISLE.test(r.code) && !fv.has(sggKey(r.code)))
       .map((r) => ({ code: r.code, at: { lng: r.center[0], lat: r.center[1] } })).filter((x) => jeju(x.at) === jeju(from.at))
       .sort((a, b) => distM(from.at, a.at) - distM(from.at, b.at)).slice(0, 10);
-    const n = Math.floor(Date.parse(dates[0]) / 6048e5) % (near.length || 1);
+    const n = Math.floor(Date.now() / 6048e5) % (near.length || 1);
     return [...near.slice(n), ...near.slice(0, n)].map((x) => x.code);
-  }, [from, trips, dates]);
+  }, [from, trips]);
 
   const [i, setI] = useState(0);
   const [found, setFound] = useState<Found | null | undefined>(); // undefined: 찾는 중, null: 못 찾음
@@ -89,9 +90,10 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
   }, [pool, i, onKey]);
 
   return (
-    <main className="page paper rec-page" aria-label="이번 주말 어디 갈까">
+    <main className="page paper rec-page" aria-label="안 가 본 땅 추천">
       <div className="page-inner">
-        <PageBar title={<div className="rec-title"><b>이번 주말 어디 갈까</b><span>{dates.map((d) => `${Number(d.slice(5, 7))}.${Number(d.slice(8))}`).join(" – ")}</span></div>} />
+        <PageBar title="안 가 본 땅 추천" />
+        <DatePick value={dates} onChange={setDates} />
         <Modes />
         {from === null ? (
           <div className="card wk wk-wait"><p>어디서 출발하는지 알려 주면<br />가까운 땅부터 골라 줄게요.</p><button className="btn" onClick={() => go({ home: true })}>집 정하기</button></div>

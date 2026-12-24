@@ -8,7 +8,7 @@ import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relati
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
-import { emptyDraft, nextWeekend, useDraft } from "../lib/store";
+import { emptyDraft, useDates, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { objJosa } from "../lib/josa";
 import { PageBar, Check, Plus } from "../ui/bits";
@@ -55,7 +55,7 @@ export function fromTour(t: TourItem, why: string, note?: string): Rec {
 
 export default function Recommend({ code, trips }: { code: string; trips: TripFull[] }) {
   const r = getRegion(code);
-  const [dates, setDates] = useState<[string, string]>(nextWeekend);
+  const { dates, setDates } = useDates();
   const { picks, links, set: setPicks, link } = useCart();
   const [, ready] = useState(false);
   useEffect(() => { void loadAdj().then(() => ready(true)); }, []);
@@ -368,7 +368,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
   const { picks } = useCart();
   if (pop === "spin") return <Roulette trips={trips} />;
-  if (pop === "weekend") return <Weekend trips={trips} />;
+  if (pop === "weekend" || pop === "dates") return <Weekend trips={trips} />; // dates: 그 화면에서 연 달력
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
   const landOf = (c: string) => { const set = [...(allSgg().get(c) ?? [])]; return { got: set.filter((k) => fv.has(k)).length, total: set.length }; };
@@ -384,7 +384,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
             <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>
             {!over && (
               <div className="where-go">
-                <button className="btn btn-primary" onClick={() => go({ pop: "weekend" })}>이번 주말 어디 갈까</button>
+                <button className="btn btn-primary" onClick={() => go({ pop: "weekend" })}>안 가 본 땅 추천받기</button>
                 <button className="btn" onClick={() => go({ pop: "spin" })}>나비 룰렛 돌리기</button>
                 {picks.length > 0 && <button className="btn" onClick={() => go({ pop: "cart" })}>함께 담은 곳&nbsp;<b>{picks.length}</b></button>}
               </div>
