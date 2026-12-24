@@ -132,7 +132,9 @@ export default function MapView(p: Props) {
       style: baseStyle(),
       center: [127.8, 36.3],
       zoom: 5,
-      minZoom: 0.3,
+      minZoom: -0.4,
+      // 세로로 긴 폰에서도 온 세계가 한눈에 들어올 만큼 작아지게 (기본값은 지도 높이가 화면을 꽉 채워야 해서 반쪽만 보임)
+      transformConstrain: (c, z) => ({ center: new maplibregl.LngLat(c.lng, Math.max(-70, Math.min(80, c.lat))), zoom: Math.max(-0.4, Math.min(17.5, z)) }),
       maxZoom: 17.5,
       attributionControl: { compact: true },
       dragRotate: false,
@@ -224,6 +226,10 @@ export default function MapView(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.region]);
 
+  // 세계 지도를 보는 중에 기록이 들어오거나 새 나라가 생기면 그 나라까지 보이게
+  const abroad = [...p.visits.keys()].filter((c) => getRegion(c)?.level === 0).sort().join();
+  useEffect(() => { if (!props.current.region && labelData.current.length && active.current.length === 1) fly(); }, [abroad]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- 색칠 다시 ----------
   useEffect(() => {
     ready.current?.then(() => flagColorsReady).then(() => { paint(); refreshLabels(); });
@@ -257,6 +263,16 @@ export default function MapView(p: Props) {
     // padding을 카메라에 누적시키지 않도록 매번 0으로 되돌린 뒤 이동
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     if (!r) {
+      // 다녀온 나라 배지가 모두 보이게: 가장 넓게 빈 경도를 뺀 나머지
+      const at = labelData.current.filter((d) => d.code === "KR" || props.current.visits.has(d.code)).map((d) => d.at);
+      if (at.length > 1) {
+        const x = at.map((a) => a[0]).sort((a, b) => a - b), y = at.map((a) => a[1]);
+        const gap = x.map((v, i) => (i + 1 < x.length ? x[i + 1] : x[0] + 360) - v), g = gap.indexOf(Math.max(...gap));
+        const w = x[(g + 1) % x.length], e = x[g] < w ? x[g] + 360 : x[g];
+        const side = { left: 34, right: 34, top: pad.top + 20, bottom: pad.bottom + 20 };
+        m.fitBounds([[w, Math.min(...y)], [e, Math.max(...y)]], { padding: side, duration: 700, maxZoom: 1.6 });
+        return;
+      }
       m.easeTo({ center: [127, 28], zoom: m.getContainer().clientWidth < 600 ? 0.8 : 1.6, duration: 700 });
       return;
     }
@@ -449,7 +465,8 @@ export default function MapView(p: Props) {
     const onHouse = (r: DOMRect, off: { x: number; y: number }) => !!house &&
       r.left - off.x < house.right + 2 && r.right - off.x > house.left - 2 && r.top - off.y < house.bottom && r.bottom - off.y > house.top;
     // 국기 배지는 겹치면 옆으로 살짝 비켜서 보여 줌 (그래도 겹치면 숨김)
-    const nudges: [number, number][] = [[0, 0], [26, -8], [-26, -8], [0, -28], [26, 18], [-26, 18], [0, 28]];
+    const nudges: [number, number][] = [[0, 0], [26, -8], [-26, -8], [0, -28], [26, 18], [-26, 18], [0, 28],
+      [26, -36], [-26, -36], [52, -8], [-52, -8], [52, 18], [-52, 18], [26, 46], [-26, 46], [0, -56], [0, 56], [52, -36], [-52, -36], [52, 46], [-52, 46]];
     /** 집 표시의 위·아래·오른쪽·왼쪽에 바로 붙는 자리 */
     const besideHouse = (r: DOMRect, off: { x: number; y: number }): [number, number][] => {
       const up = house!.top - 1 - (r.bottom - off.y), down = house!.bottom + 1 - (r.top - off.y);
@@ -469,6 +486,7 @@ export default function MapView(p: Props) {
       let ok: [number, number] | null = null;
       for (const [dx, dy] of tries) {
         const r = { left: r0.left - off.x + dx, right: r0.right - off.x + dx, top: r0.top - off.y + dy, bottom: r0.bottom - off.y + dy };
+        if ((dx || dy) && tries === nudges && (r.left < 4 || r.right > innerWidth - 13)) continue; // 비켜 가다 화면 밖으로 나가지 않게
         if (!hits(r)) { ok = [dx, dy]; placed.push(new DOMRect(r.left, r.top, r.right - r.left, r.bottom - r.top)); break; }
       }
       el.classList.toggle("is-hidden", !ok);
