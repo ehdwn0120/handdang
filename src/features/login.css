@@ -3,3 +3,8 @@
 .login-row { display: flex; justify-content: space-between; margin-top: 6px; }
 .login-row .link-btn:disabled { color: var(--ink-2); cursor: default; }
 .login-install { max-width: 380px; text-align: center; font-size: 13px; line-height: 1.5; margin: 16px auto 0; }
+.login-ways { display: grid; gap: 10px; margin-top: 16px; }
+.login-ways .btn { min-height: 54px; }
+.login-ways p { margin: 4px 0 0; font-size: 13px; line-height: 1.55; text-align: center; word-break: keep-all; }
+.kakao-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; border: 0; border-radius: 12px; background: #fee500; color: rgba(0, 0, 0, .85); font-size: 16px; font-weight: 700; } /* 카카오 버튼 규칙의 색 */
+.gate-sheet > .hint { margin: 14px 0 0; word-break: keep-all; }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
+import { goKakao, KAKAO_LOGIN } from "../sync/kakao";
 import { hasSupabase } from "../sync/supabase";
 import { deleteAccount, familyNames, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
@@ -244,6 +245,9 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         {pop === "set-account" && session && (
           <Pane title="계정">
             <div className="set-row"><span className="set-l">이메일</span><span className="set-v">{session.user.email}</span></div>
+            {KAKAO_LOGIN && (session.user.identities?.some((i) => i.provider === "kakao")
+              ? <div className="set-row"><span className="set-l">카카오</span><span className="set-v">연결됨</span></div>
+              : <Row label="카카오 연결" sub="다음부터 카카오로 들어올 수 있어요" onClick={() => void goKakao(true).catch((x) => toast((x as Error).message))} />)}
             <Row label="로그아웃" onClick={() => void logout()} />
             <hr />
             <Row label="내 계정 지우기" sub={many ? "모든 팀에서 나가요. 나 혼자인 팀은 기록도 지워져요" : names.length === 1 ? "팀에 나 혼자라 기록과 사진도 지워져요" : "로그인만 사라지고 팀 기록은 남아요"} danger onClick={() => void remove("delete_me")} />

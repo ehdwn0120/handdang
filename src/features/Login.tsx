@@ -3,6 +3,7 @@ import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { isReview, passwordLogin, sendCode, verifyCode } from "../sync/auth";
+import { goKakao, KAKAO_LOGIN, kakaoError } from "../sync/kakao";
 import { installMode, isStandalone, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import "./login.css";
@@ -12,10 +13,10 @@ const LAST = "handdang-last-email";
 
 export default function Login() {
   const [email, setEmail] = useState(() => localStorage.getItem(LAST) ?? "");
-  const [step, setStep] = useState<"email" | "code" | "password">("email");
+  const [step, setStep] = useState<"start" | "email" | "code" | "password">(KAKAO_LOGIN ? "start" : "email");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(kakaoError() || null);
   const [wait, setWait] = useState(0); // 다시 보내기까지 남은 초
   const codeRef = useRef<HTMLInputElement>(null);
   const { evt, installed } = useInstall();
@@ -44,6 +45,11 @@ export default function Login() {
     setBusy(false);
   }
 
+  async function kakao() {
+    setBusy(true); setErr(null);
+    try { await goKakao(); } catch (x) { setErr((x as Error).message); setBusy(false); }
+  }
+
   async function verify(c = code) {
     if (c.length < 6) return;
     setBusy(true); setErr(null);
@@ -65,8 +71,17 @@ export default function Login() {
       {sheet.on && (
         <div className="gate-back" onClick={back}>
           <div className="gate-sheet card" role="dialog" aria-label="로그인" onClick={(e) => e.stopPropagation()}>
-            <h2>{step === "email" ? "이메일로 시작해요" : step === "code" ? "코드를 넣어 주세요" : "비밀번호 (Password)"}</h2>
-        {step === "email" ? (
+            <h2>{step === "start" ? "어떻게 들어갈까요?" : step === "email" ? "이메일로 시작해요" : step === "code" ? "코드를 넣어 주세요" : "비밀번호 (Password)"}</h2>
+        {step === "start" ? (
+          <div className="login-ways">
+            <button className="kakao-btn" disabled={busy} onClick={() => void kakao()}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.5 2 10.8c0 2.8 1.9 5.2 4.7 6.6l-1 3.7c-.1.4.3.7.6.5l4.4-2.9 1.3.1c5.5 0 10-3.5 10-7.9S17.5 3 12 3Z" /></svg>
+              {busy ? "카카오를 여는 중…" : "카카오 로그인"}
+            </button>
+            <button className="btn" disabled={busy} onClick={() => { setErr(null); setStep("email"); }}>이메일로 하기</button>
+            {!err && <p className="muted">이메일로 쓰고 있었다면 이번에도 이메일로 들어와 주세요. 설정에서 카카오를 연결할 수 있어요.</p>}
+          </div>
+        ) : step === "email" ? (
           <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <label className="field">
               <span>이메일</span>

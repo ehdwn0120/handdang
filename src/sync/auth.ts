@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { finishKakao } from "./kakao";
 import { supabase } from "./supabase";
 
 /** undefined = 아직 확인 중, null = 로그인 안 됨 */
@@ -7,9 +8,14 @@ export function useSession(): Session | null | undefined {
   const [s, setS] = useState<Session | null | undefined>(supabase ? undefined : null);
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setS(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => setS(session));
-    return () => data.subscription.unsubscribe();
+    let off = () => {}, live = true;
+    void finishKakao().then(() => {
+      if (!live) return;
+      supabase!.auth.getSession().then(({ data }) => setS(data.session));
+      const { data } = supabase!.auth.onAuthStateChange((_e, session) => setS(session));
+      off = () => data.subscription.unsubscribe();
+    });
+    return () => { live = false; off(); };
   }, []);
   return s;
 }
