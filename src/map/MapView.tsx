@@ -456,17 +456,37 @@ export default function MapView(p: Props) {
     catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);
   }
 
+  /** 국기 배지끼리 겹치면 서로 조금씩 밀어냄. 지도가 움직이는 동안 매 순간 계산 → 확대하면 제 나라로 부드럽게 돌아감 */
+  const isBadge = (mk: maplibregl.Marker) => mk.getElement().classList.contains("map-badge");
+  function spreadBadges() {
+    const m = map.current!, right = m.getContainer().clientWidth - 24, GAP = 33;
+    const list = labels.current.filter(isBadge);
+    const at = list.map((mk) => m.project(mk.getLngLat())), to = at.map((a) => ({ x: a.x, y: a.y }));
+    for (let n = 0; n < 40; n++) {
+      let moved = false;
+      for (let i = 0; i < to.length; i++) for (let j = i + 1; j < to.length; j++) {
+        const x = to[j].x - to[i].x, y = to[j].y - to[i].y, d = Math.hypot(x, y) || 0.01;
+        if (d > GAP - 0.1) continue;
+        const k = (GAP - d) / d / 2;
+        to[i].x -= x * k; to[i].y -= y * k; to[j].x += x * k; to[j].y += y * k;
+        moved = true;
+      }
+      to.forEach((t, i) => { t.x = Math.max(Math.min(at[i].x, 17), Math.min(Math.max(at[i].x, right), t.x)); }); // 밀려서 화면 밖으로 나가지 않게
+      if (!moved) break;
+    }
+    list.forEach((mk, i) => { (mk.getElement().firstElementChild as HTMLElement).style.transform = `translate(${to[i].x - at[i].x}px, ${to[i].y - at[i].y}px)`; });
+  }
+
   /** 겹치는 라벨 숨기기 (우선순위: 방문 많은 곳 → 큰 지역) */
   function declutter() {
     const house = homeMarker.current?.getElement().getBoundingClientRect();
-    const placed: DOMRect[] = house ? [house] : [];
+    spreadBadges();
+    const badges = labels.current.filter(isBadge).map((mk) => mk.getElement().firstElementChild!.getBoundingClientRect());
+    const placed: DOMRect[] = house ? [house, ...badges] : badges;
     const hits = (r: { left: number; right: number; top: number; bottom: number }) =>
       placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom && r.bottom > q.top);
     const onHouse = (r: DOMRect, off: { x: number; y: number }) => !!house &&
       r.left - off.x < house.right + 2 && r.right - off.x > house.left - 2 && r.top - off.y < house.bottom && r.bottom - off.y > house.top;
-    // 국기 배지는 겹치면 옆으로 살짝 비켜서 보여 줌 (그래도 겹치면 숨김)
-    const nudges: [number, number][] = [[0, 0], [26, -8], [-26, -8], [0, -28], [26, 18], [-26, 18], [0, 28],
-      [26, -36], [-26, -36], [52, -8], [-52, -8], [52, 18], [-52, 18], [26, 46], [-26, 46], [0, -56], [0, 56], [52, -36], [-52, -36], [52, 46], [-52, 46]];
     /** 집 표시의 위·아래·오른쪽·왼쪽에 바로 붙는 자리 */
     const besideHouse = (r: DOMRect, off: { x: number; y: number }): [number, number][] => {
       const up = house!.top - 1 - (r.bottom - off.y), down = house!.bottom + 1 - (r.top - off.y);
@@ -476,17 +496,17 @@ export default function MapView(p: Props) {
     };
     // 집 표시와 겹치는 이름은 맨 뒤로 → 다른 이름의 자리를 빼앗지 않고 남은 자리로 비켜 감
     const last = (mk: maplibregl.Marker) => Number(onHouse(mk.getElement().getBoundingClientRect(), mk.getOffset()));
-    for (const mk of house ? [...labels.current].sort((a, b) => last(a) - last(b)) : labels.current) {
+    const names = labels.current.filter((mk) => !isBadge(mk));
+    for (const mk of house ? names.sort((a, b) => last(a) - last(b)) : names) {
       const el = mk.getElement();
       const off = mk.getOffset();
       const r0 = el.getBoundingClientRect();
       if (r0.width === 0) { el.classList.add("is-hidden"); continue; }
-      const tries = el.classList.contains("map-badge") ? nudges : onHouse(r0, off) ? besideHouse(r0, off) // 집 표시와 겹치는 이름만 비켜 줌
+      const tries = onHouse(r0, off) ? besideHouse(r0, off) // 집 표시와 겹치는 이름만 비켜 줌
         : [[0, 0] as [number, number]];
       let ok: [number, number] | null = null;
       for (const [dx, dy] of tries) {
         const r = { left: r0.left - off.x + dx, right: r0.right - off.x + dx, top: r0.top - off.y + dy, bottom: r0.bottom - off.y + dy };
-        if ((dx || dy) && tries === nudges && (r.left < 4 || r.right > innerWidth - 13)) continue; // 비켜 가다 화면 밖으로 나가지 않게
         if (!hits(r)) { ok = [dx, dy]; placed.push(new DOMRect(r.left, r.top, r.right - r.left, r.bottom - r.top)); break; }
       }
       el.classList.toggle("is-hidden", !ok);
@@ -496,8 +516,9 @@ export default function MapView(p: Props) {
   useEffect(() => {
     const m = map.current!;
     const f = () => declutter();
+    m.on("move", spreadBadges);
     m.on("moveend", f);
-    return () => { m.off("moveend", f); };
+    return () => { m.off("move", spreadBadges); m.off("moveend", f); };
   }, []);
 
   // 내 집. 세계 지도에서는 국기와 겹쳐서 나라 안으로 들어왔을 때만. 눌러도 아래 지역이 눌리게 함
