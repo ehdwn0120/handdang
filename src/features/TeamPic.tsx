@@ -25,7 +25,7 @@ export function TeamPicPane() {
   const file = useRef<HTMLInputElement>(null);
   const save = async (p: string) => {
     setBusy(true);
-    try { await setTeamPic(p); setBmp(null); bmp?.close(); toast("팀 사진을 바꿨어요"); } catch (x) { toast((x as Error).message); }
+    try { await setTeamPic(p); setBmp(null); bmp?.close(); } catch (x) { toast((x as Error).message); }
     setBusy(false);
   };
   const open = async (f: File) => {
