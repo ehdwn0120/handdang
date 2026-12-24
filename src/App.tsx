@@ -136,13 +136,17 @@ function Main() {
 
   const abroad = useMemo(() => abroadOf(visits), [visits]);
   const pulling = useSync((s) => s.phase === "syncing" && !s.lastSync); // 처음 여는 팀: 받는 중에 '첫 땅' 안내가 스치지 않게
-  // 해외만 다녀온 팀은 빈 우리나라 대신 세계 지도부터. 앱을 열고 기록을 다 받았을 때 한 번만
-  const opened = useRef(false);
+  // 해외만 다녀온 팀은 빈 우리나라 대신 세계 지도부터. 열 때 한 번만: 폰에 있던 기록이면 바로, 처음 받는 팀이면 다 받은 뒤.
+  // 그 사이 다른 곳을 눌렀으면 그대로 둠
+  const opened = useRef(false), fresh = useRef(false);
   useEffect(() => {
-    if (opened.current || !all.length || pulling) return;
+    if (opened.current || !trips) return;
+    if (location.hash !== "#/r/KR") { opened.current = true; return; }
+    if (!trips.length) { fresh.current = true; return; }
+    if (fresh.current && pulling) return;
     opened.current = true;
-    if (location.hash === "#/r/KR" && abroad.length > 0 && !visits.has("KR")) go({ region: null }, { replace: true });
-  }, [all, pulling, abroad, visits]);
+    if (abroad.length > 0 && !visits.has("KR")) go({ region: null }, { replace: true });
+  }, [trips, pulling, abroad, visits, route.region]);
 
   const tabH = 60;
   const bottomInset = showSheet ? sheetH : picking ? 150 : 150;
