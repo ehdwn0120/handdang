@@ -6,8 +6,8 @@ import { hasSupabase } from "../sync/supabase";
 import { deleteAccount, familyNames, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
-import { exportJSON, importJSON } from "../data/repo";
-import { usePrefs } from "../lib/store";
+import { exportJSON, importJSON, KEEP_MS, restoreTrip, useTrash } from "../data/repo";
+import { fmtRange, usePrefs } from "../lib/store";
 import { back, go, usePop, useRoute } from "../lib/router";
 import { Chevron, Edit, Seal } from "../ui/bits";
 import { Pane, Row, Seg } from "../ui/Pane";
@@ -20,6 +20,7 @@ import { VERSION, hasDesk } from "../lib/diag";
 export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { author, theme, setTheme, color, setColor, home, nav, setNav } = usePrefs();
   const file = useRef<HTMLInputElement>(null);
+  const trash = useTrash();
   const session = useSession();
   const sync = useSync();
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -215,6 +216,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               </div>
             )}
             <hr />
+            <Row label="지운 기록" sub="30일 안에 되살릴 수 있어요" value={trash.length ? `${trash.length}개` : undefined} onClick={() => go({ pop: "set-trash" })} />
             <Row label="파일로 내보내기" sub="글만 들어가요. 사진은 빠져요" onClick={() => void doExport()} />
             <Row label="파일에서 가져오기" onClick={() => file.current?.click()} />
             <input
@@ -239,6 +241,18 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 <Row label="사진 빠짐없는지 확인" sub={mig ?? undefined} onClick={() => void verify()} disabled={mig?.endsWith("…")} />
               </details>
             )}
+          </Pane>
+        )}
+
+        {pop === "set-trash" && (
+          <Pane title="지운 기록">
+            {trash.length === 0 && <p className="muted set-note">지운 기록이 없어요.</p>}
+            {trash.map((t) => (
+              <div className="set-row" key={t.id}>
+                <span className="set-l">{t.title || "제목 없는 기록"}<small>{t.startDate && `${fmtRange(t.startDate, t.endDate)} · `}{Math.ceil((t.deletedAt! + KEEP_MS - Date.now()) / 864e5)}일 남음</small></span>
+                <button className="set-act" aria-label={`${t.title} 되살리기`} onClick={() => void restoreTrip(t.id).then(() => toast("되살렸어요"))}>되살리기</button>
+              </div>
+            ))}
           </Pane>
         )}
 

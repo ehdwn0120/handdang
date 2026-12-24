@@ -10,6 +10,7 @@ import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { currentRoute, format } from "../lib/router";
 import { DB, db, setLocalWriteListener, withRemote, type PhotoBlob } from "../data/db";
+import { KEEP_MS } from "../data/repo";
 import { BASE, NOW, SCOPE, dbName, famNow, scoped, setFam } from "../data/scope";
 import { supabase } from "./supabase";
 import { DRAFT, useDraft, usePrefs } from "../lib/store";
@@ -313,7 +314,7 @@ export const teamLabel = (team?: string, by?: string) => (team ? (team.endsWith(
 
 async function setPending(phase: SyncState["phase"]) {
   const n = (await Promise.all([db.trips, db.places, db.media, db.marks].map((t: any) => t.where("dirty").equals(1).count()))).reduce((a, b) => a + b, 0)
-    + (await db.blobs.where("uploaded").equals(0).count());
+    + (await waiting()).length;
   useSync.setState({ phase, pending: n });
 }
 
@@ -394,7 +395,7 @@ async function uploadPhotos(): Promise<Error | null> {
   for (const b of pending) {
     const m = await db.media.get(b.id);
     if (!m) continue; // 저장 안 한 초안 사진
-    if (m.deletedAt) { await db.blobs.delete(b.id); continue; }
+    if (m.deletedAt) { if (m.deletedAt < Date.now() - KEEP_MS) await db.blobs.delete(b.id); continue; } // 되살릴 수 있는 동안은 둠
     if (done >= ROUND) { if (!failed) again = true; break; }
     const type = (b.full ?? b.thumb).type || "image/jpeg";
     const key = m.storagePath?.startsWith(R2) ? m.storagePath.slice(R2.length) : `${fam}/${b.id}.${type === "image/webp" ? "webp" : "jpg"}`;
@@ -531,10 +532,10 @@ export async function unsent(d: DB = db): Promise<number> {
   const trips = await d.trips.where("dirty").equals(1).count();
   const rest = (await d.places.where("dirty").equals(1).count()) + (await d.media.where("dirty").equals(1).count());
   const marks = await d.marks.where("dirty").equals(1).count();
-  let photos = 0;
-  for (const b of await d.blobs.where("uploaded").equals(0).toArray()) { const m = await d.media.get(b.id); if (m && !m.deletedAt) photos++; }
-  return Math.max(trips, rest ? 1 : 0) + marks + photos;
+  return Math.max(trips, rest ? 1 : 0) + marks + (await waiting(d)).length;
 }
+/** 올릴 사진. 지운 기록의 사진과 저장 안 한 초안 사진은 뺌 */
+const waiting = async (d: DB = db) => (await d.media.bulkGet(await d.blobs.where("uploaded").equals(0).primaryKeys())).filter((m) => m && !m.deletedAt);
 
 /** 이 폰의 모든 팀에서 아직 안 올라간 것 */
 export async function unsentAll() {

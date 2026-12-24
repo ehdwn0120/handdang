@@ -1,3 +1,4 @@
+import type { Collection } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, type Mark, type Media, type Place, type Poi, type Trip } from "./db";
 import { placePath, getRegion, childLayerUrl } from "../geo/regions";
@@ -200,9 +201,23 @@ export async function deleteTrip(id: string) {
   const now = Date.now();
   await db.transaction("rw", db.trips, db.places, db.media, db.marks, async () => {
     await db.trips.update(id, { deletedAt: now, updatedAt: now });
-    await db.places.where("tripId").equals(id).modify({ deletedAt: now, updatedAt: now });
-    await db.media.where("tripId").equals(id).modify({ deletedAt: now, updatedAt: now });
-    await db.marks.where("target").equals(id).modify({ deletedAt: now, updatedAt: now });
+    // 먼저 따로 지운 것은 그대로 둠: 되살릴 때 함께 돌아오지 않게
+    for (const q of inTrip(id)) await q.filter((x) => !x.deletedAt).modify({ deletedAt: now, updatedAt: now });
+  });
+}
+const inTrip = (id: string) => [db.places.where("tripId").equals(id), db.media.where("tripId").equals(id), db.marks.where("target").equals(id)] as Collection<{ deletedAt: number | null; updatedAt: number }>[];
+
+/** 지운 기록을 되살릴 수 있는 기간. 서버도 이만큼 뒤에 사진 파일을 지움 (functions/photo KEEP_DAYS) */
+export const KEEP_MS = 30 * 864e5;
+export const useTrash = () => useLiveQuery(async () => (await db.trips.filter((t) => !!t.deletedAt && t.deletedAt > Date.now() - KEEP_MS).toArray()).sort((a, b) => b.deletedAt! - a.deletedAt!), []) ?? [];
+/** 여행을 지울 때 함께 지워진 것만 되살림 */
+export async function restoreTrip(id: string) {
+  const now = Date.now();
+  await db.transaction("rw", db.trips, db.places, db.media, db.marks, async () => {
+    const at = (await db.trips.get(id))?.deletedAt;
+    if (!at) return;
+    await db.trips.update(id, { deletedAt: null, updatedAt: now });
+    for (const q of inTrip(id)) await q.filter((x) => x.deletedAt === at).modify({ deletedAt: null, updatedAt: now });
   });
 }
 

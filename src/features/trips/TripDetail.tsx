@@ -1,5 +1,5 @@
 import { blogAuthor, blogSite } from "../../lib/blog";
-import { ask } from "../../lib/Dialog";
+import { ask, toast } from "../../lib/Dialog";
 import type { TripFull } from "../../data/repo";
 import { useState } from "react";
 import { addPhotos, computeVisits, deleteTrip, markVisited, removePhoto } from "../../data/repo";
@@ -33,8 +33,9 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
               className="icon-btn"
               aria-label="삭제"
               onClick={async () => {
-                if (!(await ask({ title: `'${trip.title}' 기록을 지울까요?`, message: "사진과 메모도 함께 지워져요.", ok: "지우기", danger: true }))) return;
+                if (!(await ask({ title: `'${trip.title}' 기록을 지울까요?`, message: "사진과 메모도 함께 지워져요. 30일 안에는 설정에서 되살릴 수 있어요.", ok: "지우기", danger: true }))) return;
                 await deleteTrip(trip.id);
+                toast("지웠어요. 30일 안에 되살릴 수 있어요");
                 back();
               }}
             ><Trash size={20} /></button>
