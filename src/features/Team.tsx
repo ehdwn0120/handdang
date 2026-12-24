@@ -31,7 +31,7 @@ export function TeamInvite({ lands, onClose }: { lands: number; onClose: () => v
       if (!KAKAO) throw 0;
       (await loadSdk()).Share.sendDefault({
         objectType: "feed",
-        content: { title, description: "다녀온 곳을 같이 칠해요", imageUrl: "https://ehdwn0120.github.io/handdang/art/share.jpg", imageWidth: 1200, imageHeight: 630, link },
+        content: { title, description: "다녀온 곳을 같이 칠해요", imageUrl: "https://ehdwn0120.github.io/handdang/art/share.jpg?2", imageWidth: 1200, imageHeight: 630, link },
         buttons: [{ title: "팀에 들어가기", link }],
       });
     } catch {
@@ -95,7 +95,7 @@ export function useInviteInfo() {
 export function Invited({ info }: { info: InviteInfo }) {
   return (
     <div className="invited">
-      <img src={`./art/pose/${info.ok ? "jump" : "lost"}.webp`} alt="" width={210} height={210} />
+      <img src={`./art/pose/${info.ok ? "pair" : "tumble"}.webp`} alt="" width={210} height={210} />
       {!info.ok ? <><h1>초대 링크가<br />끝났어요</h1><p>가족에게 새 링크를 보내 달라고 해 주세요.<br />이미 들어와 있으면 그대로 시작하면 돼요.</p></>
         : info.new ? <><h1>우리 가족 지도를<br /><em>만들 차례예요!</em></h1><p>다녀온 곳을 가족과 함께 칠해요</p></>
         : <>

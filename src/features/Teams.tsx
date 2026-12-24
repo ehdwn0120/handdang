@@ -10,7 +10,7 @@ import { TeamFace } from "./TeamPic";
 import "./extras.css";
 
 const labelOf = (t: Team) => teamLabel(t.team, t.by);
-const POSE = ["pair", "party", "jump", "flat", "lost"];
+const POSE = ["pair", "boxed", "hike", "crash", "tumble"];
 
 export function TeamPill() {
   const teams = useTeams((s) => s.teams), now = teams.find((t) => t.id === famNow());

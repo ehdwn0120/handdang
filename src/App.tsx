@@ -229,7 +229,7 @@ function Main() {
       {/* 빈 화면 안내 */}
       {empty && route.tab === "map" && atHome && !formOpen && (
         <div className="empty card">
-          <img src="./art/pair.webp" alt="냥이와 나비" width={150} height={150} style={{ margin: "-14px 0 -10px" }} />
+          <img src="./art/pose/pair.webp" alt="냥이와 나비" width={150} height={150} style={{ margin: "-14px 0 -10px" }} />
           <h2 className="serif">첫 땅에 깃발을 꽂아 볼까요?</h2>
           <p className="muted">다녀온 곳을 기록하면 지도가 예쁘게 칠해져요.</p>
           <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>

@@ -77,7 +77,7 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
   const abroad = !!codes[0] && pathOf(codes[0])[0] !== "KR";
   const name = r.names.length > 1 ? `${r.names[0]} 외 ${r.names.length - 1}곳` : r.names[0] ?? "새 땅";
   // 정복할 때마다 다른 동작으로
-  const pose = abroad ? "pose/plane" : ["nyang", "pose/jump", "pose/hike", "pose/pair"][id % 4];
+  const pose = abroad ? "pose/plane" : ["nyang", "nabi", "pose/roll-c", "pose/pair"][id % 4];
   const say = phase === "win" && plus?.title ? `새 칭호를 얻었네. 오늘부터 우리는 '${plus.title.name}'!`
     : r.left === 0 && r.sido ? `${r.sido} 완전 정복이라니… 제법인데?`
     : r.left != null && r.sido ? `${r.sido}${topJosa(r.sido)} 이제 ${r.left}곳 남았네. 또 갈 거지?`
@@ -96,7 +96,7 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
       <div className="cq-stage">
         {phase === "paint" && shape && <Paint shape={shape} onDone={win} />}
         {phase === "win" && shape && <svg viewBox="-14 -14 328 336" aria-hidden="true"><path className="s" d={shape} transform="translate(0 12)" /><path className="t" d={shape} /></svg>}
-        {phase === "win" && <img src={`./art/${pose}.webp`} alt="깃발을 꽂은 냥이" />}
+        {phase === "win" && <img src={`./art/${pose}.webp`} alt="신난 고양이" />}
       </div>
       <div className="cq-foot">
         <div className="cq-say"><img src="./art/nabif.webp" alt="나비" width={54} height={54} /><p>{phase === "paint" ? "손가락으로 문질러서 칠해 봐. 꼼꼼하게!" : say}</p></div>

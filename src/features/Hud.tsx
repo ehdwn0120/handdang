@@ -60,7 +60,7 @@ export function Goal({ trips }: { trips: TripFull[] }) {
   const left = q ? q.need - q.got : 0;
   return (
     <button className="goal card" onClick={() => go({ tab: "land" })}>
-      <img src={q ? posesFor([q])[0] : "./art/pose/flat.webp"} alt="" width={54} height={54} />
+      <img src={q ? posesFor([q])[0] : "./art/pose/c-sleep.webp"} alt="" width={54} height={54} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
         <small>{q ? `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>

@@ -41,7 +41,7 @@
 .flags-all { width: 100%; margin-top: 14px; }
 .crumb-up button { gap: 3px; }
 .crumb-up b { color: var(--primary); }
-.map-cat { width: 50px; height: 50px; pointer-events: none; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
+.map-cat { width: 62px; height: 62px; pointer-events: none; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
 
 /* 정복한 순간 */
 .cq { position: fixed; inset: 0; z-index: 95; overflow: hidden; background: var(--sky); color: #2b3a4a; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; padding: calc(var(--safe-top) + 6vh) 20px calc(var(--safe-bottom) + 22px); animation: fade-in .2s; }
@@ -92,7 +92,7 @@
 @keyframes gate-up { from { transform: translateY(60%); } }
 
 .cat-say { display: flex; align-items: center; gap: 12px; margin: 6px 0 16px; }
-.cat-say img { flex: none; border-radius: 18px; }
+.cat-say img, .cq-say img { flex: none; border-radius: 18px; background: var(--sky); }
 .cat-say p { position: relative; padding: 11px 16px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); font-size: 15px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
 .cat-say p::before { content: ""; position: absolute; left: -6px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: inherit; border-radius: 4px; transform: rotate(45deg); }
 
