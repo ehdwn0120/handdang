@@ -1,4 +1,4 @@
-// 처음 가는 지역의 추천 코스: 세 곳을 순서대로 보여 주고 한 번에 담기
+// 처음 가는 지역의 추천 코스: 서너 곳을 순서대로 보여 주고 한 번에 담기
 import type { Course, Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { nick, type PoiHit } from "../lib/poi";

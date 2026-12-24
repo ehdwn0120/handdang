@@ -16,8 +16,8 @@ import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
 import Roulette from "./Roulette";
 import Weekend from "./Weekend";
-import Modes from "./Modes";
-import { fitSpots, MODES, useMode } from "../lib/fit";
+import Modes, { NoFit } from "./Modes";
+import { fitName, fitSpots, useFit, type Want } from "../lib/fit";
 import CourseRow from "./CourseRow";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
@@ -27,7 +27,7 @@ import { CatSay } from "./Hud";
 import "./recommend.css";
 
 /** why: 이 가게를 고른 이유 (실제 근거만) */
-export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string; from?: PoiHit }; // from: 가까운(이어서 가는) 담은 곳. 거리를 여기서부터 잼
+export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string; want?: Want; from?: PoiHit }; // from: 가까운(이어서 가는) 담은 곳. 거리를 여기서부터 잼
 type Nopo = { n: string; a: string; r: string[] };
 
 /** 백년가게 이름·주소로 카카오에서 찾기 (식당·카페만) */
@@ -166,17 +166,17 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  // 아이와 · 부모님과 · 비 오는 날을 고르면 명소와 코스를 조건이 분명한 곳으로 바꿈
-  const mode = useMode((s) => s.mode);
+  // 조건을 고르면 명소와 코스를 조건이 분명한 곳으로 바꿈
+  const on = useFit((s) => s.on), mode = on.length > 0, onKey = on.join();
   const [fit, setFit] = useState<Rec[] | null>(null);
   useEffect(() => {
     setFit(null);
     if (!mode || !spots || !at) return;
     let live = true;
-    void (hasKakao ? fitSpots(mode, at, radius, spots) : Promise.resolve([])).then((xs) => live && setFit(xs));
+    void (hasKakao ? fitSpots(on, at, radius, spots) : Promise.resolve([])).then((xs) => live && setFit(xs));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, spots]);
+  }, [onKey, spots]);
 
   // 처음 가는 지역의 추천 코스: 이동 기록으로, 없으면 가까운 곳끼리
   const spotKey = spots?.map((x) => key(x.hit)).join();
@@ -187,7 +187,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     (mode ? nearCourses(fit!) : realCourses(rels, spots).then((xs) => (xs.length ? xs : nearCourses(spots)))).then((xs) => live && setCourses(xs)).catch(() => live && setCourses([]));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spotKey, code, rels === null, mode, fit]);
+  }, [spotKey, code, rels === null, onKey, fit]);
 
   // 노포: 이 지역 백년가게 중 카카오에서 찾은 식당·카페 (최대 5곳, 32곳까지만 찾아봄)
   useEffect(() => {
@@ -291,14 +291,14 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         )}
         {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
-        {hasKakao && <CourseRow name={callName(code)} title={mode ? `${callName(code)}, ${MODES[mode].name}` : undefined} courses={courses} inCart={(h) => !!inCart(h)}
+        {hasKakao && <CourseRow name={callName(code)} title={mode ? `${callName(code)}, ${fitName(on)}` : undefined} courses={courses} inCart={(h) => !!inCart(h)}
           onOpen={(x) => go({ pop: `place:${key(x.rec.hit)}` })}
           onAll={(c, on) => {
             const rest = picks.filter((p) => !mineNow.includes(p) || !c.recs.some((x) => inCart(x.rec.hit) === p));
             setPicks(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec.hit)).map((x) => ({ hit: x.rec.hit, img: x.rec.img, kind: x.kind, code }))] : rest);
           }} />}
         {section("이 날짜에 열리는 축제", 0)}
-        {mode && fit?.length === 0 ? <section className="rec-sec"><div className="rec-head"><h3>{MODES[mode].name} 가기 좋은 곳</h3></div><p className="muted rec-wait">이 근처에서는 분명한 곳을 찾지 못했어요. 잘 모르는 곳은 권하지 않을게요.</p></section> : section(mode ? (mode === "rain" ? "비 와도 괜찮은 곳" : `${MODES[mode].name} 가기 좋은 곳`) : "꼭 가 볼 곳", 1, mode ? MODES[mode].ask[0] : "가볼만한곳", false)}
+        {mode && fit?.length === 0 ? <section className="rec-sec no-fit"><NoFit /></section> : section(mode ? "조건에 맞는 곳" : "꼭 가 볼 곳", 1, mode ? undefined : "가볼만한곳", false)}
         {section("노포 · 백년가게", 2, "백년가게")}
         {section("식당", 3, "맛집")}
         {section("카페", 4, "카페")}

@@ -4,7 +4,7 @@ import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, shortSido } from "../geo/regions";
 import { findPick, useCart } from "../lib/cart";
 import { callName, nearCourses, realCourses, relations, type Course } from "../lib/course";
-import { fitSpots, useMode, type Mode } from "../lib/fit";
+import { fitSpots, useFit, type Fit } from "../lib/fit";
 import { distM, fmtDist, getHere, type Here } from "../lib/here";
 import { hasKakao, nick, searchKakaoCategory } from "../lib/poi";
 import { fmtMin, review } from "../lib/route";
@@ -15,7 +15,7 @@ import { tour } from "../lib/tour";
 import { PageBar } from "../ui/bits";
 import { useShape } from "../ui/RegionShape";
 import { Thumb } from "./CartSheet";
-import Modes from "./Modes";
+import Modes, { NoFit } from "./Modes";
 import { fromTour, type Rec } from "./Recommend";
 import "./recommend.css";
 
@@ -25,18 +25,18 @@ type From = { at: Here; name: string };
 type Found = { code: string; course: Course };
 
 /** 이 동네의 하루 코스 하나. 없으면 null */
-async function courseIn(code: string, mode: Mode | null): Promise<Course | null> {
+async function courseIn(code: string, on: Fit[]): Promise<Course | null> {
   const r = getRegion(code)!, at = { lng: r.center[0], lat: r.center[1] };
   const radius = Math.min(20000, Math.max(1500, distM({ lng: r.bbox[0], lat: r.bbox[1] }, { lng: r.bbox[2], lat: r.bbox[3] }) / 2));
   let spots: Rec[] = (await tour("locationBasedList2", { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)), contentTypeId: "12", arrange: "S", numOfRows: "15" }).catch(() => [])).map((t) => fromTour(t, ""));
   if (!spots.length) spots = (await searchKakaoCategory("AT4", at, radius)).map((hit) => ({ hit }));
-  if (mode) return (await nearCourses(await fitSpots(mode, at, radius, spots)))[0] ?? null;
+  if (on.length) return (await nearCourses(await fitSpots(on, at, radius, spots)))[0] ?? null;
   const real = await realCourses(await relations(code).catch(() => []), spots).catch(() => []);
   return (real.length ? real : await nearCourses(spots))[0] ?? null;
 }
 
 export default function Weekend({ trips }: { trips: TripFull[] }) {
-  const home = usePrefs((s) => s.home), mode = useMode((s) => s.mode);
+  const home = usePrefs((s) => s.home), on = useFit((s) => s.on), onKey = on.join();
   const [from, setFrom] = useState<From | null | undefined>();
   useEffect(() => {
     let live = true;
@@ -72,17 +72,21 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
     let live = true;
     setFound(undefined);
     void (async () => {
-      for (let k = 0; k < 3; k++) { // 코스가 안 나오는 동네는 건너뜀
-        const code = pool[(i + k) % pool.length];
-        const course = hasKakao ? await courseIn(code, mode).catch(() => null) : null;
+      // 코스가 안 나오는 동네는 건너뜀. 조건을 골랐으면 열 곳을 다 살펴봄 (세 곳씩 한꺼번에)
+      const max = Math.min(on.length ? 10 : 3, pool.length);
+      for (let k = 0; k < max; k += 3) {
+        const codes = [0, 1, 2].filter((d) => k + d < max).map((d) => pool[(i + k + d) % pool.length]);
+        const got = hasKakao ? await Promise.all(codes.map((c) => courseIn(c, on).catch(() => null))) : [];
         if (!live) return;
-        if (course) { next.current = i + k + 1; return setFound({ code, course }); }
+        const n = got.findIndex(Boolean);
+        if (n >= 0) { next.current = i + k + n + 1; return setFound({ code: codes[n], course: got[n]! }); }
       }
-      next.current = i + 3;
+      next.current = i + max;
       setFound(null);
     })();
     return () => { live = false; };
-  }, [pool, i, mode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pool, i, onKey]);
 
   return (
     <main className="page paper rec-page" aria-label="이번 주말 어디 갈까">
@@ -95,8 +99,7 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
           <div className="card wk wk-wait"><p>갈 수 있는 땅을 다 가 봤어요!<br />단골 땅에 한 번 더 가 볼까요?</p></div>
         ) : found === null ? (
           <div className="card wk wk-wait">
-            <p>{mode ? <>이 근처에서는 맞는 곳을 찾지 못했어요.<br />잘 모르는 곳은 권하지 않을게요.</> : "지금은 코스를 불러오지 못했어요."}</p>
-            <button className="btn" onClick={() => setI(next.current)}>다른 땅 보기</button>
+            {on.length ? <NoFit /> : <><p>지금은 코스를 불러오지 못했어요.</p><button className="btn" onClick={() => setI(next.current)}>다른 땅 보기</button></>}
           </div>
         ) : !found || !from ? (
           <div className="card wk wk-wait" role="status"><img src="./art/pose/run.webp" alt="" width={120} height={120} /><p>안 가 본 땅을 살펴보고 있어요</p></div>
@@ -112,9 +115,9 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
   const [min, setMin] = useState<{ go: number; move: number; about?: boolean } | null>(null);
   useEffect(() => {
     let live = true;
-    review(from.at, stops, true).then(({ legs }) => ({ go: legs[0].s / 60, move: (legs[1].s + legs[2].s) / 60 }))
+    review(from.at, stops, true).then(({ legs }) => ({ go: legs[0].s / 60, move: legs.slice(1).reduce((n, l) => n + l.s, 0) / 60 }))
       // 도로 시간을 못 받으면 직선거리로 어림
-      .catch(() => { const m = (a: Here, b: Here) => (distM(a, b) * 1.3) / 1000; return { go: m(from.at, stops[0]), move: m(stops[0], stops[1]) + m(stops[1], stops[2]), about: true }; })
+      .catch(() => { const m = (a: Here, b: Here) => (distM(a, b) * 1.3) / 1000; return { go: m(from.at, stops[0]), move: stops.slice(1).reduce((n, s, i) => n + m(stops[i], s), 0), about: true }; })
       .then((x) => live && setMin(x));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -142,7 +145,7 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
           </li>
         ))}
       </ol>
-      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요." : "인기 있고 가까운 곳끼리 묶었어요."}{min && ` 세 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}</p>
+      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요." : "인기 있고 가까운 곳끼리 묶었어요."}{min && ` ${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}</p>
       <div className="wk-acts">
         <button className="btn btn-primary" onClick={start}>이 코스로 가자</button>
         <button className="btn" onClick={onNext}>다른 땅 보기</button>

@@ -149,6 +149,9 @@ export async function nearCourses(spots: Rec[]): Promise<Course[]> {
     const f = one("food"), c = one("cafe");
     if (!f || !c) continue;
     const recs: Tagged[] = [{ rec: { ...s, why: undefined }, kind: "spot" }, f, c];
+    // 하고 싶은 것을 여럿 골랐으면, 다른 것 하나를 가까운 데서 더 이어 감 (바다에 갔다가 시장)
+    const mate = s.want && spots.filter((x) => x.want !== s.want && !findPick(used, x.hit) && distM(x.hit, s.hit) < 15000).sort((a, b) => distM(a.hit, s.hit) - distM(b.hit, s.hit))[0];
+    if (mate) recs.push({ rec: { ...mate, why: undefined }, kind: "spot" });
     used.push(...recs.map((x) => ({ hit: x.rec.hit, kind: x.kind, code: "" })));
     out.push({ real: false, recs });
   }
@@ -156,4 +159,4 @@ export async function nearCourses(spots: Rec[]): Promise<Course[]> {
 }
 
 /** "부여" "수원 권선구"처럼 부를 이름 */
-export const callName = (code: string) => (getRegion(code)?.name ?? "").replace(/^(.+?)시(.+구)$/, "$1 $2").replace(/^(.{2,})[시군]$/, "$1");
+export const callName = (code: string) => (getRegion(code)?.name ?? "").replace(/(특별자치|특별|광역)[시도]$/, "").replace(/^(.+?)시(.+구)$/, "$1 $2").replace(/^(.{2,})[시군]$/, "$1");
