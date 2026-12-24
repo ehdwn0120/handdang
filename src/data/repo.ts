@@ -55,7 +55,7 @@ export function computeVisits(trips: TripFull[]): Map<string, Visit> {
 
 export const shadeStep = (n: number) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4);
 
-export type DraftPoi = { name: string; regionCode: string; lat: number | null; lng: number | null; poi: Poi };
+type DraftPoi = { name: string; regionCode: string; lat: number | null; lng: number | null; poi: Poi };
 
 export type DraftPhoto = {
   id: string; // media id (사진 파일은 db.blobs에 같은 id로 이미 들어가 있음)

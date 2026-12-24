@@ -50,12 +50,12 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
           <span style={{ width: 90 }}><Bar got={cq.got} total={cq.total} /></span>
         </button>
       )}
-      <div style={{ display: "flex", gap: 8, margin: "4px 0 10px" }}>
-        <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => go({ edit: "new" })}>
+      <div className="rs-acts">
+        <button className="btn btn-primary" onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
         </button>
         {code.startsWith("KR-") && (
-          <button className="btn" style={{ flex: 1 }} onClick={() => go({ rec: true })}>여기는 어때요?</button>
+          <button className="btn" onClick={() => go({ rec: true })}>갈 곳 추천</button>
         )}
       </div>
       {list.length === 0 ? (

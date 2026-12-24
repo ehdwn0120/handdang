@@ -81,7 +81,7 @@ export const httpsImg = (u?: string) => (u ? u.replace(/^http:/, "https:") : "")
 /** 카카오(다음) 블로그 검색 — 서버 기능 blog를 거침 (REST 키는 서버에만). 같은 검색은 한 번만 */
 export type BlogHit = { title: string; contents: string; url: string; blogname: string; thumbnail: string; datetime?: string };
 const blogCache = new Map<string, Promise<BlogHit[]>>();
-export function blogSearch(query: string): Promise<BlogHit[]> {
+function blogSearch(query: string): Promise<BlogHit[]> {
   if (!blogCache.has(query)) {
     const txt = (h: string) => new DOMParser().parseFromString(h ?? "", "text/html").body.textContent?.trim() ?? "";
     const p = callFn("blog", { query }).then((raw) => (JSON.parse(raw)?.documents ?? []).map((d: Record<string, string>) => ({

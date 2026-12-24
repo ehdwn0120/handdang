@@ -285,7 +285,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   return (
     <main ref={page} className={`page paper rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
       <div className="page-inner">
-        <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈래요?</b><span>{placeLabel(r.code)} ▾</span></button>} />
+        <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈까?</b><span>{placeLabel(r.code)} ▾</span></button>} />
         <Modes />
         {others.length + nearby.length > 0 && (
           <nav className="near" aria-label="옆 동네">
@@ -383,9 +383,9 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : go({ pop: `area:${c}` }));
   const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
   return (
-    <main className={`page paper rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈래요?">
+    <main className={`page paper rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈까?">
       <div className="page-inner">
-        <PageBar title={<div className="rec-title"><b>어디 갈래요?</b>{sido && <span>{sName}</span>}</div>} />
+        <PageBar title={<div className="rec-title"><b>어디 갈까?</b>{sido && <span>{sName}</span>}</div>} />
         {!sido ? (
           <>
             <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>

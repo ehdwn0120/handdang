@@ -1,5 +1,4 @@
 /** 블로그 링크 다듬기: 붙여넣은 글에서 주소만 뽑고, 어디 블로그인지 이름 붙이기 */
-export type BlogRef = { url: string; title: string };
 
 export function parseBlog(text: string): string[] {
   const urls: string[] = [...(text.match(/https?:\/\/[^\s<>"']+/g) ?? [])];

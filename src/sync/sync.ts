@@ -68,7 +68,7 @@ let again = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** 곧 동기화 (짧은 시간에 여러 번 불려도 한 번만) */
-export function scheduleSync(ms = 1200) {
+function scheduleSync(ms = 1200) {
   if (!supabase) return;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => { timer = null; void syncNow(); }, ms);
@@ -445,7 +445,7 @@ function r2Get(key: string) {
 }
 
 /** 이 기기에 없는 사진은 서버에서 잠깐 쓸 수 있는 주소를 받아서 보여 줌 */
-export async function signedUrl(path: string): Promise<string | null> {
+async function signedUrl(path: string): Promise<string | null> {
   if (!supabase) return null;
   const hit = signed.get(path);
   if (hit && hit.exp > Date.now()) return hit.url;
@@ -528,7 +528,7 @@ function resetCursors() {
 const OWNER = "handdang-owner"; // 이 폰에 있는 기록의 주인(user id)
 
 /** 아직 서버에 안 올라간 것 (기록 행 + 사진) */
-export async function unsent(d: DB = db): Promise<number> {
+async function unsent(d: DB = db): Promise<number> {
   const trips = await d.trips.where("dirty").equals(1).count();
   const rest = (await d.places.where("dirty").equals(1).count()) + (await d.media.where("dirty").equals(1).count());
   const marks = await d.marks.where("dirty").equals(1).count();

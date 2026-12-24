@@ -240,7 +240,7 @@
 .fit-off { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
 .fit-off .btn { min-height: 44px; color: var(--ink); }
 
-/* 어디 갈래요: 나란한 버튼 둘, 직접 고르기 */
+/* 어디 갈까: 나란한 버튼 둘, 직접 고르기 */
 .where-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .where-go .btn { min-height: 60px; border-radius: 20px; padding: 0 8px; background: var(--fact-soft); color: var(--fact); font: 400 18px var(--serif); }
 .where-cart { grid-column: 1 / -1; min-height: 44px; border: 0; background: none; color: var(--fact); font-size: 15px; font-weight: 700; }

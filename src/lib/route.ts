@@ -12,7 +12,7 @@ const KAKAO_KEY = import.meta.env.VITE_KAKAO_JS_KEY as string | undefined;
 export const MAX_DETOUR = 20;
 /** 시속 60km면 1km = 1분 */
 const minutes = (m: number) => (m * 1.3) / 1000;
-export const detourMin = (o: Here, s: Here, t: Here) => minutes(distM(o, s) + distM(s, t) - distM(o, t));
+const detourMin = (o: Here, s: Here, t: Here) => minutes(distM(o, s) + distM(s, t) - distM(o, t));
 
 const KINDS: [string, RegExp][] = [
   ["해안도로", /해안|바닷|해변|해수욕/],
@@ -83,7 +83,7 @@ const sum = (ls: Leg[]) => ls.reduce((a, l) => a + l.s, 0) / 60;
 
 /** 이만큼(분) 돌아가면 '빼고 가기', 한 번에 이만큼 달리면 '중간에 들르기'를 권함 */
 const FAR = 30, LONG = 60;
-export type Tip = { kind: "far"; stop: Stop; min: number } | { kind: "rest"; stop: Stop; min: number; from: string; to: string; leg: number };
+type Tip = { kind: "far"; stop: Stop; min: number } | { kind: "rest"; stop: Stop; min: number; from: string; to: string; leg: number };
 export type Review = { order: Stop[]; legs: Leg[]; tips: Tip[] };
 
 /** 동선 검토: 진짜 도로로 가장 빠른 순서 + 조언 최대 2개. fixed면 순서는 그대로 두고 시간만. 도로 시간을 못 받으면 Error */

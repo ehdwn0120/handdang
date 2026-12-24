@@ -65,7 +65,7 @@ export function Goal({ trips }: { trips: TripFull[] }) {
       <img src={q ? posesFor([q])[0] : "./art/pose/c-sleep.webp"} alt="" width={54} height={54} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
-        <small>{q ? month ? `${month}월 퀘스트 · ${q.got}/${q.need} · ${daysLeft()}` : `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
+        <small>{q ? month ? `${q.got}/${q.need} · ${daysLeft()} · ${month}월 퀘스트` : `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
       </span>
     </button>
   );

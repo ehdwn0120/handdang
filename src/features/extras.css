@@ -41,6 +41,8 @@
 .conq-row small { color: var(--ink-2); font-size: 13px; text-align: right; }
 .rs-conq { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin: 0; min-height: 44px; font-size: 13px; color: var(--ink-2); }
 .rs-conq b { color: var(--fact); }
+.rs-acts { display: flex; gap: 8px; margin: 4px 0 10px; }
+.rs-acts .btn { flex: 1; padding: 0 8px; white-space: nowrap; }
 
 .nudge { position: absolute; left: 12px; right: 12px; top: calc(var(--safe-top) + 140px); z-index: 12; max-width: 520px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 22px; }
 .nudge-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }

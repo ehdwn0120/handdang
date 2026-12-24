@@ -92,7 +92,7 @@ function wrapNames(x: CanvasRenderingContext2D, names: string[], width: number, 
   return out;
 }
 
-export async function drawRecap(r: Recap): Promise<Blob> {
+async function drawRecap(r: Recap): Promise<Blob> {
   await Promise.all([F(800, 100), F(700, 40), F(500, 30)].map((f) => document.fonts.load(f, "가0")));
   const photos = (await Promise.all(r.photos.map(thumbBitmap))).filter((b): b is ImageBitmap => !!b);
   const [cv, x] = paper();

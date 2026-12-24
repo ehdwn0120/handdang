@@ -46,7 +46,7 @@ const I = ({ size = 22, children, ...p }: IP) => (
   </svg>
 );
 export const Chevron = (p: IP) => <I size={14} {...p}><path d="m9 18 6-6-6-6" /></I>;
-export const Back = (p: IP) => <I {...p}><path d="m15 18-6-6 6-6" /></I>;
+const Back = (p: IP) => <I {...p}><path d="m15 18-6-6 6-6" /></I>;
 export const Plus = (p: IP) => <I {...p}><path d="M12 5v14M5 12h14" /></I>;
 export const MapIcon = (p: IP) => <I {...p}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></I>;
 export const Flag = (p: IP) => <I {...p}><path d="M5 21V4h14l-3.5 4.5L19 13H5" /></I>;

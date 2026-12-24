@@ -24,7 +24,7 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
         )}
         {plans.length > 0 && (
           <section className="year">
-            <h2 className="serif year-title">다가오는 여행<small>{plans.length}곳</small></h2>
+            <h2 className="serif year-title">다가오는 여행<small>{plans.length}번</small></h2>
             <div className="card" style={{ padding: "2px 14px" }}>
               {plans.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
             </div>

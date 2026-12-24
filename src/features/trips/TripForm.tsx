@@ -95,7 +95,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     if (editId === "new" || editId === "plan") {
       const d = emptyDraft();
       if (editId === "plan") [d.startDate, d.endDate, d.status] = [...nextWeekend(), "draft"];
-      if (initialRegion && getRegion(initialRegion)) d.regionCodes = [initialRegion];
+      if (initialRegion && initialRegion !== "KR" && getRegion(initialRegion)) d.regionCodes = [initialRegion];
       setDraft(d);
       setTagText("");
     } else {

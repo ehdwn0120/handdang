@@ -103,7 +103,7 @@ export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4" | "PK6", a
 /** 이름 견주기용: 빈칸과 끝의 "본점"을 뺌 */
 export const squash = (t: string) => t.replace(/\s*본점$/, "").replace(/\s+/g, "");
 /** 이름 견주기: 괄호·기호까지 뺌 */
-export const plain = (t: string) => squash(t.replace(/[([].*?[)\]]/g, "")).replace(/[^가-힣a-z0-9]/gi, "").toLowerCase();
+const plain = (t: string) => squash(t.replace(/[([].*?[)\]]/g, "")).replace(/[^가-힣a-z0-9]/gi, "").toLowerCase();
 /** 앞에 붙은 지역 이름까지 뺌 ("부여 부소산성" → "부소산성"). where: 주소나 시군구 이름 */
 export function bareName(name: string, where = ""): string {
   let t = plain(name);
