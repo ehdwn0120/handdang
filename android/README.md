@@ -9,3 +9,6 @@
 
 서명 열쇠와 비밀번호는 이 공개 저장소에 넣지 않습니다.
 주소창을 숨기는 확인 파일: `https://ehdwn0120.github.io/.well-known/assetlinks.json` (저장소 `ehdwn0120.github.io`)
+
+## 가족에게 나눠 주기
+설치 화면은 `public/install.html`, 파일은 `public/handdang.apk`. APK를 새로 만들면 이 파일만 바꿔 넣는다. 열쇠는 비공개 저장소 handdang-key에 있다.
