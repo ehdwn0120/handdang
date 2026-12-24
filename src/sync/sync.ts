@@ -121,7 +121,7 @@ function cleanUrl() {
 function dropInvite() { localStorage.removeItem(INVITE); cleanUrl(); }
 
 // ───────── 여러 팀 ─────────
-export type Team = { id: string; team: string; name: string; by: string; members: number; trips: number; news: number };
+export type Team = { id: string; team: string; name: string; by: string; members: number; trips: number; news: number; pic?: string };
 /** 내가 들어간 팀들. 인터넷이 없어도 고를 수 있게 이 폰에 적어 둠 */
 const TEAMS = "handdang-teams";
 const cachedTeams = (): Team[] => { try { return JSON.parse(localStorage.getItem(TEAMS) ?? "[]"); } catch { return []; } };
@@ -293,6 +293,13 @@ export const closeInvites = () => rpc<void>("close_invites");
 export async function setTeamName(name: string) {
   await rpc("set_team_name", { p_name: name });
   useMe.setState((s) => ({ me: s.me && { ...s.me, team: name.trim() } }));
+  void loadTeams().catch(() => {});
+}
+/** 팀 사진: 앱에 있는 그림 이름이나 작게 줄인 내 사진(data:image/…). 팀 모두에게 바뀜 */
+export async function setTeamPic(pic: string) {
+  if (!navigator.onLine) throw new Error("인터넷이 될 때 바꿀 수 있어요");
+  await rpc("set_team_pic", { p_pic: pic });
+  useTeams.setState((s) => ({ teams: s.teams.map((t) => (t.id === famNow() ? { ...t, pic } : t)) }));
   void loadTeams().catch(() => {});
 }
 export type InviteInfo = { ok: boolean; new?: boolean; team?: string; by?: string; lands?: number; mine?: boolean };

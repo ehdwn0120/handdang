@@ -17,18 +17,20 @@ const THUMB = 480;
 
 const isHeic = (f: File) => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
 
+export async function openPhoto(file: File): Promise<ImageBitmap> {
+  const bmp = isHeic(file) ? null : await createImageBitmap(file).catch(() => null);
+  if (bmp) return bmp;
+  // 안드로이드 크롬 등은 HEIC를 못 읽음 → 변환 라이브러리를 그때만 불러옴
+  const { default: heic2any } = await import("heic2any");
+  const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 });
+  return createImageBitmap(Array.isArray(out) ? out[0] : out);
+}
+
 export async function preparePhoto(file: File): Promise<Prepared> {
   const meta = await exifr
     .parse(file, { pick: ["DateTimeOriginal", "CreateDate", "latitude", "longitude", "GPSLatitude", "GPSLongitude"], gps: true })
     .catch(() => null);
-  let bmp: ImageBitmap | null = null;
-  if (!isHeic(file)) bmp = await createImageBitmap(file).catch(() => null);
-  if (!bmp) {
-    // 안드로이드 크롬 등은 HEIC를 못 읽음 → 변환 라이브러리를 그때만 불러옴
-    const { default: heic2any } = await import("heic2any");
-    const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 });
-    bmp = await createImageBitmap(Array.isArray(out) ? out[0] : out);
-  }
+  const bmp = await openPhoto(file);
   const full = await resize(bmp, FULL, 0.82);
   const thumb = await resize(bmp, THUMB, 0.72);
   const width = Math.round(bmp.width * Math.min(1, FULL / Math.max(bmp.width, bmp.height)));

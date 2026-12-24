@@ -8,10 +8,12 @@ import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { back, go, usePop, useRoute } from "../lib/router";
-import { Chevron, Seal } from "../ui/bits";
+import { Chevron, Edit, Seal } from "../ui/bits";
 import { Pane, Row, Seg } from "../ui/Pane";
 import { DeskLinks } from "./Help";
 import { TeamList } from "./Teams";
+import { TeamFace, TeamPicPane } from "./TeamPic";
+import { famNow } from "../data/scope";
 import { VERSION, hasDesk } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
@@ -33,7 +35,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     } catch (x) { setMig((x as Error).message); }
   }
   const me = useMe((s) => s.me);
-  const teams = useTeams((s) => s.teams), many = teams.length > 1;
+  const teams = useTeams((s) => s.teams), many = teams.length > 1, pic = teams.find((t) => t.id === famNow())?.pic;
   const [names, setNames] = useState<{ id: string; name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
   const [name, setName] = useState(author);
@@ -109,7 +111,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         {me?.family_id && (
           <section className="card set-card set-team">
             <div className="team-head">
-              <img src="./art/pose/pair.webp" alt="" width={72} height={72} />
+              {/* pic이 없으면 서버가 아직 준비 안 된 것(team-pic.sql) → 고르는 버튼 숨김 */}
+              {pic == null ? <TeamFace size={72} /> : <button className="team-pic" aria-label="팀 사진 바꾸기" onClick={() => go({ pop: "set-pic" })}><TeamFace pic={pic} size={72} /><i><Edit size={13} /></i></button>}
               <div><h2>{label}</h2><p className="muted">{names.length ? `${names.map((n) => n.name).join(", ")} · ${names.length}명` : "불러오는 중…"}</p></div>
             </div>
             <div className="set-btns">
@@ -148,6 +151,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             </form>
           </Pane>
         )}
+
+        {pop === "set-pic" && pic != null && <TeamPicPane />}
 
         {pop === "set-team" && me?.family_id && (
           <Pane title="팀 관리">

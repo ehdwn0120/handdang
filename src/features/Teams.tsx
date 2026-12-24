@@ -6,6 +6,7 @@ import { famNow } from "../data/scope";
 import { loadTeams, newTeam, switchTeam, teamLabel, unsentIn, useMe, useTeams, type Team } from "../sync/sync";
 import { Chevron } from "../ui/bits";
 import { Pane } from "../ui/Pane";
+import { TeamFace } from "./TeamPic";
 import "./extras.css";
 
 const labelOf = (t: Team) => teamLabel(t.team, t.by);
@@ -50,7 +51,7 @@ export function TeamList({ onSame }: { onSame: () => void }) {
         const on = t.id === famNow();
         return (
           <button key={t.id} className={`team-row${on ? " on" : ""}`} aria-current={on || undefined} disabled={busy} onClick={() => void pick(t)}>
-            <img src={`./art/pose/${POSE[i % POSE.length]}.webp`} alt="" width={56} height={56} />
+            <TeamFace pic={t.pic} fallback={`pose/${POSE[i % POSE.length]}`} size={56} />
             <span><b>{labelOf(t)}</b><small>{t.members}명 · 기록 {t.trips}개{left[t.id] ? ` · 안 올라간 것 ${left[t.id]}개` : ""}</small></span>
             {on ? <em>보는 중</em> : t.news > 0 ? <em className="news">새 기록 {t.news}</em> : <em className="see">지도 보기</em>}
           </button>
