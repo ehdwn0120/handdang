@@ -31,7 +31,7 @@ async function courseIn(code: string, on: Fit[]): Promise<Course | null> {
   const radius = Math.min(20000, Math.max(1500, distM({ lng: r.bbox[0], lat: r.bbox[1] }, { lng: r.bbox[2], lat: r.bbox[3] }) / 2));
   let spots: Rec[] = (await tour("locationBasedList2", { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)), contentTypeId: "12", arrange: "S", numOfRows: "15" }).catch(() => [])).map((t) => fromTour(t, ""));
   if (!spots.length) spots = (await searchKakaoCategory("AT4", at, radius)).map((hit) => ({ hit }));
-  if (on.length) return (await nearCourses(await fitSpots(on, at, radius, spots)))[0] ?? null;
+  if (on.length) return (await nearCourses(await fitSpots(on, code, at, radius, spots)))[0] ?? null;
   const real = await realCourses(await relations(code).catch(() => []), spots).catch(() => []);
   return (real.length ? real : await nearCourses(spots))[0] ?? null;
 }
@@ -93,8 +93,7 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
     <main className="page paper rec-page" aria-label="안 가 본 땅 추천">
       <div className="page-inner">
         <PageBar title="안 가 본 땅 추천" />
-        <DatePick value={dates} onChange={setDates} />
-        <Modes />
+        <div className="when"><DatePick value={dates} onChange={setDates} /><Modes /></div>
         {from === null ? (
           <div className="card wk wk-wait"><p>어디서 출발하는지 알려 주면<br />가까운 땅부터 골라 줄게요.</p><button className="btn" onClick={() => go({ home: true })}>집 정하기</button></div>
         ) : from && !pool.length ? (
@@ -147,7 +146,7 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
           </li>
         ))}
       </ol>
-      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요." : "인기 있고 가까운 곳끼리 묶었어요."}{min && ` ${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}</p>
+      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요. " : ""}{min && `${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}</p>
       <div className="wk-acts">
         <button className="btn btn-primary" onClick={start}>이 코스로 가자</button>
         <button className="btn" onClick={onNext}>다른 땅 보기</button>

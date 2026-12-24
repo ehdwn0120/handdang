@@ -21,8 +21,7 @@ import { fitName, fitSpots, useFit, type Want } from "../lib/fit";
 import CourseRow from "./CourseRow";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
-import { allSgg, firstVisits, sggKey } from "../lib/stats";
-import { Bar } from "./Conquest";
+import { firstVisits, sggKey } from "../lib/stats";
 import { CatSay } from "./Hud";
 import "./recommend.css";
 
@@ -173,7 +172,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     setFit(null);
     if (!mode || !spots || !at) return;
     let live = true;
-    void (hasKakao ? fitSpots(on, at, radius, spots) : Promise.resolve([])).then((xs) => live && setFit(xs));
+    void (hasKakao ? fitSpots(on, code, at, radius, spots) : Promise.resolve([])).then((xs) => live && setFit(xs));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onKey, spots]);
@@ -277,8 +276,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     <main ref={page} className={`page paper rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
       <div className="page-inner">
         <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈래요?</b><span>{placeLabel(r.code)} ▾</span></button>} />
-        <DatePick value={dates} onChange={setDates} />
-        <Modes />
+        <div className="when"><DatePick value={dates} onChange={setDates} /><Modes /></div>
         {others.length + nearby.length > 0 && (
           <nav className="near" aria-label="옆 동네">
             <div className="near-row" key={code}>
@@ -368,29 +366,29 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
   const { picks } = useCart();
   if (pop === "spin") return <Roulette trips={trips} />;
-  if (pop === "weekend" || pop === "dates") return <Weekend trips={trips} />; // dates: 그 화면에서 연 달력
+  if (pop === "weekend" || pop === "dates" || pop === "fit") return <Weekend trips={trips} />; // dates, fit: 그 화면에서 연 달력과 조건
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
-  const landOf = (c: string) => { const set = [...(allSgg().get(c) ?? [])]; return { got: set.filter((k) => fv.has(k)).length, total: set.length }; };
   const pick = (c: string) => go({ region: c }, { replace: over });
   const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : go({ pop: `area:${c}` }));
   const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
   return (
     <main className={`page paper rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈래요?">
       <div className="page-inner">
-        <PageBar title={<div className="rec-title"><b>어디 갈래요?</b><span>{sido ? sName : "대한민국"}</span></div>} />
+        <PageBar title={<div className="rec-title"><b>어디 갈래요?</b>{sido && <span>{sName}</span>}</div>} />
         {!sido ? (
           <>
             <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>
             {!over && (
               <div className="where-go">
-                <button className="btn btn-primary" onClick={() => go({ pop: "weekend" })}>안 가 본 땅 추천받기</button>
-                <button className="btn" onClick={() => go({ pop: "spin" })}>나비 룰렛 돌리기</button>
-                {picks.length > 0 && <button className="btn" onClick={() => go({ pop: "cart" })}>함께 담은 곳&nbsp;<b>{picks.length}</b></button>}
+                <button className="btn" onClick={() => go({ pop: "weekend" })}>추천받기</button>
+                <button className="btn" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
+                {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 담은 곳 {picks.length} ›</button>}
               </div>
             )}
-            <div className="sido-grid">
-              {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)} aria-label={`${shortSido(x.name)}, ${landOf(x.code).total}곳 중 ${landOf(x.code).got}곳`}><Land name={shortSido(x.name)} {...landOf(x.code)} /></button>)}
+            {!over && <h2 className="where-h">직접 고르기</h2>}
+            <div className="sido-grid four">
+              {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)}>{shortSido(x.name)}</button>)}
             </div>
           </>
         ) : (
@@ -407,11 +405,6 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
       {pop === "cart" && <CartSheet code="" trip={new Set(picks.map((p) => p.code))} />}
     </main>
   );
-}
-
-/** 시·도 버튼: 이름 + 칠한 만큼 */
-function Land({ name, got, total }: { name: string; got: number; total: number }) {
-  return <span className="sido-land"><b>{name}</b><Bar got={got} total={total} /><small>{got}/{total}</small></span>;
 }
 
 function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {

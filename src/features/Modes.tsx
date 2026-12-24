@@ -1,23 +1,38 @@
-import { useRef } from "react";
-import { CONDS, FITS, loosen, possible, useFit, WANTS, type Cond, type Want } from "../lib/fit";
+import { useState } from "react";
+import { CONDS, FITS, flip, loosen, possible, useFit, WANTS, type Cond, type Want } from "../lib/fit";
+import { back, usePop } from "../lib/router";
+import { X } from "../ui/bits";
 
-/** 누구와 · 어떤 날 셋과, 옆으로 밀어 고르는 하고 싶은 것. 여러 개를 겹쳐 고름. 다시 누르면 꺼짐 */
+/** 날짜 옆 "조건" 단추. 누르면 아래에서 열한 가지가 펼쳐지고, 여러 개를 겹쳐 고름 */
 export default function Modes() {
-  const { on, toggle } = useFit(), row = useRef<HTMLDivElement>(null);
-  const wants = Object.keys(WANTS) as Want[], picked = wants.filter((w) => on.includes(w));
-  const tail = [on.includes("kid") && "유모차와 나이 제한", on.includes("elder") && "계단과 걷는 거리", "쉬는 날"].filter(Boolean).join(", ");
+  const n = useFit((s) => s.on.length), sheet = usePop("fit");
   return (
     <>
-      <div className="modes" role="group" aria-label="누구와, 어떤 날">
-        {(Object.keys(CONDS) as Cond[]).map((c) => <button key={c} aria-pressed={on.includes(c)} onClick={() => toggle(c)}>{CONDS[c]}</button>)}
-      </div>
-      <div className="wants" role="group" aria-label="하고 싶은 것" ref={row}>
-        {[...picked, ...wants.filter((w) => !picked.includes(w))].map((w) => (
-          <button key={w} aria-pressed={on.includes(w)} disabled={!on.includes(w) && !possible(w, on)} onClick={() => { toggle(w); if (!on.includes(w)) row.current?.scrollTo({ left: 0, behavior: "smooth" }); }}>{WANTS[w]}</button>
-        ))}
-      </div>
-      {on.length > 0 && <p className="modes-note">{on.includes("rain") ? "실내라고 분명한 곳만 골라요." : "종류가 분명한 곳만 골라요."} {tail}은 가기 전에 확인해 주세요.</p>}
+      <button className={`fit-btn${n ? " on" : ""}`} onClick={sheet.open} aria-label={n ? `조건 ${n}개 고름, 바꾸기` : "조건 고르기"}>조건{n > 0 && ` ${n}`}</button>
+      {sheet.on && <Sheet />}
     </>
+  );
+}
+
+function Sheet() {
+  const { on: was, set } = useFit(), [on, setOn] = useState(was);
+  const tail = [on.includes("kid") && "유모차와 나이 제한", on.includes("elder") && "계단과 걷는 거리", "쉬는 날"].filter(Boolean).join(", ");
+  return (
+    <div className="ps-back" onClick={(e) => e.target === e.currentTarget && back()}>
+      <section className="fit" role="dialog" aria-label="조건 고르기">
+        <div className="fit-head"><h2>어떤 여행이에요?</h2><button className="icon-btn" onClick={back} aria-label="닫기"><X /></button></div>
+        <h3>누구와, 어떤 날</h3>
+        <div className="fit-chips">
+          {(Object.keys(CONDS) as Cond[]).map((c) => <button key={c} aria-pressed={on.includes(c)} onClick={() => setOn(flip(on, c))}>{CONDS[c]}</button>)}
+        </div>
+        <h3>하고 싶은 것</h3>
+        <div className="fit-chips">
+          {(Object.keys(WANTS) as Want[]).map((w) => <button key={w} aria-pressed={on.includes(w)} disabled={!on.includes(w) && !possible(w, on)} onClick={() => setOn(flip(on, w))}>{WANTS[w]}</button>)}
+        </div>
+        <p>{tail}은 가기 전에 확인해 주세요.</p>
+        <button className="btn btn-primary" onClick={() => { set(on); back(); }}>이대로 찾기</button>
+      </section>
+    </div>
   );
 }
 
