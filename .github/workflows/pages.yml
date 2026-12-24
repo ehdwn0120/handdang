@@ -24,6 +24,10 @@ jobs:
         env: # 문의 연락처: 저장소 Settings → Variables에서 넣음 (없으면 버튼 숨김)
           VITE_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
           VITE_CONTACT_KAKAO: ${{ vars.CONTACT_KAKAO }}
+          VITE_REVIEW_EMAIL: ${{ vars.REVIEW_EMAIL }} # 스토어 심사용 계정 주소 (비밀번호는 여기 넣지 않음)
+      - run: sed -i "s|%CONTACT_EMAIL%|$MAIL|g" dist/delete.html # 스토어 규칙: 계정 삭제 안내에 문의 주소
+        env:
+          MAIL: ${{ vars.CONTACT_EMAIL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

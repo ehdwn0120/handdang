@@ -40,10 +40,10 @@ export default defineConfig({
         // HEIC 변환기, 시·도 안쪽 입체 지도, 해외 광역 경계·도시 목록은 쓸 때 받아서 보관 (아래 runtimeCaching)
         // 옛 이름의 고양이 그림은 새 그림의 사본. 아직 새로 고치지 않은 옛 화면이 부를 때만 받음 (지우면 그 화면에 엑스박스가 나옴)
         // 설치 화면은 인터넷이 있어야 쓰는 것이라 저장하지 않고 늘 새로 받음
-        globIgnores: ["install.html", "art/pair.webp", "art/pose/{swim,spa,snow,eat,crown,book,mug,jump,lost,flat,flip,run,bags}.webp", "**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "geo/clay/[0-9]*", "flags/**", "guide/**"],
+        globIgnores: ["install.html", "delete.html", "art/pair.webp", "art/pose/{swim,spa,snow,eat,crown,book,mug,jump,lost,flat,flip,run,bags}.webp", "**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "geo/clay/[0-9]*", "flags/**", "guide/**"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "index.html",
-        navigateFallbackDenylist: [/\.(pdf|apk)$/, /install\.html$/],
+        navigateFallbackDenylist: [/\.(pdf|apk)$/, /(install|delete)\.html$/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {

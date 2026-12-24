@@ -2,7 +2,7 @@ import { Invited, useInviteInfo } from "./Team";
 import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
-import { sendCode, verifyCode } from "../sync/auth";
+import { isReview, passwordLogin, sendCode, verifyCode } from "../sync/auth";
 import { installMode, isStandalone, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import "./login.css";
@@ -12,7 +12,7 @@ const LAST = "handdang-last-email";
 
 export default function Login() {
   const [email, setEmail] = useState(() => localStorage.getItem(LAST) ?? "");
-  const [step, setStep] = useState<"email" | "code">("email");
+  const [step, setStep] = useState<"email" | "code" | "password">("email");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -31,6 +31,7 @@ export default function Login() {
   async function send() {
     const e = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(e)) { setErr("이메일 주소를 확인해 주세요."); return; }
+    if (isReview(e)) { setEmail(e); setErr(null); setStep("password"); return; }
     setBusy(true); setErr(null);
     try {
       await sendCode(e);
@@ -46,7 +47,7 @@ export default function Login() {
   async function verify(c = code) {
     if (c.length < 6) return;
     setBusy(true); setErr(null);
-    try { await verifyCode(email, c); }
+    try { await (step === "password" ? passwordLogin : verifyCode)(email, c); }
     catch (x) { setErr((x as Error).message); setBusy(false); }
   }
 
@@ -64,7 +65,7 @@ export default function Login() {
       {sheet.on && (
         <div className="gate-back" onClick={back}>
           <div className="gate-sheet card" role="dialog" aria-label="로그인" onClick={(e) => e.stopPropagation()}>
-            <h2>{step === "email" ? "이메일로 시작해요" : "코드를 넣어 주세요"}</h2>
+            <h2>{step === "email" ? "이메일로 시작해요" : step === "code" ? "코드를 넣어 주세요" : "비밀번호 (Password)"}</h2>
         {step === "email" ? (
           <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <label className="field">
@@ -83,6 +84,16 @@ export default function Login() {
             </label>
             <button className="btn btn-primary" disabled={busy} style={{ width: "100%", marginTop: 14 }}>
               {busy ? "보내는 중…" : "로그인 코드 받기"}
+            </button>
+          </form>
+        ) : step === "password" ? (
+          <form onSubmit={(e) => { e.preventDefault(); void verify(); }}>
+            <label className="field">
+              <span>{email}</span>
+              <input className="input" type="password" autoComplete="current-password" autoFocus value={code} onChange={(e) => setCode(e.target.value)} required />
+            </label>
+            <button className="btn btn-primary" disabled={busy || code.length < 6} style={{ width: "100%", marginTop: 14 }}>
+              {busy ? "확인 중…" : "들어가기 (Sign in)"}
             </button>
           </form>
         ) : (
