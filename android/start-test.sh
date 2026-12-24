@@ -2,6 +2,8 @@
 P=io.github.ehdwn0120.handdang
 adb shell dumpsys package com.android.chrome | grep -m1 versionName
 adb install -r "$1" && adb logcat -c
+# 크롬 첫 인사 화면 건너뛰기
+adb shell "echo '_ --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"; adb shell am set-debug-app --persistent com.android.chrome
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $P/com.google.androidbrowserhelper.trusted.LauncherActivity
 sleep 40
 adb shell dumpsys activity activities | grep -i "ResumedActivity"
