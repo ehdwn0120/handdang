@@ -386,11 +386,9 @@ export default function MapView(p: Props) {
   const labelData = useRef<{ code: string; name: string; at: [number, number] }[]>([]);
   function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
     const deep = datas[datas.length - 1];
-    const isWorld = want.length === 1;
     labelData.current = deep.features
       .map((f) => ({ code: f.properties!.code, name: f.properties!.name, at: clay.current?.names?.[f.properties!.code] ?? ([f.properties!.lx, f.properties!.ly] as [number, number]) }))
       .filter((d) => d.code !== want[want.length - 1].hide);
-    if (isWorld) labelData.current = labelData.current.filter((d) => d.code === "KR" || props.current.visits.has(d.code));
     refreshLabels();
   }
   function refreshLabels() {
