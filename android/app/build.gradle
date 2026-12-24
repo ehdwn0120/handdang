@@ -1,0 +1,16 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "io.github.ehdwn0120.handdang"
+    compileSdk 36
+    defaultConfig {
+        applicationId "io.github.ehdwn0120.handdang" // 바꾸면 다른 앱이 됨
+        minSdk 26
+        targetSdk 36
+        versionCode 1 // 새 APK를 줄 때마다 1씩 올림
+        versionName "1.0"
+    }
+    buildTypes { release { minifyEnabled true } }
+}
+
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.8.0" }

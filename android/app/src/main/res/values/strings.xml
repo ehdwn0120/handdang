@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">한땅한땅</string>
+    <string name="asset_statements">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://ehdwn0120.github.io\"}}]</string>
+    <color name="bar">#FBFDFD</color>
+    <color name="splash">#CFE8F8</color>
+</resources>
