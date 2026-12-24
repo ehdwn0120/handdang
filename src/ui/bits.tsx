@@ -58,6 +58,8 @@ export const Question = (p: IP) => <I {...p}><path d="M8.2 8.6a3.9 3.9 0 0 1 7.6
 export const Search = (p: IP) => <I {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></I>;
 export const Pin = (p: IP) => <I {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></I>;
 export const Check = (p: IP) => <I {...p}><path d="M20 6 9 17l-5-5" /></I>;
+export const Camera = (p: IP) => <I {...p}><path d="M3 8a2 2 0 0 1 2-2h2l2-2.5h6L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><circle cx="12" cy="12.5" r="3.5" /></I>;
+export const Person = (p: IP) => <I {...p}><circle cx="12" cy="8" r="4.5" /><path d="M3.5 21c1-5 4-7 8.5-7s7.5 2 8.5 7" /></I>;
 export const Trash = (p: IP) => <I {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></I>;
 export const Edit = (p: IP) => <I {...p}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></I>;
 export const Layers = (p: IP) => <I {...p}><path d="m12 2 10 5-10 5L2 7Z" /><path d="m2 17 10 5 10-5M2 12l10 5 10-5" /></I>;

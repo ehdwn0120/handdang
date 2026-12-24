@@ -112,7 +112,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           <section className="card set-card set-team">
             <div className="team-head">
               {/* pic이 없으면 서버가 아직 준비 안 된 것(team-pic.sql) → 고르는 버튼 숨김 */}
-              {pic == null ? <TeamFace size={72} /> : <button className="team-pic" aria-label="팀 사진 바꾸기" onClick={() => go({ pop: "set-pic" })}><TeamFace pic={pic} size={72} /><i><Edit size={13} /></i></button>}
+              {pic == null ? <TeamFace size={72} /> : <button className="team-pic" aria-label="팀 사진 바꾸기" onClick={() => go({ pop: "set-pic" })}><TeamFace pic={pic} size={72} /><i><Edit size={14} /></i></button>}
               <div><h2>{label}</h2><p className="muted">{names.length ? `${names.map((n) => n.name).join(", ")} · ${names.length}명` : "불러오는 중…"}</p></div>
             </div>
             <div className="set-btns">
