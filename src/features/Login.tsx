@@ -55,9 +55,9 @@ export default function Login() {
 
   return (
     <main className="gate">
-      {info ? <Invited info={info} /> : <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅" /></h1>}
+      {info ? <Invited info={info} /> : <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅. 우리 가족이 한 땅 한 땅 칠하는 여행 지도" /></h1>}
       <div className="gate-foot">
-        {!info && <p className="gate-sub">{invited ? "가족 지도에 초대받았어요!" : "우리 가족이 한 땅 한 땅 칠하는 여행 지도"}</p>}
+        {!info && invited && <p className="gate-sub">가족 지도에 초대받았어요!</p>}
         <button className="btn btn-primary" onClick={sheet.open}>시작하기</button>
       </div>
       <HelpButton />

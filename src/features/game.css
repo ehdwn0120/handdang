@@ -77,11 +77,12 @@
 @media (max-height: 660px) { .cq { padding-top: calc(var(--safe-top) + 14px); } .cq-stage svg { max-height: 220px; } }
 
 /* 대문 */
-.gate { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#c2def0, #d2edfb 25%, #e8fafd 50%, #e6f5fc); color: #2b4a62; }
-.gate-art { position: absolute; left: 50%; top: 0; height: 100%; width: auto; max-width: none; transform: translateX(-50%); }
-/* 그림보다 넓은 화면: 양옆을 바다색으로 자연스럽게 이음 */
-@media (min-aspect-ratio: 1179/2556) { .gate-art { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); } }
-.gate-sub { text-align: center; font-family: var(--serif); font-size: clamp(15px, 4.6vw, 18px); word-break: keep-all; }
+.gate { --w: min(100vw, 68dvh); position: fixed; inset: 0; overflow: hidden; background: linear-gradient(#c2def0, #d2edfb 25%, #e8fafd 50%, #e6f5fc); color: #2b4a62; }
+.gate:has(.gate-art) { background: linear-gradient(#dcebf5 30%, #f8f5ef 45%, #f8f5ef 60%, #7ea592 85%); }
+/* 그림 1086x2748 중 본 그림은 위에서 300~1748. 본 그림은 어느 폰에서도 잘리지 않고, 남는 자리는 하늘과 풀밭 */
+.gate-art { position: absolute; left: 50%; width: var(--w); max-width: none; transform: translateX(-50%); top: calc(max(var(--safe-top, 0px), (100dvh - var(--w) * 1.333 - 90px) * .32) - var(--w) * .2762); }
+@media (min-aspect-ratio: 68/100) { .gate-art { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); } }
+.gate-sub { padding: 6px 18px; border-radius: 99px; background: #fff; text-align: center; font-family: var(--serif); font-size: clamp(15px, 4.6vw, 18px); word-break: keep-all; }
 .gate-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 22px calc(var(--safe-bottom) + 20px); display: grid; justify-items: center; gap: 10px; }
 .gate-foot .btn { width: 100%; max-width: 420px; min-height: 60px; border-radius: 22px; font-size: 20px; }
 .gate-back { position: absolute; inset: 0; background: rgba(43, 58, 74, .35); display: grid; align-items: end; justify-items: center; animation: fade-in .2s; }
