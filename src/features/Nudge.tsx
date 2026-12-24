@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { ask } from "../lib/Dialog";
 import { deleteTrip, markVisited, type TripFull } from "../data/repo";
+import { isMine } from "../lib/marks";
 import { duePlans, memoryOf } from "../lib/stats";
 import { fmtRange, today } from "../lib/store";
 import { go } from "../lib/router";
@@ -12,7 +13,7 @@ import { useTeamNews } from "./Team";
 import "./extras.css";
 
 const KEY = "handdang-nudge";
-type Seen = { memory?: string; team?: boolean; plans?: Record<string, string> };
+type Seen = { memory?: string; team?: boolean; talk?: number; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
 export default function Nudge({ trips }: { trips: TripFull[] }) {
@@ -50,6 +51,25 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
             <button className="btn btn-sm nudge-no" onClick={async () => { if (await ask({ title: `'${plan.title}' 계획을 지울까요?`, ok: "지우기", danger: true })) void deleteTrip(plan.id); }}>안 갔어요</button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // 다른 가족이 남긴 가장 새 발도장·댓글. 이 카드를 처음 보는 폰은 사흘 안의 것만
+  const since = seen.talk ?? Date.now() - 3 * 864e5;
+  const news = trips.flatMap((trip) => trip.marks.filter((m) => !isMine(m) && m.createdAt > since).map((m) => ({ trip, m }))).sort((a, b) => b.m.createdAt - a.m.createdAt);
+  if (news[0]) {
+    const { trip, m } = news[0], ok = () => save({ ...seen, talk: m.createdAt }), who = m.author || "가족";
+    return (
+      <div className="nudge card" role="region" aria-label="가족 소식">
+        <button className="nudge-open" onClick={() => { ok(); go({ trip: trip.id }); }}>
+          <Cover trip={trip} />
+          <div className="nudge-body">
+            <h4>{m.kind === "say" ? `${who}: ${m.body}` : `${who} 님이 발도장을 찍었어요`}</h4>
+            <p className="nudge-cap">{trip.title}{news.length > 1 && ` · 새 소식 ${news.length}개`}</p>
+          </div>
+        </button>
+        <button className="icon-btn nudge-x" aria-label="소식 닫기" onClick={ok}><X size={18} /></button>
       </div>
     );
   }

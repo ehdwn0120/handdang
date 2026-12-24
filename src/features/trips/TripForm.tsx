@@ -5,6 +5,7 @@ import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPh
 import { PhotoPick, PhotoStrip, Lightbox } from "../photos/Photos";
 import { dayOf } from "../../lib/photo";
 import { fmtRange } from "../../lib/store";
+import { useCart } from "../../lib/cart";
 import { emptyDraft, nextWeekend, today, usePrefs, useDraft, useStamps } from "../../lib/store";
 import DatePick from "../DatePick";
 import { back, go, useRoute } from "../../lib/router";
@@ -240,6 +241,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
     const fresh = [...new Set(allCodes)].filter((c) => !before.has(c));
     if (fresh.length && !isPlan) pushStamp(fresh);
+    // 계획이 된 곳은 함께 담은 목록에서 뺌 (저장 전에 그만두면 그대로 남게 여기서)
+    const { picks, set } = useCart.getState(), left = picks.filter((p) => !draft.pois.some((x) => x.poi.source === p.hit.poi.source && x.poi.id === p.hit.poi.id));
+    if (editId === "plan" && left.length < picks.length) set(left);
     setDraft(null);
     setSaving(false);
     // 장소가 하나면 그 지역의 상위로, 여러 곳이면 공통 상위로 이동해서 칠해진 모습 보여 주기

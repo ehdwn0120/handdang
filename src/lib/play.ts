@@ -1,12 +1,13 @@
 // 놀이 규칙: 땅 잇기와 퀘스트. 전부 여행 기록에서 계산하므로 따로 저장하지 않고, 가족이 같은 것을 봄
 import { useEffect, useState } from "react";
-import type { TripFull } from "../data/repo";
+import { OLD_TAG, type TripFull } from "../data/repo";
 import { getRegion, shortSido } from "../geo/regions";
 import { adjOf, loadAdj } from "./cart";
 import { distM } from "./here";
 import { allSgg, firstVisits, sggKey } from "./stats";
 
 const SGG = /^KR-\d{5}$/;
+const sggOf = (p: TripFull["places"][number]) => p.regionPath.filter((x) => SGG.test(x)).map(sggKey);
 const codes = (s: string) => new Set(s.split(" ").map((c) => sggKey(`KR-${c}`)));
 /** 바다에 닿은 시군구 */
 const COAST = "12110 12130 12150 12190 12740 12750 12770 12780 12790 12810 12820 12830 12850 12860 12870 26110 26140 26170 26290 26350 26500 26380 26440 26200 26710 28125 28155 28185 28200 28275 28710 28720 31140 31170 31200 31710 41220 41591 41273 41390 41570 44200 44270 44210 44825 44800 44180 44770 47111 47113 47130 47770 47930 47940 48125 48129 48220 48240 48310 48820 48840 48850 50110 50130 51150 51170 51210 51230 51820 51830 52130 52210 52790 52800";
@@ -71,7 +72,7 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
     }
   };
   const count = (s: string) => [...codes(s)].filter((k) => keys.has(k)).length;
-  const perTrip = real.map((t) => new Set(t.places.flatMap((p) => p.regionPath.filter((x) => SGG.test(x)).map(sggKey))));
+  const perTrip = real.map((t) => new Set(t.places.flatMap(sggOf)));
   const again = new Map<string, number>();
   for (const s of perTrip) for (const k of s) again.set(k, (again.get(k) ?? 0) + 1);
 
@@ -80,10 +81,11 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
   steps("isle", count(ISLE), [1, 3, 5], (n) => `섬 땅 ${n}곳`);
   steps("land", keys.size, [1, 5, 10, 30, 50, 100, 150, 200], (n) => `우리 땅 ${n}곳`);
   steps("sido", [...allSgg().values()].filter((s) => [...s].some((k) => keys.has(k))).length, [3, 5, 8, 12, 16], (n) => `시·도 ${n}곳 밟아 보기`);
-  steps("trip", Math.max(0, ...perTrip.map((s) => s.size)), [2, 3, 5], (n) => `한 번 여행에 땅 ${n}곳`);
+  steps("trip", Math.max(0, ...perTrip.filter((_, i) => !real[i].tags.includes(OLD_TAG)).map((s) => s.size)), [2, 3, 5], (n) => `한 번 여행에 땅 ${n}곳`);
   steps("again", Math.max(0, ...again.values()), [3, 5, 10], (n) => `단골 땅 만들기 (같은 곳 ${n}번)`, "번");
   steps("season", new Set(real.filter((t) => t.startDate).map((t) => Math.floor((Number(t.startDate!.slice(5, 7)) % 12) / 3))).size, [4], () => "봄·여름·가을·겨울 여행 모으기", "계절");
   more(real, steps);
+  steps("mon", [...new Set(real.map((t) => t.startDate?.slice(0, 7)).filter((m) => !!m))].filter((m) => { const q = monthQuest(real, m!, fv); return q.got >= q.need; }).length, [1, 3, 6, 12], (n) => `이달의 퀘스트 ${n}번`, "번");
   // 해마다 새로 시작하는 퀘스트
   const now = new Date().getFullYear(), years = new Set([now, ...[...fv.values()].filter((d) => !!d).map((d) => Number(d!.slice(0, 4)))]);
   for (const y of years) steps(`y${y}`, [...fv.values()].filter((d) => d?.startsWith(String(y))).length, [1, 3, 5, 10, 20], (n) => `${y}년 새 땅 ${n}곳`);
@@ -94,7 +96,7 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
   const done = list.filter((q) => q.got >= q.need);
   // 조금만 더 하면 되는 것부터. 지난해 퀘스트는 이룰 수 없으니 뺌
   const left = (q: Quest) => q.need - q.got + (q.got ? 0 : 2); // 이미 시작한 것이 먼저
-  const open = list.filter((q) => q.got < q.need && (!/^y\d/.test(q.id) || q.id.startsWith(`y${now}`)))
+  const open = list.filter((q) => q.got < q.need && !q.id.startsWith("mon-") && (!/^y\d/.test(q.id) || q.id.startsWith(`y${now}`)))
     .sort((a, b) => left(a) - left(b) || b.got / b.need - a.got / a.need);
   // 도장의 귀한 정도: 완전 정복, 그다음 높은 단계, 같은 단계면 해외가 먼저
   const rank = (q: Quest) => (q.region ? 100 : done.filter((d) => stampKey(d) === stampKey(q)).length) + (/^w(?!inter)/.test(q.id) ? 0.5 : 0);
@@ -105,7 +107,7 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
 }
 
 /** 퀘스트 종류: 도장 그림과 고양이 동작을 고를 때 */
-export const kindOf = (q: Quest) => q.id.split("-")[0].replace(/^y\d+$/, "year");
+export const kindOf = (q: Quest) => q.id.split("-")[0].replace(/^y\d+$/, "year").replace(/^mon(?=[a-z])(?!th$)/, "");
 const stampKey = (q: Quest) => (q.id.startsWith("all-") ? q.id : q.id.split("-")[0]);
 
 // 장소를 검색해서 고른 기록의 분류 이름으로 셈 (카카오는 끝의 두 단계만 남아 있어서 음식 이름을 직접 봄)
@@ -119,6 +121,43 @@ const SPOT: [string, RegExp, number[], (n: number) => string][] = [
   ["mount", /산$|산봉우리|오름|등산|둘레길|봉$|\bpeak\b/i, [1, 3, 10], (n) => `산과 오름 ${n}곳`],
   ["museum", /박물관|미술관|기념관|전시관|과학관|museum|gallery/i, [1, 3, 5, 10], (n) => `박물관·미술관 ${n}곳`],
 ];
+/** 검색해서 고른 장소의 종류. 카페는 맛집에서 빼고, 이름이 '○○시장 국밥'인 식당은 시장이 아님 */
+function spotKind(p: TripFull["places"][number]) {
+  if (!p.poi || p.poi.source === "city") return undefined;
+  const c = p.poi.category, is = (k: string) => SPOT.find((x) => x[0] === k)![1].test(c) || (!/^(food|cafe)$/.test(k) && c === "" && SPOT.find((x) => x[0] === k)![1].test(p.name));
+  return ["cafe", "food", "market", "spa", "museum", "mount"].find(is);
+}
+
+// 달마다 가족이 함께 깨는 퀘스트 하나 (1월부터). 순위는 매기지 않음
+const MONTH: [kind: string, need: number, title: string, unit?: string][] = [
+  ["land", 1, "처음 가는 땅 1곳 칠하기"], ["spa", 1, "온천이나 찜질방에서 몸 녹이기"], ["market", 1, "시장 1곳 구경하기"], ["land", 1, "봄맞이 새 땅 1곳 칠하기"],
+  ["food", 3, "맛집 3곳 함께 가기"], ["mount", 1, "산이나 오름 1곳 오르기"], ["sea", 1, "바다 있는 땅 1곳 가기"], ["sea", 2, "바다 있는 땅 2곳 가기"],
+  ["museum", 1, "박물관이나 미술관 1곳 가기"], ["mount", 1, "단풍 보러 산 1곳 오르기"], ["cafe", 3, "카페 3곳 함께 가기"], ["photo", 10, "여행 사진 10장 남기기", "장"],
+];
+export type MonthQuest = Quest & { month: number; who: string[] };
+/** 그 달(2026-12)에 떠난 여행으로 셈. who = 보탠 기록을 쓴 사람 */
+export function monthQuest(trips: TripFull[], ym: string, fv = firstVisits(trips)): MonthQuest {
+  const month = Number(ym.slice(5, 7)), [kind, need, title, unit = "곳"] = MONTH[month - 1];
+  const got = new Set<string>(), who = new Set<string>();
+  for (const t of trips) {
+    if (t.status !== "confirmed" || !t.startDate?.startsWith(ym)) continue;
+    const mine = kind === "photo" ? t.media.filter((m) => m.kind === "photo").map((m) => m.id)
+      : kind === "land" ? t.places.flatMap(sggOf).filter((k) => fv.get(k)?.startsWith(ym))
+      : kind === "sea" ? t.places.flatMap(sggOf).filter((k) => coast().has(k))
+      : t.places.filter((p) => spotKind(p) === kind).map((p) => p.name.replace(/\s/g, ""));
+    mine.forEach((x) => got.add(x));
+    if (mine.length && t.author) who.add(t.author);
+  }
+  return { id: `mon${kind}-${need}`, title, got: Math.min(got.size, need), need, unit, month, who: [...who] };
+}
+/** 이달이 며칠 남았는지 */
+export function daysLeft() {
+  const d = new Date(), n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate();
+  return n ? `${n}일 남음` : "오늘까지";
+}
+let shore: Set<string> | null = null;
+const coast = () => (shore ??= codes(COAST));
+
 type Steps = (id: string, got: number, needs: number[], title: (n: number) => string, unit?: string) => void;
 const dayGap = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
@@ -143,12 +182,7 @@ function more(real: TripFull[], steps: Steps) {
 
   const spots = new Map(real.flatMap((t) => t.places).filter((p) => p.poi && p.poi.source !== "city").map((p) => [p.name.replace(/\s/g, ""), p]));
   const num = Object.fromEntries(SPOT.map(([k]) => [k, 0]));
-  for (const p of spots.values()) {
-    const c = p.poi!.category, is = (k: string) => SPOT.find((x) => x[0] === k)![1].test(c) || (!/^(food|cafe)$/.test(k) && c === "" && SPOT.find((x) => x[0] === k)![1].test(p.name));
-    // 카페는 맛집에서 빼고, 이름이 '○○시장 국밥'인 식당은 시장이 아님
-    const kind = ["cafe", "food", "market", "spa", "museum", "mount"].find(is);
-    if (kind) num[kind]++;
-  }
+  for (const p of spots.values()) { const kind = spotKind(p); if (kind) num[kind]++; }
   for (const [k, , needs, title] of SPOT) steps(k, num[k], needs, title);
 
   const dated = real.filter((t) => t.startDate);
@@ -195,7 +229,7 @@ const POSE: Record<string, string> = {
   sea: "n-jump", chain: "pair", isle: "n-belly", land: "roll-c", sido: "hike", trip: "c-walk", again: "boxed", season: "party", year: "pair", all: "party",
   wland: "plane", wcity: "hike", wtrip: "plane", wmany: "tumble", wagain: "boxed", wfar: "crash",
   food: "n-pounce", cafe: "c-roll", market: "tumble", spa: "c-sleep", mount: "hike", museum: "c-sit",
-  day: "n-walk", stay: "c-sleep", winter: "boxed", month: "c-stretch", newyear: "party", photo: "photo", story: "n-sit", family: "pair",
+  day: "n-walk", stay: "c-sleep", winter: "boxed", month: "c-stretch", newyear: "party", photo: "photo", story: "n-sit", family: "pair", mon: "party",
 };
 /** 퀘스트마다 어울리는 고양이 동작. 함께 보이는 것끼리는 겹치지 않게 */
 export function posesFor(qs: Quest[]): string[] {

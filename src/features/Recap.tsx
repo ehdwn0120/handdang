@@ -1,30 +1,20 @@
 // 연말 결산: 그 해 여행을 숫자·처음 간 곳·월별 막대·사진으로. 공유용 이미지는 캔버스로 직접 그림
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { TripFull } from "../data/repo";
 import { db } from "../data/db";
 import { fetchThumb } from "../sync/sync";
 import { recapOf, type Recap } from "../lib/stats";
-import { back, go, usePop } from "../lib/router";
-import { PageBar, X } from "../ui/bits";
+import { go } from "../lib/router";
+import { PageBar } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
 import TripCard from "./trips/TripCard";
+import { F, H, P, paper, rr, toPng, useShare, W } from "./Share";
 import "./extras.css";
 
 export default function RecapPage({ year, trips }: { year: number; trips: TripFull[] }) {
   const r = useMemo(() => recapOf(trips, year), [trips, year]);
-  const [img, setImg] = useState<{ url: string; file: File } | null>(null);
-  const share = usePop("share");
-  useEffect(() => () => { if (img) URL.revokeObjectURL(img.url); }, [img]);
-  const [busy, setBusy] = useState(false);
+  const { make, busy, sheet } = useShare();
   const max = Math.max(1, ...r.months);
-  const make = async () => {
-    setBusy(true);
-    try {
-      const blob = await drawRecap(r);
-      setImg({ url: URL.createObjectURL(blob), file: new File([blob], `handdang-${year}.png`, { type: "image/png" }) });
-      share.open();
-    } finally { setBusy(false); }
-  };
   return (
     <main className="page paper recap-page" aria-label={`${year}년 결산`}>
       <div className="page-inner">
@@ -63,14 +53,14 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
             {r.photos.length > 0 && (
               <div className="recap-photos">{r.photos.map((id) => <div key={id}><PhotoThumb id={id} /></div>)}</div>
             )}
-            <button className="btn btn-primary recap-make" disabled={busy} onClick={make}>{busy ? "만드는 중…" : "이미지로 만들어 공유하기"}</button>
+            <button className="btn btn-primary recap-make" disabled={busy} onClick={() => void make(() => drawRecap(r), `handdang-${year}`, "결산 이미지")}>{busy ? "만드는 중…" : "이미지로 만들어 공유하기"}</button>
             <section className="card recap-sec" style={{ padding: "6px 14px" }}>
               {r.trips.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
             </section>
           </>
         )}
       </div>
-      {share.on && img && <ShareSheet img={img} onClose={back} />}
+      {sheet}
     </main>
   );
 }
@@ -79,39 +69,12 @@ function Tile({ n, unit, label }: { n: number; unit: string; label: string }) {
   return <div className="card recap-tile"><b>{n}<small>{unit}</small></b><span>{label}</span></div>;
 }
 
-function ShareSheet({ img, onClose }: { img: { url: string; file: File }; onClose: () => void }) {
-  const canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [img.file] });
-  const save = () => {
-    const a = document.createElement("a");
-    a.href = img.url;
-    a.download = img.file.name;
-    a.click();
-  };
-  return (
-    <div className="recap-share" role="dialog" aria-label="결산 이미지">
-      <button className="icon-btn recap-close" onClick={onClose} aria-label="닫기"><X /></button>
-      <img src={img.url} alt="결산 이미지" />
-      <div className="recap-share-btns">
-        {canShare && <button className="btn btn-primary" onClick={() => navigator.share({ files: [img.file] }).catch(() => {})}>공유하기</button>}
-        <button className="btn" onClick={save}>사진으로 저장</button>
-      </div>
-    </div>
-  );
-}
-
 // ───────── 공유 이미지 (1080×1350, 인스타·카톡 세로 비율) ─────────
-const W = 1080, H = 1350, P = 72;
 const C = { bg: "#fbfdfd", soft: "#dcf4ec", ink: "#2b3a4a", ink2: "#66707d", blue: "#1d7561" };
-const F = (w: number, px: number) => `${w} ${px}px Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`;
 
 async function thumbBitmap(id: string): Promise<ImageBitmap | null> {
   const b = (await db.blobs.get(id))?.thumb ?? (await fetchThumb(id).catch(() => null));
   return b ? createImageBitmap(b).catch(() => null) : null;
-}
-
-function rr(x: CanvasRenderingContext2D, l: number, t: number, w: number, h: number, r: number) {
-  x.beginPath();
-  x.roundRect(l, t, w, h, r);
 }
 
 /** 글자를 폭에 맞춰 줄바꿈 (최대 줄 수 넘으면 "외 N곳") */
@@ -132,9 +95,7 @@ function wrapNames(x: CanvasRenderingContext2D, names: string[], width: number, 
 export async function drawRecap(r: Recap): Promise<Blob> {
   await Promise.all([F(800, 100), F(700, 40), F(500, 30)].map((f) => document.fonts.load(f, "가0")));
   const photos = (await Promise.all(r.photos.map(thumbBitmap))).filter((b): b is ImageBitmap => !!b);
-  const cv = document.createElement("canvas");
-  cv.width = W; cv.height = H;
-  const x = cv.getContext("2d")!;
+  const [cv, x] = paper();
   const st = getComputedStyle(document.documentElement); // 고른 색 테마로
   C.blue = st.getPropertyValue("--deep").trim(); C.soft = st.getPropertyValue("--mist").trim();
   x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
@@ -200,5 +161,5 @@ export async function drawRecap(r: Recap): Promise<Blob> {
 
   x.fillStyle = C.ink2; x.font = F(500, 24); x.textAlign = "center";
   x.fillText("우리 가족만 보는 여행 지도", W / 2, H - 40);
-  return new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("이미지를 만들지 못했어요"))), "image/png"));
+  return toPng(cv);
 }

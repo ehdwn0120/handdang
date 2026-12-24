@@ -1,12 +1,16 @@
-// 추천에서 담은 곳. 앱을 켜 둔 동안 남아 있고, 이어진 동네끼리 한 여행으로 묶임
+// 추천에서 담은 곳. 가족이 함께 보고(marks 표의 wish), 이어진 동네끼리 한 여행으로 묶임
 import { create } from "zustand";
+import { liveQuery } from "dexie";
+import { db, uid, type Mark } from "../data/db";
 import { getRegion, pathOf } from "../geo/regions";
+import { myId } from "./marks";
 import { distM } from "./here";
 import { samePlace, type PoiHit } from "./poi";
+import { usePrefs } from "./store";
 
 export type Kind = "spot" | "food" | "cafe";
 /** code: 담을 때 보고 있던 동네 */
-export type Pick = { hit: PoiHit; code: string; kind: Kind; img?: string };
+export type Pick = { hit: PoiHit; code: string; kind: Kind; img?: string; id?: string; author?: string; by?: string | null };
 export const keyOf = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
 
 /** 담은 곳 중 이 가게 (관광공사·카카오에서 따로 온 같은 곳도) */
@@ -18,11 +22,44 @@ type CartState = {
   set: (picks: Pick[]) => void;
   link: (a: string, b: string) => void;
 };
-export const useCart = create<CartState>((set) => ({
+export const useCart = create<CartState>((set, get) => ({
   picks: [], links: [],
-  set: (picks) => set((s) => ({ picks, links: picks.length ? s.links : [] })),
+  set: (next) => {
+    const before = get().picks;
+    const picks = next.map((p) => (p.id ? p : { ...p, id: uid(), author: usePrefs.getState().author, by: myId() }));
+    set((s) => ({ picks, links: picks.length ? s.links : [] }));
+    void save(before, picks);
+  },
   link: (a, b) => set((s) => (s.links.some(([x, y]) => (x === a && y === b) || (x === b && y === a)) ? s : { links: [...s.links, [a, b]] })),
 }));
+
+// 화면을 먼저 바꾸고 저장은 뒤에서. 저장이 다 끝나기 전에 온 옛 목록은 무시함
+let saving = 0;
+async function save(before: Pick[], after: Pick[]) {
+  const now = Date.now();
+  saving++;
+  try {
+    await db.transaction("rw", db.marks, async () => {
+      // 둘이 따로 담은 같은 곳도 함께 뺌
+      const gone = new Set(before.filter((p) => !after.some((x) => x.id === p.id)).map((p) => keyOf(p.hit)));
+      if (gone.size) await db.marks.where("kind").equals("wish").filter((m) => !m.deletedAt && !!(m.data as Pick | null)?.hit && gone.has(keyOf((m.data as Pick).hit))).modify({ deletedAt: now, updatedAt: now });
+      for (const [i, p] of after.entries()) if (!before.some((x) => x.id === p.id)) {
+        const old = await db.marks.get(p.id!); // 되돌리기면 있던 것을 되살림
+        await db.marks.put({ id: p.id!, kind: "wish", target: "", body: p.hit.name, data: { hit: p.hit, code: p.code, kind: p.kind, img: p.img }, author: p.author ?? "", createdBy: p.by ?? null, createdAt: old?.createdAt ?? now + i, // 담은 순서대로
+          updatedAt: now, deletedAt: null });
+      }
+    });
+  } finally { if (!--saving) load(await wishes()); }
+}
+const wishes = () => db.marks.where("kind").equals("wish").filter((m) => !m.deletedAt).sortBy("createdAt");
+function load(rows: Mark[]) {
+  if (saving) return;
+  const have = new Map(useCart.getState().picks.map((p) => [p.id, p]));
+  // 있던 것은 같은 객체 그대로 (추천이 담은 곳을 객체로 견줌)
+  const picks = rows.filter((m) => (m.data as Pick | null)?.hit?.poi).filter((m, i, all) => all.findIndex((x) => keyOf((x.data as Pick).hit) === keyOf((m.data as Pick).hit)) === i).map((m) => have.get(m.id) ?? { ...(m.data as Pick), id: m.id, author: m.author, by: m.createdBy });
+  if (picks.length !== have.size || picks.some((p) => !have.has(p.id))) useCart.setState({ picks });
+}
+liveQuery(wishes).subscribe({ next: load, error: (e) => console.warn("cart", e) });
 
 let adj: Record<string, string[]> = {};
 let loading: Promise<void> | null = null;

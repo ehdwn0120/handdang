@@ -12,6 +12,7 @@ import { PageBar, Edit, Pin, Trash } from "../../ui/bits";
 import YouTube from "./YouTube";
 import MiniMap from "./MiniMap";
 import { getRegion } from "../../geo/regions";
+import Talk from "./Talk";
 import { mapLinks } from "../../lib/poi";
 
 export default function TripDetail({ trip, all }: { trip: TripFull | undefined; all: TripFull[] }) {
@@ -61,6 +62,8 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
             }}
           >다녀왔어요 · 지도에 칠하기</button>
         )}
+
+        <Talk trip={trip} />
 
         {videos.length > 0 && (
           <>

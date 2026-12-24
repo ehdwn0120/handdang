@@ -1,26 +1,32 @@
 // 담은 곳 모아보기: 동네별로 보고, ×로 바로 빼고, 실수하면 되돌리기
 import { useEffect, useState } from "react";
+import type { Mark } from "../data/db";
 import { keyOf, useCart, type Pick } from "../lib/cart";
 import { objJosa } from "../lib/josa";
 import type { PoiHit } from "../lib/poi";
 import { back, go } from "../lib/router";
 import { photoFor } from "../lib/tour";
-import { X } from "../ui/bits";
+import { ask } from "../lib/Dialog";
+import { isMine, myId, pawsOf, togglePaw, usePaws } from "../lib/marks";
+import { Paw, X } from "../ui/bits";
 import { placeName } from "./Recommend";
 
 export default function CartSheet({ code, trip }: { code: string; trip: Set<string> }) {
   const { picks, set } = useCart();
+  const paws = usePaws();
   const [undo, setUndo] = useState<{ before: Pick[]; text: string } | null>(null);
   const mine = picks.filter((p) => trip.has(p.code)), rest = picks.filter((p) => !trip.has(p.code));
   const remove = (p: Pick) => { setUndo({ before: picks, text: `${p.hit.name}${objJosa(p.hit.name)} 뺐어요` }); set(picks.filter((x) => x !== p)); };
-  const clear = () => { setUndo({ before: picks, text: "모두 비웠어요" }); set([]); };
+  const clear = async () => {
+    if (picks.some((p) => p.by !== myId()) && !(await ask({ title: "모두 비울까요?", message: "다른 가족이 담은 곳도 함께 비워져요.", ok: "비우기", danger: true }))) return;
+    setUndo({ before: picks, text: "모두 비웠어요" }); set([]); };
 
   const groups = (list: Pick[]) => [...new Set(list.map((p) => p.code))].sort((a, b) => Number(b === code) - Number(a === code)).map((c) => {
     const xs = list.filter((p) => p.code === c);
     return (
       <section key={c} className="cart-sec">
         <button className="cart-place" onClick={() => go({ region: c }, { replace: true })}><b>{placeName(c)}</b><i>{xs.length}</i><span>추천 보기 ›</span></button>
-        <ul>{xs.map((p) => <Row key={keyOf(p.hit)} p={p} onRemove={() => remove(p)} />)}</ul>
+        <ul>{xs.map((p) => <Row key={p.id ?? keyOf(p.hit)} p={p} paws={paws.filter((m) => m.target === p.id)} onRemove={() => remove(p)} />)}</ul>
       </section>
     );
   });
@@ -30,7 +36,7 @@ export default function CartSheet({ code, trip }: { code: string; trip: Set<stri
       <div className="ps cart" role="dialog" aria-modal="true" aria-label="담은 곳">
         <div className="ps-handle" />
         <div className="cart-head">
-          <h2>담은 곳 {mine.length > 0 && <em>{mine.length}</em>}</h2>
+          <h2>함께 담은 곳 {mine.length > 0 && <em>{mine.length}</em>}</h2>
           {picks.length > 0 && <button className="cart-clear" onClick={clear}>모두 비우기</button>}
           <button className="icon-btn" onClick={back} aria-label="닫기"><X /></button>
         </div>
@@ -44,12 +50,13 @@ export default function CartSheet({ code, trip }: { code: string; trip: Set<stri
   );
 }
 
-function Row({ p, onRemove }: { p: Pick; onRemove: () => void }) {
-  const h = p.hit;
+function Row({ p, paws, onRemove }: { p: Pick; paws: Mark[]; onRemove: () => void }) {
+  const h = p.hit, all = pawsOf(paws), on = all.some(isMine);
   return (
     <li>
       <Thumb hit={h} img={p.img} />
-      <span className="cart-name"><b>{h.name}</b><small>{h.poi.category.split(" > ").at(-1) || h.poi.address}</small></span>
+      <span className="cart-name"><b>{h.name}</b><small>{[h.poi.category.split(" > ").at(-1) || h.poi.address, p.author && `${p.author} 담음`].filter(Boolean).join(" · ")}</small></span>
+      <button className="cart-paw" aria-pressed={on} aria-label={`${h.name}, 여기 가자 ${all.length}명${all.length ? `: ${all.map((m) => m.author || "가족").join(", ")}` : ""}`} onClick={() => p.id && void togglePaw(p.id)}><Paw size={18} />{all.length || "가자"}</button>
       <button className="icon-btn" onClick={onRemove} aria-label={`${h.name} 빼기`}><X size={18} /></button>
     </li>
   );

@@ -1,4 +1,5 @@
 import type { TripFull } from "../../data/repo";
+import { pawsOf } from "../../lib/marks";
 import { fmtRange } from "../../lib/store";
 import { go } from "../../lib/router";
 import { ytThumb } from "../../lib/youtube";
@@ -23,6 +24,7 @@ export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }
   const yt = trip.media.filter((m) => m.kind === "youtube").length;
   const bl = trip.media.filter((m) => m.kind === "blog").length;
   const photos = trip.media.filter((m) => m.kind === "photo");
+  const paws = pawsOf(trip.marks).length, says = trip.marks.filter((m) => m.kind === "say").length;
   const places = trip.places.map((p) => p.name).slice(0, 3).join(" · ") + (trip.places.length > 3 ? ` 외 ${trip.places.length - 3}` : "");
   return (
     <button className="trip-card" onClick={() => go({ trip: trip.id })}>
@@ -34,8 +36,8 @@ export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }
           {trip.title} {trip.status === "draft" && <span className="who plan-chip">{dday(trip.startDate)}</span>} {trip.author && <span className="who">{trip.author}</span>}
         </h4>
         <p className="muted">{fmtRange(trip.startDate, trip.endDate)}{places && ` · ${places}`}</p>
-        {(yt > 0 || bl > 0 || photos.length > 0) && (
-          <p className="trip-card-media">{[yt && `▶ 영상 ${yt}`, bl && `블로그 ${bl}`, photos.length && `사진 ${photos.length}`].filter(Boolean).join(" · ")}</p>
+        {(yt > 0 || bl > 0 || photos.length > 0 || trip.marks.length > 0) && (
+          <p className="trip-card-media">{[yt && `▶ 영상 ${yt}`, bl && `블로그 ${bl}`, photos.length && `사진 ${photos.length}`, paws && `발도장 ${paws}`, says && `댓글 ${says}`].filter(Boolean).join(" · ")}</p>
         )}
       </div>
     </button>

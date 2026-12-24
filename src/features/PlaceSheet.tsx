@@ -9,7 +9,7 @@ import type { Rec } from "./Recommend";
 // 관광공사 상세 항목 (종류별)
 const INTRO: Record<string, [string, string][]> = {
   "39": [["firstmenu", "대표 메뉴"], ["treatmenu", "메뉴"], ["opentimefood", "영업시간"], ["restdatefood", "쉬는 날"], ["reservationfood", "예약"], ["parkingfood", "주차"], ["packing", "포장"], ["infocenterfood", "문의"]],
-  "12": [["usetime", "이용 시간"], ["restdate", "쉬는 날"], ["parking", "주차"], ["expguide", "체험"], ["infocenter", "문의"]],
+  "12": [["usetime", "이용 시간"], ["restdate", "쉬는 날"], ["parking", "주차"], ["expguide", "체험"], ["expagerange", "체험 나이"], ["chkbabycarriage", "유모차"], ["infocenter", "문의"]],
   "15": [["eventplace", "장소"], ["playtime", "시간"], ["usetimefestival", "요금"], ["sponsor1", "주최"], ["sponsor1tel", "문의"]],
 };
 

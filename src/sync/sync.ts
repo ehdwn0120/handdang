@@ -16,8 +16,10 @@ import { DRAFT, useDraft, usePrefs } from "../lib/store";
 import { callFn } from "../lib/tour";
 import { noteError } from "../lib/diag";
 
-type TableName = "trips" | "places" | "media";
-const TABLES: TableName[] = ["trips", "places", "media"];
+type TableName = "trips" | "places" | "media" | "marks";
+const TABLES: TableName[] = ["trips", "places", "media", "marks"];
+/** 서버에 marks 표를 아직 안 만들었으면(marks.sql 전) 나머지만 맞춤. 표가 생기면 그때 올라감 */
+const noTable = (t: TableName, e: { code?: string }) => t === "marks" && (e.code === "PGRST205" || e.code === "42P01");
 
 // 앱 필드(camelCase) ↔ 서버 열(snake_case). 열 목록을 고정해 두면 행마다 키가 달라도 안전
 const COLUMNS: Record<TableName, string[]> = {
@@ -27,12 +29,14 @@ const COLUMNS: Record<TableName, string[]> = {
     "id", "tripId", "placeId", "kind", "url", "youtubeId", "startSeconds", "title", "description", "thumbnailUrl", "sort",
     "storagePath", "width", "height", "bytes", "takenAt", "lat", "lng", "updatedAt", "deletedAt",
   ],
+  marks: ["id", "kind", "target", "body", "data", "author", "createdBy", "createdAt", "updatedAt", "deletedAt"],
 };
 const snake = (k: string) => k.replace(/[A-Z]/g, (c) => "_" + c.toLowerCase());
 
 function toRow(table: TableName, obj: any) {
   const r: any = {};
-  for (const k of COLUMNS[table]) r[snake(k)] = obj[k] ?? (k === "memo" || k === "title" || k === "description" || k === "url" || k === "name" || k === "author" ? "" : null);
+  for (const k of COLUMNS[table]) r[snake(k)] = obj[k] ?? (k === "memo" || k === "title" || k === "description" || k === "url" || k === "name" || k === "author" || k === "body" ? "" : null);
+  if (table === "marks") delete r.created_by; // 누가 남겼는지는 서버가 정함
   if (table === "trips") r.tags ??= [];
   return r;
 }
@@ -308,7 +312,7 @@ export const inviteInfo = (code: string) => rpc<InviteInfo>("invite_info", { p_c
 export const teamLabel = (team?: string, by?: string) => (team ? (team.endsWith("팀") ? team : `${team} 팀`) : by ? `${by}네 팀` : "우리 팀");
 
 async function setPending(phase: SyncState["phase"]) {
-  const n = (await Promise.all([db.trips, db.places, db.media].map((t: any) => t.where("dirty").equals(1).count()))).reduce((a, b) => a + b, 0)
+  const n = (await Promise.all([db.trips, db.places, db.media, db.marks].map((t: any) => t.where("dirty").equals(1).count()))).reduce((a, b) => a + b, 0)
     + (await db.blobs.where("uploaded").equals(0).count());
   useSync.setState({ phase, pending: n });
 }
@@ -320,6 +324,7 @@ async function push() {
     for (let i = 0; i < rows.length; i += 200) {
       const chunk = rows.slice(i, i + 200);
       const { error } = await supabase!.from(t).upsert(chunk.map((r) => toRow(t, r)), { onConflict: "id" });
+      if (error && noTable(t, error)) break;
       if (error) throw new Error(`${t} 올리기 실패: ${error.message}`);
       // 올리는 사이 또 고친 행은 dirty 그대로 두기
       await withRemote(async () => {
@@ -341,6 +346,7 @@ async function pull() {
     let since = new Date(new Date(saved).getTime() - 60_000).toISOString();
     for (;;) {
       const { data, error } = await supabase!.from(t).select("*").gte("synced_at", since).order("synced_at").limit(1000);
+      if (error && noTable(t, error)) break;
       if (error) throw new Error(`${t} 받기 실패: ${error.message}`);
       if (!data?.length) break;
       await withRemote(async () => {
@@ -491,8 +497,10 @@ export function startSync() {
   if (say) { sessionStorage.removeItem(SAY); toast(say); }
   setLocalWriteListener(() => scheduleSync());
   channel = supabase.channel("handdang-changes");
-  for (const t of TABLES) channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => scheduleSync(500));
+  for (const t of TABLES) if (t !== "marks") channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => scheduleSync(500));
   channel.subscribe();
+  // 따로 구독: marks 표가 아직 없어도 위의 알림은 그대로 오게
+  supabase.channel("handdang-marks").on("postgres_changes", { event: "*", schema: "public", table: "marks" }, () => scheduleSync(500)).subscribe();
   document.addEventListener("visibilitychange", onFocus);
   window.addEventListener("online", onOnline);
   window.addEventListener("offline", () => useSync.setState({ phase: "offline" }));
@@ -503,7 +511,7 @@ export function startSync() {
 export function stopSync() {
   useMe.setState({ me: null });
   setLocalWriteListener(null);
-  if (channel) { void supabase?.removeChannel(channel); channel = null; }
+  if (channel) { void supabase?.removeAllChannels(); channel = null; }
   document.removeEventListener("visibilitychange", onFocus);
   window.removeEventListener("online", onOnline);
   if (interval) clearInterval(interval);
@@ -522,9 +530,10 @@ const OWNER = "handdang-owner"; // 이 폰에 있는 기록의 주인(user id)
 export async function unsent(d: DB = db): Promise<number> {
   const trips = await d.trips.where("dirty").equals(1).count();
   const rest = (await d.places.where("dirty").equals(1).count()) + (await d.media.where("dirty").equals(1).count());
+  const marks = await d.marks.where("dirty").equals(1).count();
   let photos = 0;
   for (const b of await d.blobs.where("uploaded").equals(0).toArray()) { const m = await d.media.get(b.id); if (m && !m.deletedAt) photos++; }
-  return Math.max(trips, rest ? 1 : 0) + photos;
+  return Math.max(trips, rest ? 1 : 0) + marks + photos;
 }
 
 /** 이 폰의 모든 팀에서 아직 안 올라간 것 */
@@ -537,12 +546,12 @@ const otherDBs = async () => (await Dexie.getDatabaseNames()).filter((n) => /^ha
 
 /** 이 폰에 저장된 지금 팀 기록·사진을 비움 */
 async function clearLocal() {
-  await Promise.all([db.trips.clear(), db.places.clear(), db.media.clear(), db.blobs.clear()]);
+  await Promise.all([db.trips.clear(), db.places.clear(), db.media.clear(), db.blobs.clear(), db.marks.clear()]);
   resetCursors();
   signed.clear();
   if (!SCOPE) localStorage.removeItem(BASE);
   usePrefs.setState({ author: "" });
-  useCart.getState().set([]);
+  useCart.setState({ picks: [], links: [] });
 }
 /** 이 폰에 저장된 모든 팀의 기록·사진·이름·집 위치를 비움 (화면 설정은 그대로). 부른 쪽에서 앱을 새로 열어야 함 */
 export async function clearAll() {

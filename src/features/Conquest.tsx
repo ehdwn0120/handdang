@@ -4,8 +4,11 @@ import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { go, useRoute } from "../lib/router";
-import { chainOf, keyRegion, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
-import { usePrefs } from "../lib/store";
+import { chainOf, daysLeft, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
+import { today, usePrefs } from "../lib/store";
+import { useMe } from "../sync/sync";
+import { drawCert, drawLand } from "./brag";
+import { useShare } from "./Share";
 import { Pane, Row, Seg } from "../ui/Pane";
 import { CATS, catNow, catSrc } from "../lib/cats";
 import { StampArt } from "../ui/StampArt";
@@ -26,6 +29,9 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
   const total = totalSgg();
   const adj = useAdj();
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
+  const mq = useMemo(() => monthQuest(trips, today().slice(0, 7)), [trips]);
+  const team = useMe((s) => s.me?.team) || "우리 가족";
+  const share = useShare();
   const pop = useRoute().pop;
   const { title, setTitle, cat: picked } = usePrefs(), cat = catNow(picked);
   const open = q.open.slice(0, 3), poses = posesFor(open);
@@ -41,6 +47,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
           <p className="conq-big"><b>{landPct(got)}</b>%</p>
           <Bar got={got} total={total} />
           <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳</p>
+          {got > 0 && <button className="btn conq-brag" disabled={share.busy} onClick={() => void share.make(() => drawLand(trips, team), "handdang-우리땅", "우리 땅 지도 이미지")}>{share.busy ? "만드는 중…" : "우리 땅 자랑하기"}</button>}
           <div className="legend conq-legend" aria-label="지도 색 설명">
             <span>많이 갈수록 진해요</span>
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}
@@ -53,6 +60,15 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
             {abroad.length > 8 && !all && <button className="btn flags-all" onClick={() => setAll(true)}>모두 보기</button>}
           </section>
         )}
+        <section className="card play-card month-card" aria-label="이달의 퀘스트">
+          <h2 className="month-h">{mq.month}월의 가족 퀘스트<small>{mq.got < mq.need ? daysLeft() : "성공!"}</small></h2>
+          <div className="quest">
+            <img src={posesFor([mq])[0]} alt="" width={76} height={76} />
+            <b>{mq.title}</b><small>{mq.got}/{mq.need}</small>
+            <Bar got={mq.got} total={mq.need} />
+          </div>
+          <p className="muted month-who">{mq.got >= mq.need ? "다 같이 해냈어요! 도장을 받았어요." : mq.who.length ? `${mq.who.join(", ")} 님이 보탰어요` : "가족 누가 해도 함께 채워져요"}</p>
+        </section>
         <section className="card play-card">
           <h2>퀘스트</h2>
           {open.map((x, i) => (
@@ -65,6 +81,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
         </section>
         <section className="card set-card">
           <Row label="지역별 정복" value={stats.sido ? `시·도 ${stats.sido}곳 시작` : "아직 없어요"} onClick={() => go({ pop: "land-area" })} />
+          <Row label="예전에 다녀온 곳" value="한꺼번에 칠하기" onClick={() => go({ pop: "old" })} />
           <Row label="모은 도장" value={`${q.best.length}개`} onClick={() => go({ pop: "land-stamp" })} />
           <Row label="칭호" value={now?.name ?? "아직 없어요"} onClick={() => go({ pop: "land-title" })} />
           {adj && <Row label="땅 잇기" value={chain.lands.length > 1 ? `${chain.lands.length}곳 연결` : "아직 없어요"} onClick={() => go({ pop: "land-chain" })} />}
@@ -74,11 +91,14 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
         {pop === "land-area" && (
           <Pane title="지역별 정복">
             {rows.map((r) => (
-              <button key={r.code} className="conq-row" onClick={() => go({ tab: "map", region: r.code })}>
-                <span>{shortSido(r.name)}</span>
-                <Bar got={r.got} total={r.total} />
-                <small>{r.total && r.got === r.total ? <b>완전 정복!</b> : `${r.got}/${r.total}`}</small>
-              </button>
+              <div key={r.code} className="conq-line">
+                <button className="conq-row" onClick={() => go({ tab: "map", region: r.code })}>
+                  <span>{shortSido(r.name)}</span>
+                  <Bar got={r.got} total={r.total} />
+                  <small>{`${r.got}/${r.total}`}</small>
+                </button>
+                {r.total > 0 && r.got === r.total && <button className="conq-cert" disabled={share.busy} aria-label={`${shortSido(r.name)} 완전 정복 증명서`} onClick={() => void share.make(() => drawCert(r.code, trips, team), `handdang-${shortSido(r.name)}`, `${shortSido(r.name)} 완전 정복 증명서`)}>증명서</button>}
+              </div>
             ))}
           </Pane>
         )}
@@ -110,6 +130,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
             {chain.next && <button className="btn chain-next" onClick={() => go({ tab: "map", region: keyRegion(chain.next!.key) })}><span><b>{sggName(chain.next.key)}</b>에 가면 땅 {chain.next.size}곳이 이어져요</span></button>}
           </Pane>
         )}
+        {share.sheet}
       </div>
     </main>
   );

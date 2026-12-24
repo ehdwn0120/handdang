@@ -55,3 +55,19 @@
 .blog-ico { flex: none; width: 32px; height: 32px; border-radius: 9px; background: #03c75a; color: #fff; font-weight: 900; font-size: 16px; display: grid; place-items: center; }
 .blog-row { display: grid; grid-template-columns: 32px 1fr 44px; gap: 8px; align-items: center; }
 .plan-chip { background: var(--fact-soft); color: var(--fact); }
+
+/* 발도장과 한 줄 댓글 */
+.talk { margin-top: 18px; padding: 14px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); display: grid; gap: 10px; }
+.talk-paw { display: flex; align-items: center; gap: 12px; }
+.talk-paw > span { min-width: 0; font-size: 14px; color: var(--ink-2); line-height: 1.4; word-break: keep-all; }
+.paw-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 99px; background: var(--fact-soft); color: var(--fact); font: 400 16px var(--serif); }
+.paw-btn[aria-pressed="true"] { background: var(--deep); color: #fff; }
+.paw-btn:active svg { transform: scale(1.25) rotate(-12deg); }
+.talk ul { list-style: none; margin: 0; padding: 0; }
+.talk li { display: flex; align-items: center; gap: 4px; min-height: 40px; border-top: 1px solid var(--line); }
+.talk li p { flex: 1; min-width: 0; padding: 8px 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.talk li b { margin-right: 8px; color: var(--fact); }
+.talk li .icon-btn { flex: none; margin-right: -10px; color: var(--ink-2); }
+.talk form { display: flex; gap: 8px; }
+.talk form .input { flex: 1; min-width: 0; }
+.talk form .btn { flex: none; }

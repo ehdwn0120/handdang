@@ -6,7 +6,7 @@ import { distM } from "../lib/here";
 import { go } from "../lib/router";
 import { firstVisits, sggKey } from "../lib/stats";
 import { usePrefs } from "../lib/store";
-import { loadClay, tint } from "../map/clay";
+import { drawClay, loadClay, tint } from "../map/clay";
 import { PageBar } from "../ui/bits";
 import { CatSay } from "./Hud";
 import "./game.css";
@@ -45,15 +45,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
     const c = await loadClay(key), to = canvas.current;
     if (!c || !to || !alive.current) return null;
     tint(c, (code) => (code === lit ? css("--pick-line") : seen(code) ? css("--v1") : css("--map-land")), css("--clay-base"));
-    // 그림 둘레의 빈 바다는 잘라서 크게
-    const w = c.art.width, h = c.art.height;
-    let l = w, t = h, r = 0, b = 0;
-    for (let y = 0; y < h; y += 3) for (let i = 0; i < w; i += 3) if (c.ids[(y * w + i) * 4]) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, y); b = Math.max(b, y); }
-    const m = 24, W = r - l + m * 2, H = b - t + m * 2;
-    if (to.width !== W || to.height !== H) { to.width = W; to.height = H; }
-    const x = to.getContext("2d")!;
-    x.clearRect(0, 0, to.width, to.height);
-    x.drawImage(c.canvas, m - l, m - t);
+    drawClay(c, to);
     return c.codes;
   };
   useEffect(() => { if (state === "idle") void draw("KR", null); }, [state, been]);

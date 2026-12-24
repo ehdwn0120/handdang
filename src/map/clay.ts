@@ -1,5 +1,5 @@
 // 입체 점토 지도: 색 없는 3D 그림(art/map.py로 만듦)에 다녀온 만큼 색을 입혀 지도 위에 덮음
-type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray };
+export type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray };
 const cache = new Map<string, Promise<Clay | null>>();
 
 /** 이 지역의 점토 지도. 없거나 못 불러오면 null (그러면 평면 지도 그대로) */
@@ -72,4 +72,22 @@ export function clayAt(c: Clay, lng: number, lat: number): string | null {
   const x = Math.floor(((lng - w) / (e - w)) * c.art.width), y = Math.floor(((merc(n) - merc(lat)) / (merc(n) - merc(s))) * c.art.height);
   if (x < 0 || y < 0 || x >= c.art.width || y >= c.art.height) return null;
   return c.codes[c.ids[(y * c.art.width + x) * 4] - 1] ?? null;
+}
+
+/** 누른 화면 좌표 → 지역 */
+export type ClayHit = (px: number, py: number) => string | null;
+/** 둘레의 빈 바다를 잘라 이 캔버스에 크게 그림 (룰렛, 예전에 다녀온 곳) */
+export function drawClay(c: Clay, to: HTMLCanvasElement): ClayHit {
+  const w = c.art.width, h = c.art.height;
+  let l = w, t = h, r = 0, b = 0;
+  for (let y = 0; y < h; y += 3) for (let i = 0; i < w; i += 3) if (c.ids[(y * w + i) * 4]) { l = Math.min(l, i); r = Math.max(r, i); t = Math.min(t, y); b = Math.max(b, y); }
+  const m = 24, W = r - l + m * 2, H = b - t + m * 2;
+  if (to.width !== W || to.height !== H) { to.width = W; to.height = H; }
+  const x = to.getContext("2d")!;
+  x.clearRect(0, 0, W, H);
+  x.drawImage(c.canvas, m - l, m - t);
+  return (px, py) => {
+    const q = to.getBoundingClientRect(), i = Math.floor(((px - q.left) / q.width) * W) + l - m, y = Math.floor(((py - q.top) / q.height) * H) + t - m;
+    return i < 0 || y < 0 || i >= w || y >= h ? null : c.codes[c.ids[(y * w + i) * 4] - 1] ?? null;
+  };
 }

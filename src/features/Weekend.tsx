@@ -1,0 +1,152 @@
+// 이번 주말 어디 갈까: 안 가 본 가까운 땅 하나와 하루 코스를 한 장으로
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { TripFull } from "../data/repo";
+import { childLayerUrl, childrenOf, getRegion, shortSido } from "../geo/regions";
+import { findPick, useCart } from "../lib/cart";
+import { callName, nearCourses, realCourses, relations, type Course } from "../lib/course";
+import { fitSpots, useMode, type Mode } from "../lib/fit";
+import { distM, fmtDist, getHere, type Here } from "../lib/here";
+import { hasKakao, nick, searchKakaoCategory } from "../lib/poi";
+import { fmtMin, review } from "../lib/route";
+import { go } from "../lib/router";
+import { firstVisits, sggKey } from "../lib/stats";
+import { nextWeekend, usePrefs } from "../lib/store";
+import { tour } from "../lib/tour";
+import { PageBar } from "../ui/bits";
+import { useShape } from "../ui/RegionShape";
+import { Thumb } from "./CartSheet";
+import Modes from "./Modes";
+import { fromTour, type Rec } from "./Recommend";
+import "./recommend.css";
+
+const FAR_ISLE = /^KR-(28720|47940)$/; // 배로만 가는 섬(옹진·울릉)
+const jeju = (p: Here) => p.lat < 33.7;
+type From = { at: Here; name: string };
+type Found = { code: string; course: Course };
+
+/** 이 동네의 하루 코스 하나. 없으면 null */
+async function courseIn(code: string, mode: Mode | null): Promise<Course | null> {
+  const r = getRegion(code)!, at = { lng: r.center[0], lat: r.center[1] };
+  const radius = Math.min(20000, Math.max(1500, distM({ lng: r.bbox[0], lat: r.bbox[1] }, { lng: r.bbox[2], lat: r.bbox[3] }) / 2));
+  let spots: Rec[] = (await tour("locationBasedList2", { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)), contentTypeId: "12", arrange: "S", numOfRows: "15" }).catch(() => [])).map((t) => fromTour(t, ""));
+  if (!spots.length) spots = (await searchKakaoCategory("AT4", at, radius)).map((hit) => ({ hit }));
+  if (mode) return (await nearCourses(await fitSpots(mode, at, radius, spots)))[0] ?? null;
+  const real = await realCourses(await relations(code).catch(() => []), spots).catch(() => []);
+  return (real.length ? real : await nearCourses(spots))[0] ?? null;
+}
+
+export default function Weekend({ trips }: { trips: TripFull[] }) {
+  const home = usePrefs((s) => s.home), mode = useMode((s) => s.mode);
+  const [from, setFrom] = useState<From | null | undefined>();
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      if (home) return { at: home, name: "집" };
+      const h = await getHere();
+      if (h) return { at: h, name: "여기" };
+      const last = trips.filter((t) => t.status === "confirmed").sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""))
+        .flatMap((t) => t.places).map((p) => getRegion(p.regionCode)).find((r) => r && r.level > 1 && r.code.startsWith("KR"));
+      return last ? { at: { lng: last.center[0], lat: last.center[1] }, name: `지난번 간 ${callName(last.code)}` } : null;
+    })().then((f) => live && setFrom(f));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [home]);
+
+  const dates = useMemo(nextWeekend, []);
+  // 안 가 본 가까운 땅 열 곳. 시작하는 곳은 주말마다 달라짐
+  const pool = useMemo(() => {
+    if (!from) return [];
+    const fv = firstVisits(trips);
+    const near = childrenOf("KR").flatMap((s) => childrenOf(s.code)).filter((r) => childLayerUrl(r.code) && !FAR_ISLE.test(r.code) && !fv.has(sggKey(r.code)))
+      .map((r) => ({ code: r.code, at: { lng: r.center[0], lat: r.center[1] } })).filter((x) => jeju(x.at) === jeju(from.at))
+      .sort((a, b) => distM(from.at, a.at) - distM(from.at, b.at)).slice(0, 10);
+    const n = Math.floor(Date.parse(dates[0]) / 6048e5) % (near.length || 1);
+    return [...near.slice(n), ...near.slice(0, n)].map((x) => x.code);
+  }, [from, trips, dates]);
+
+  const [i, setI] = useState(0);
+  const [found, setFound] = useState<Found | null | undefined>(); // undefined: 찾는 중, null: 못 찾음
+  const next = useRef(0);
+  useEffect(() => {
+    if (!pool.length) return;
+    let live = true;
+    setFound(undefined);
+    void (async () => {
+      for (let k = 0; k < 3; k++) { // 코스가 안 나오는 동네는 건너뜀
+        const code = pool[(i + k) % pool.length];
+        const course = hasKakao ? await courseIn(code, mode).catch(() => null) : null;
+        if (!live) return;
+        if (course) { next.current = i + k + 1; return setFound({ code, course }); }
+      }
+      next.current = i + 3;
+      setFound(null);
+    })();
+    return () => { live = false; };
+  }, [pool, i, mode]);
+
+  return (
+    <main className="page paper rec-page" aria-label="이번 주말 어디 갈까">
+      <div className="page-inner">
+        <PageBar title={<div className="rec-title"><b>이번 주말 어디 갈까</b><span>{dates.map((d) => `${Number(d.slice(5, 7))}.${Number(d.slice(8))}`).join(" – ")}</span></div>} />
+        <Modes />
+        {from === null ? (
+          <div className="card wk wk-wait"><p>어디서 출발하는지 알려 주면<br />가까운 땅부터 골라 줄게요.</p><button className="btn" onClick={() => go({ home: true })}>집 정하기</button></div>
+        ) : from && !pool.length ? (
+          <div className="card wk wk-wait"><p>갈 수 있는 땅을 다 가 봤어요!<br />단골 땅에 한 번 더 가 볼까요?</p></div>
+        ) : found === null ? (
+          <div className="card wk wk-wait">
+            <p>{mode ? <>이 근처에서는 맞는 곳을 찾지 못했어요.<br />잘 모르는 곳은 권하지 않을게요.</> : "지금은 코스를 불러오지 못했어요."}</p>
+            <button className="btn" onClick={() => setI(next.current)}>다른 땅 보기</button>
+          </div>
+        ) : !found || !from ? (
+          <div className="card wk wk-wait" role="status"><img src="./art/pose/run.webp" alt="" width={120} height={120} /><p>안 가 본 땅을 살펴보고 있어요</p></div>
+        ) : <Plan key={found.code + found.course.recs[0].rec.hit.poi.id} found={found} from={from} onNext={() => setI(next.current)} />}
+      </div>
+    </main>
+  );
+}
+
+function Plan({ found: { code, course }, from, onNext }: { found: Found; from: From; onNext: () => void }) {
+  const shape = useShape(code), r = getRegion(code)!;
+  const stops = course.recs.map(({ rec: { hit: h } }) => ({ name: h.name, lat: h.lat, lng: h.lng }));
+  const [min, setMin] = useState<{ go: number; move: number; about?: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    review(from.at, stops, true).then(({ legs }) => ({ go: legs[0].s / 60, move: (legs[1].s + legs[2].s) / 60 }))
+      // 도로 시간을 못 받으면 직선거리로 어림
+      .catch(() => { const m = (a: Here, b: Here) => (distM(a, b) * 1.3) / 1000; return { go: m(from.at, stops[0]), move: m(stops[0], stops[1]) + m(stops[1], stops[2]), about: true }; })
+      .then((x) => live && setMin(x));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const start = () => {
+    const { picks, set } = useCart.getState();
+    set([...picks, ...course.recs.filter((x) => !findPick(picks, x.rec.hit)).map((x) => ({ hit: x.rec.hit, img: x.rec.img, kind: x.kind, code }))]);
+    go({ region: code, rec: true, pop: null }, { replace: true });
+  };
+  return (
+    <article className="card wk" aria-label={`${r.name} 하루 코스`}>
+      <div className="wk-head">
+        {shape && <svg viewBox="-12 -12 324 324" aria-hidden="true"><path d={shape} /></svg>}
+        <div>
+          <small>처음 가는 땅</small>
+          <h2>{callName(code)}</h2>
+          <p>{shortSido(getRegion(r.parent)?.name ?? "")}{min && ` · ${from.name}에서 차로 ${min.about ? "약 " : ""}${fmtMin(min.go)}`}</p>
+        </div>
+      </div>
+      <ol>
+        {course.recs.map((x, i) => (
+          <li key={x.rec.hit.poi.id}>
+            <Thumb hit={x.rec.hit} img={x.rec.img} />
+            <span className="cart-name"><b>{nick(x.rec.hit.name)}</b><small>{{ spot: "명소", food: "식당", cafe: "카페" }[x.kind]}{i > 0 && ` · 앞 장소에서 ${fmtDist(distM(course.recs[i - 1].rec.hit, x.rec.hit))}`}</small></span>
+          </li>
+        ))}
+      </ol>
+      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요." : "인기 있고 가까운 곳끼리 묶었어요."}{min && ` 세 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}</p>
+      <div className="wk-acts">
+        <button className="btn btn-primary" onClick={start}>이 코스로 가자</button>
+        <button className="btn" onClick={onNext}>다른 땅 보기</button>
+      </div>
+    </article>
+  );
+}

@@ -1,21 +1,22 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, uid, type Media, type Place, type Poi, type Trip } from "./db";
+import { db, uid, type Mark, type Media, type Place, type Poi, type Trip } from "./db";
 import { placePath, getRegion, childLayerUrl } from "../geo/regions";
 import { locate } from "../geo/locate";
 
-export type TripFull = Trip & { places: Place[]; media: Media[] };
+export type TripFull = Trip & { places: Place[]; media: Media[]; marks: Mark[] };
 
 /** 삭제되지 않은 모든 여행 + 장소 + 미디어 (두 사람 기록 규모에선 통째로 읽어도 충분히 빠름) */
 export function useAllTrips(): TripFull[] | undefined {
   return useLiveQuery(async () => {
-    const [trips, places, media] = await Promise.all([db.trips.toArray(), db.places.toArray(), db.media.toArray()]);
+    const [trips, places, media, marks] = await Promise.all([db.trips.toArray(), db.places.toArray(), db.media.toArray(), db.marks.where("kind").anyOf("paw", "say").toArray()]);
     // 제주 구역이 생기기 전에 쓴 기록도 구역에 들어가게, 저장된 경로 대신 지금 경로로 읽음
     for (const p of places) if (/^KR-50\d{8}$/.test(p.regionCode)) p.regionPath = placePath(p.regionCode);
     const pBy = group(places.filter((p) => !p.deletedAt), (p) => p.tripId);
     const mBy = group(media.filter((m) => !m.deletedAt && m.tripId), (m) => m.tripId!);
+    const kBy = group(marks.filter((k) => !k.deletedAt), (k) => k.target);
     return trips
       .filter((t) => !t.deletedAt)
-      .map((t) => ({ ...t, places: pBy[t.id] ?? [], media: (mBy[t.id] ?? []).sort((a, b) => a.sort - b.sort) }))
+      .map((t) => ({ ...t, places: pBy[t.id] ?? [], media: (mBy[t.id] ?? []).sort((a, b) => a.sort - b.sort), marks: kBy[t.id] ?? [] }))
       .sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? "") || b.createdAt - a.createdAt);
   });
 }
@@ -197,10 +198,28 @@ export async function markVisited(id: string) {
 
 export async function deleteTrip(id: string) {
   const now = Date.now();
-  await db.transaction("rw", db.trips, db.places, db.media, async () => {
+  await db.transaction("rw", db.trips, db.places, db.media, db.marks, async () => {
     await db.trips.update(id, { deletedAt: now, updatedAt: now });
     await db.places.where("tripId").equals(id).modify({ deletedAt: now, updatedAt: now });
     await db.media.where("tripId").equals(id).modify({ deletedAt: now, updatedAt: now });
+    await db.marks.where("target").equals(id).modify({ deletedAt: now, updatedAt: now });
+  });
+}
+
+/** 예전에 다녀온 곳을 한꺼번에 칠한 기록. 날짜를 모르는 곳을 이 하나에 모음 */
+export const OLD_TAG = "예전에 다녀온 곳";
+export const oldTrip = (trips: TripFull[]) => trips.find((t) => t.tags.includes(OLD_TAG) && !t.startDate && t.status === "confirmed");
+/** 예전에 다녀온 곳을 codes로 맞춤 (사진·메모·가게는 그대로) */
+export async function paintOld(old: TripFull | undefined, codes: string[], author: string) {
+  const now = Date.now(), id = old?.id ?? uid();
+  const lands = (old?.places ?? []).filter((p) => !p.poi);
+  if (!codes.length) return old && old.places.length === lands.length && !old.media.length && !old.memo ? deleteTrip(id) : undefined;
+  await db.transaction("rw", db.trips, db.places, async () => {
+    if (old) await db.trips.update(id, { updatedAt: now });
+    else await db.trips.put({ id, title: OLD_TAG, startDate: null, endDate: null, memo: "", tags: [OLD_TAG], albumUrl: null, status: "confirmed", source: "manual", author, createdAt: now, updatedAt: now, deletedAt: null });
+    for (const p of lands) if (!codes.includes(p.regionCode)) await db.places.update(p.id, { deletedAt: now, updatedAt: now });
+    for (const c of codes) if (!lands.some((p) => p.regionCode === c))
+      await db.places.put({ id: uid(), tripId: id, regionCode: c, regionPath: placePath(c), name: getRegion(c)?.name ?? c, lat: null, lng: null, visitedOn: null, memo: "", poi: null, updatedAt: now, deletedAt: null });
   });
 }
 
@@ -224,6 +243,7 @@ export async function exportJSON(): Promise<Blob> {
     trips: await db.trips.toArray(),
     places: await db.places.toArray(),
     media: await db.media.toArray(),
+    marks: await db.marks.toArray(),
   };
   return new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
 }
@@ -232,8 +252,8 @@ export async function importJSON(file: File): Promise<number> {
   const j = JSON.parse(await file.text());
   if (j.app !== "kimgane-map") throw new Error("한땅한땅 내보내기 파일이 아니에요");
   // 같은 id는 더 최근에 수정된 쪽을 남김
-  await db.transaction("rw", db.trips, db.places, db.media, async () => {
-    for (const [table, rows] of [[db.trips, j.trips], [db.places, j.places], [db.media, j.media]] as const) {
+  await db.transaction("rw", db.trips, db.places, db.media, db.marks, async () => {
+    for (const [table, rows] of [[db.trips, j.trips], [db.places, j.places], [db.media, j.media], [db.marks, j.marks]] as const) {
       for (const row of rows ?? []) {
         const ex = await (table as any).get(row.id);
         if (!ex || (row.updatedAt ?? 0) >= (ex.updatedAt ?? 0)) await (table as any).put(row);

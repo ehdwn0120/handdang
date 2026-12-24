@@ -67,6 +67,20 @@ export type Media = {
   deletedAt: number | null;
 };
 
+/** 가족끼리 남기는 표시. paw: 발도장, say: 한 줄 댓글, wish: 함께 담은 곳 */
+export type Mark = {
+  id: string;
+  kind: "paw" | "say" | "wish";
+  target: string; // paw·say: 여행이나 담은 곳의 id, wish: 빈 글자
+  body: string;
+  data: unknown; // wish: 담은 곳 정보
+  author: string;
+  createdBy: string | null; // 서버가 정함
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+};
+
 /** 사진 파일 자체. 썸네일은 계속 두고, 원본은 올린 뒤 지움 (용량 절약) */
 export type PhotoBlob = {
   id: string; // media id
@@ -83,6 +97,7 @@ export class DB extends Dexie {
   places!: Table<Place & Syncable, string>;
   media!: Table<Media & Syncable, string>;
   blobs!: Table<PhotoBlob, string>;
+  marks!: Table<Mark & Syncable, string>;
   constructor(name: string) {
     super(name);
     this.version(1).stores({
@@ -101,6 +116,7 @@ export class DB extends Dexie {
       .upgrade(async (tx) => {
         for (const t of ["trips", "places", "media"]) await tx.table(t).toCollection().modify({ dirty: 1 });
       });
+    this.version(3).stores({ marks: "id, kind, target, dirty" });
   }
 }
 
@@ -114,7 +130,7 @@ const REMOTE = Symbol("remote");
 let onLocalWrite: (() => void) | null = null;
 export const setLocalWriteListener = (f: (() => void) | null) => { onLocalWrite = f; };
 
-for (const table of [db.trips, db.places, db.media] as Table<Syncable & { id: string }, string>[]) {
+for (const table of [db.trips, db.places, db.media, db.marks] as Table<Syncable & { id: string }, string>[]) {
   table.hook("creating", (_key, obj, tx) => {
     if ((tx as any)[REMOTE]) return;
     obj.dirty = 1;
@@ -129,7 +145,7 @@ for (const table of [db.trips, db.places, db.media] as Table<Syncable & { id: st
 
 /** 서버에서 받은 변경을 쓰는 트랜잭션 (dirty 표시 안 함) */
 export function withRemote<T>(fn: () => Promise<T>): Promise<T> {
-  return db.transaction("rw", db.trips, db.places, db.media, (tx) => {
+  return db.transaction("rw", db.trips, db.places, db.media, db.marks, (tx) => {
     (tx as any)[REMOTE] = true;
     return fn();
   });

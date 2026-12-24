@@ -57,6 +57,7 @@ export const Play = (p: IP) => <I {...p} fill="currentColor" stroke="none"><path
 export const Question = (p: IP) => <I {...p}><path d="M8.2 8.6a3.9 3.9 0 0 1 7.6 1.2c0 2.6-3.8 3.2-3.8 5.7M12 19.2h.01" /></I>;
 export const Search = (p: IP) => <I {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></I>;
 export const Pin = (p: IP) => <I {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></I>;
+export const Paw = (p: IP) => <I {...p} fill="currentColor" stroke="none"><ellipse cx="5.4" cy="11" rx="2.1" ry="2.8" transform="rotate(-24 5.4 11)" /><ellipse cx="9.4" cy="6" rx="2.2" ry="3" transform="rotate(-8 9.4 6)" /><ellipse cx="14.6" cy="6" rx="2.2" ry="3" transform="rotate(8 14.6 6)" /><ellipse cx="18.6" cy="11" rx="2.1" ry="2.8" transform="rotate(24 18.6 11)" /><path d="M12 11.4c3 0 5.7 3.3 5.7 6 0 1.9-1.3 3-3 3-1.1 0-1.7-.5-2.7-.5s-1.6.5-2.7.5c-1.7 0-3-1.1-3-3 0-2.7 2.7-6 5.7-6Z" /></I>;
 export const Check = (p: IP) => <I {...p}><path d="M20 6 9 17l-5-5" /></I>;
 export const Camera = (p: IP) => <I {...p}><path d="M3 8a2 2 0 0 1 2-2h2l2-2.5h6L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><circle cx="12" cy="12.5" r="3.5" /></I>;
 export const Person = (p: IP) => <I {...p}><circle cx="12" cy="8" r="4.5" /><path d="M3.5 21c1-5 4-7 8.5-7s7.5 2 8.5 7" /></I>;

@@ -12,6 +12,7 @@ import TripForm from "./features/trips/TripForm";
 import Recommend from "./features/Recommend";
 import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
+import Old from "./features/Old";
 import Conquest from "./features/Conquest";
 import { abroadOf, firstVisits } from "./lib/stats";
 import Nudge from "./features/Nudge";
@@ -233,6 +234,7 @@ function Main() {
           <h2 className="serif">첫 땅에 깃발을 꽂아 볼까요?</h2>
           <p className="muted">다녀온 곳을 기록하면 지도가 예쁘게 칠해져요.</p>
           <button className="btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={18} /> 첫 여행 기록하기</button>
+          <button className="btn empty-old" onClick={() => go({ pop: "old" })}>예전에 다녀온 곳 한꺼번에 칠하기</button>
         </div>
       )}
 
@@ -273,6 +275,7 @@ function Main() {
       {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 
+      {trips && (route.pop === "old" || route.pop?.startsWith("old:")) && <Old trips={all} />}
       {route.home && <HomeSearch />}
       {route.pop === "team" && <TeamInvite lands={firstVisits(all).size} onClose={back} />}
 
@@ -288,7 +291,7 @@ function Main() {
       )}
 
       {showTabs && route.tab === "map" && !picking && !showSheet && (
-        <HelpButton bottom={empty ? "calc(var(--tabbar-h) + 334px)" : "calc(var(--tabbar-h) + 92px)"} />
+        <HelpButton bottom={empty ? "calc(var(--tabbar-h) + 392px)" : "calc(var(--tabbar-h) + 92px)"} />
       )}
 
       {stamps[0] && <Conquered key={stamps[0].id} id={stamps[0].id} codes={stamps[0].codes} trips={all} />}

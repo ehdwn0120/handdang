@@ -4,8 +4,8 @@ import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { abroadOf, firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
-import { posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
-import { usePrefs } from "../lib/store";
+import { daysLeft, monthQuest, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
+import { today, usePrefs } from "../lib/store";
 import "./game.css";
 
 export function LandGauge({ trips }: { trips: TripFull[] }) {
@@ -56,14 +56,16 @@ export const Flags = ({ list }: { list: { code: string; n: number }[] }) => list
 /** 조금만 더 하면 되는 퀘스트 하나. 누르면 전부 보기 */
 export function Goal({ trips }: { trips: TripFull[] }) {
   const adj = useAdj();
-  const q = useMemo(() => quests(trips).open[0], [trips, adj]);
+  // 이달의 퀘스트를 깰 때까지는 그것부터
+  const q = useMemo(() => { const m = monthQuest(trips, today().slice(0, 7)); return m.got < m.need ? m : quests(trips).open[0]; }, [trips, adj]);
+  const month = q && "month" in q ? q.month : 0;
   const left = q ? q.need - q.got : 0;
   return (
     <button className="goal card" onClick={() => go({ tab: "land" })}>
       <img src={q ? posesFor([q])[0] : "./art/pose/c-sleep.webp"} alt="" width={54} height={54} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
-        <small>{q ? `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
+        <small>{q ? month ? `${month}월 퀘스트 · ${q.got}/${q.need} · ${daysLeft()}` : `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
       </span>
     </button>
   );

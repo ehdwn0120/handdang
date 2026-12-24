@@ -15,6 +15,9 @@ import { PageBar, Check, Plus } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
 import Roulette from "./Roulette";
+import Weekend from "./Weekend";
+import Modes from "./Modes";
+import { fitSpots, MODES, useMode } from "../lib/fit";
 import CourseRow from "./CourseRow";
 import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
@@ -39,7 +42,7 @@ async function findNopo(s: Nopo): Promise<PoiHit | null> {
 const key = keyOf;
 const ymd = (s: string) => s.replaceAll("-", "");
 
-function fromTour(t: TourItem, why: string, note?: string): Rec {
+export function fromTour(t: TourItem, why: string, note?: string): Rec {
   return {
     img: httpsImg(t.firstimage),
     note, why, tourType: t.contenttypeid,
@@ -163,16 +166,28 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
+  // 아이와 · 부모님과 · 비 오는 날을 고르면 명소와 코스를 조건이 분명한 곳으로 바꿈
+  const mode = useMode((s) => s.mode);
+  const [fit, setFit] = useState<Rec[] | null>(null);
+  useEffect(() => {
+    setFit(null);
+    if (!mode || !spots || !at) return;
+    let live = true;
+    void (hasKakao ? fitSpots(mode, at, radius, spots) : Promise.resolve([])).then((xs) => live && setFit(xs));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, spots]);
+
   // 처음 가는 지역의 추천 코스: 이동 기록으로, 없으면 가까운 곳끼리
   const spotKey = spots?.map((x) => key(x.hit)).join();
   useEffect(() => {
     setCourses(null); // 다른 지역 코스가 남지 않게
-    if (!spots || !rels || !hasKakao) return;
+    if (!spots || !rels || !hasKakao || (mode && !fit)) return;
     let live = true;
-    realCourses(rels, spots).then((xs) => (xs.length ? xs : nearCourses(spots))).then((xs) => live && setCourses(xs)).catch(() => live && setCourses([]));
+    (mode ? nearCourses(fit!) : realCourses(rels, spots).then((xs) => (xs.length ? xs : nearCourses(spots)))).then((xs) => live && setCourses(xs)).catch(() => live && setCourses([]));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spotKey, code, rels === null]);
+  }, [spotKey, code, rels === null, mode, fit]);
 
   // 노포: 이 지역 백년가게 중 카카오에서 찾은 식당·카페 (최대 5곳, 32곳까지만 찾아봄)
   useEffect(() => {
@@ -228,11 +243,10 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       pois.push({ name: h.name, regionCode: rc ?? code, lat: h.lat, lng: h.lng, poi: h.poi });
     }
     useDraft.getState().setDraft({ ...emptyDraft(), status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
-    setPicks(picks.filter((p) => !trip.has(p.code)));
     go({ rec: false, edit: "plan" }, { replace: true });
   }
 
-  const lists: [Rec[] | null, Kind][] = [[fests, "spot"], [sorted(spots, "spot"), "spot"], [sorted(nopo, "food", true), "food"], [sorted(food, "food"), "food"], [sorted(cafe, "cafe"), "cafe"]];
+  const lists: [Rec[] | null, Kind][] = [[fests, "spot"], [mode ? fit : sorted(spots, "spot"), "spot"], [sorted(nopo, "food", true), "food"], [sorted(food, "food"), "food"], [sorted(cafe, "cafe"), "cafe"]];
   // 지금 이 지역 목록에 있는 가게만 열림 (다른 지역 가게가 남지 않게)
   const open = pop?.startsWith("place:")
     ? [...lists.flatMap(([l, kind]) => (l ?? []).map((rec) => ({ rec, kind }))), ...(courses ?? []).flatMap((c) => c.recs)].find((x) => `place:${key(x.rec.hit)}` === pop) : undefined;
@@ -264,6 +278,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       <div className="page-inner">
         <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈래요?</b><span>{placeLabel(r.code)} ▾</span></button>} />
         <DatePick value={dates} onChange={setDates} />
+        <Modes />
         {others.length + nearby.length > 0 && (
           <nav className="near" aria-label="옆 동네">
             <div className="near-row" key={code}>
@@ -276,14 +291,14 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         )}
         {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
-        {hasKakao && <CourseRow name={callName(code)} courses={courses} inCart={(h) => !!inCart(h)}
+        {hasKakao && <CourseRow name={callName(code)} title={mode ? `${callName(code)}, ${MODES[mode].name}` : undefined} courses={courses} inCart={(h) => !!inCart(h)}
           onOpen={(x) => go({ pop: `place:${key(x.rec.hit)}` })}
           onAll={(c, on) => {
             const rest = picks.filter((p) => !mineNow.includes(p) || !c.recs.some((x) => inCart(x.rec.hit) === p));
             setPicks(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec.hit)).map((x) => ({ hit: x.rec.hit, img: x.rec.img, kind: x.kind, code }))] : rest);
           }} />}
         {section("이 날짜에 열리는 축제", 0)}
-        {section("꼭 가 볼 곳", 1, "가볼만한곳", false)}
+        {mode && fit?.length === 0 ? <section className="rec-sec"><div className="rec-head"><h3>{MODES[mode].name} 가기 좋은 곳</h3></div><p className="muted rec-wait">이 근처에서는 분명한 곳을 찾지 못했어요. 잘 모르는 곳은 권하지 않을게요.</p></section> : section(mode ? (mode === "rain" ? "비 와도 괜찮은 곳" : `${MODES[mode].name} 가기 좋은 곳`) : "꼭 가 볼 곳", 1, mode ? MODES[mode].ask[0] : "가볼만한곳", false)}
         {section("노포 · 백년가게", 2, "백년가게")}
         {section("식당", 3, "맛집")}
         {section("카페", 4, "카페")}
@@ -351,7 +366,9 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const fv = useMemo(() => firstVisits(trips), [trips]);
   const pop = useRoute().pop;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
+  const { picks } = useCart();
   if (pop === "spin") return <Roulette trips={trips} />;
+  if (pop === "weekend") return <Weekend trips={trips} />;
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
   const landOf = (c: string) => { const set = [...(allSgg().get(c) ?? [])]; return { got: set.filter((k) => fv.has(k)).length, total: set.length }; };
@@ -365,7 +382,13 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
         {!sido ? (
           <>
             <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>
-            {!over && <button className="btn btn-primary spin-go" onClick={() => go({ pop: "spin" })}>나비 룰렛 돌리기</button>}
+            {!over && (
+              <div className="where-go">
+                <button className="btn btn-primary" onClick={() => go({ pop: "weekend" })}>이번 주말 어디 갈까</button>
+                <button className="btn" onClick={() => go({ pop: "spin" })}>나비 룰렛 돌리기</button>
+                {picks.length > 0 && <button className="btn" onClick={() => go({ pop: "cart" })}>함께 담은 곳&nbsp;<b>{picks.length}</b></button>}
+              </div>
+            )}
             <div className="sido-grid">
               {list.map((x) => <button key={x.code} className="btn" onClick={() => tapSido(x.code)} aria-label={`${shortSido(x.name)}, ${landOf(x.code).total}곳 중 ${landOf(x.code).got}곳`}><Land name={shortSido(x.name)} {...landOf(x.code)} /></button>)}
             </div>
@@ -381,6 +404,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
           </>
         )}
       </div>
+      {pop === "cart" && <CartSheet code="" trip={new Set(picks.map((p) => p.code))} />}
     </main>
   );
 }

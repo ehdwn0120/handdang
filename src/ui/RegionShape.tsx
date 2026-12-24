@@ -38,7 +38,7 @@ export function LandThumb({ trip }: { trip: TripFull }) {
 }
 
 /** 지역 경계 → 300×300 안에 꽉 차는 SVG 선 (아주 작은 섬은 뺌) */
-function outline(g: GeoJSON.Geometry): string {
+export function outline(g: GeoJSON.Geometry): string {
   const rings = g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : [];
   const size = (r: number[][]) => { const x = r.map((p) => p[0]), y = r.map((p) => p[1]); return (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y)); };
   const big = Math.max(...rings.map(size));
