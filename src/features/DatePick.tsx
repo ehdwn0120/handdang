@@ -12,8 +12,10 @@ const WD = "일월화수목금토";
 const THIS_YEAR = new Date().getFullYear();
 const label = (s: string) => {
   const d = parse(s);
-  return `${d.getFullYear() !== THIS_YEAR ? `${d.getFullYear()}.` : ""}${d.getMonth() + 1}.${d.getDate()} (${WD[d.getDay()]})`;
+  return `${d.getFullYear() !== THIS_YEAR ? `${d.getFullYear()}.` : ""}${d.getMonth() + 1}.${d.getDate()}\u00a0(${WD[d.getDay()]})`;
 };
+/** 기간: 같은 해면 연도는 앞에만 */
+const span = (a: string, b: string) => (a === b ? label(a) : `${label(a)}\u00a0– ${a.slice(0, 4) === b.slice(0, 4) ? label(b).replace(/^\d{4}\./, "") : label(b)}`);
 const nightsOf = (a: string, b: string) => Math.round((parse(b).getTime() - parse(a).getTime()) / 864e5);
 const stay = (n: number) => (n <= 0 ? "당일" : `${n}박 ${n + 1}일`);
 const addDays = (s: string, n: number) => { const d = parse(s); d.setDate(d.getDate() + n); return fmt(d); };
@@ -30,7 +32,7 @@ export default function DatePick({ value, onChange, past }: Props) {
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
-        <b>{label(value[0])}{n > 0 && ` – ${label(value[1])}`}</b>
+        <b>{span(value[0], value[1])}</b>
         <span className="dp-stay">{stay(n)}</span>
       </button>
       {cal.on && <Calendar value={value} past={!!past} onDone={(v) => { onChange(v); back(); }} onClose={back} />}
@@ -131,7 +133,7 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
         )}
         <div className="dp-foot">
           <button type="button" className="btn btn-primary" style={{ width: "100%" }} onClick={() => onDone([start, end ?? start])}>
-            {end ? `${label(start)} – ${label(end)} · ${stay(n)} 선택` : `${label(start)} 당일로 선택`}
+            {span(start, end ?? start)} · {stay(n)}
           </button>
         </div>
       </section>
