@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 한땅한땅 주소를 여는 껍데기. 앱 내용은 웹에서 오므로 배포만 하면 바뀜. 새 APK는 아이콘·이름·주소·안드로이드 규칙이 바뀔 때만 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:allowBackup="false" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+    <application android:allowBackup="false" android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:theme="@android:style/Theme.Translucent.NoTitleBar">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
         <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:alwaysRetainTaskState="true">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://ehdwn0120.github.io/handdang/" />
@@ -23,6 +23,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="ehdwn0120.github.io" android:pathPrefix="/handdang/" />
             </intent-filter>
+        </activity>
+        <!-- 없으면 앱이 켜지자마자 꺼짐 (라이브러리가 이 화면을 찾음) -->
+        <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
+            <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://ehdwn0120.github.io/handdang/" />
         </activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:grantUriPermissions="true" android:exported="false">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/files" />
