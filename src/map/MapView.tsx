@@ -411,7 +411,7 @@ export default function MapView(p: Props) {
       const div = document.createElement("div");
       const v = vis.get(d.code)?.visits ?? 0;
       // 세계 단계에서 다녀온 나라는 동그란 국기 배지 + 방문 횟수
-      if (isWorld && v > 0 && flagColors?.[d.code]) {
+      if (isWorld && v > 0) { // 색 파일을 못 받아도 배지는 나옴
         div.className = "map-badge";
         div.title = d.name;
         div.innerHTML = `<span class="mb-flag" style="background-image:url(flags/${d.code}.png)"><b>${v}</b></span>`;
