@@ -19,7 +19,7 @@ export default defineConfig({
       manifest: {
         name: "한땅한땅",
         short_name: "한땅한땅",
-        description: "안 가 본 땅을 골라 코스까지 짜 주는 가족 여행 지도",
+        description: "안 가 본 곳을 골라 코스까지 짜 주는 가족 여행 지도",
         lang: "ko",
         start_url: "./",
         scope: "./",

@@ -1,4 +1,4 @@
-// 안 가 본 땅 추천: 안 가 본 가까운 땅 하나와 하루 코스를 한 장으로
+// 안 가 본 곳 추천: 안 가 본 가까운 곳 하나와 하루 코스를 한 장으로
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, shortSido } from "../geo/regions";
@@ -58,7 +58,7 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [home]);
 
-  // 안 가 본 가까운 땅 열 곳. 시작하는 곳은 주마다 달라짐
+  // 안 가 본 가까운 곳 열 곳. 시작하는 곳은 주마다 달라짐
   const pool = useMemo(() => {
     if (!from) return [];
     const fv = firstVisits(trips);
@@ -94,20 +94,20 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
   }, [pool, i, onKey, month]);
 
   return (
-    <main className="page paper rec-page" aria-label="안 가 본 땅 추천">
+    <main className="page paper rec-page" aria-label="안 가 본 곳 추천">
       <div className="page-inner">
-        <PageBar title="안 가 본 땅 추천" />
+        <PageBar title="안 가 본 곳 추천" />
         <Modes />
         {from === null ? (
-          <div className="card wk wk-wait"><p>어디서 출발하는지 알려 주면<br />가까운 땅부터 골라 줄게요.</p><button className="btn" onClick={() => go({ home: true })}>집 정하기</button></div>
+          <div className="card wk wk-wait"><p>어디서 출발하는지 알려 주면<br />가까운 곳부터 골라 줄게요.</p><button className="btn" onClick={() => go({ home: true })}>집 정하기</button></div>
         ) : from && !pool.length ? (
-          <div className="card wk wk-wait"><p>갈 수 있는 땅을 다 가 봤어요!<br />단골 땅에 한 번 더 가 볼까요?</p></div>
+          <div className="card wk wk-wait"><p>갈 수 있는 곳을 다 가 봤어요!<br />단골 동네에 한 번 더 가 볼까요?</p></div>
         ) : found === null ? (
           <div className="card wk wk-wait">
-            {on.length ? <NoFit /> : <><p>지금은 코스를 불러오지 못했어요.</p><button className="btn" onClick={() => setI(next.current)}>다른 땅 보기</button></>}
+            {on.length ? <NoFit /> : <><p>지금은 코스를 불러오지 못했어요.</p><button className="btn" onClick={() => setI(next.current)}>다른 곳 보기</button></>}
           </div>
         ) : !found || !from ? (
-          <div className="card wk wk-wait" role="status"><img src="./art/pose/run.webp" alt="" width={120} height={120} /><p>안 가 본 땅을 살펴보고 있어요</p></div>
+          <div className="card wk wk-wait" role="status"><img src="./art/pose/run.webp" alt="" width={120} height={120} /><p>안 가 본 곳을 살펴보고 있어요</p></div>
         ) : <Plan key={found.code + found.course.recs[0].rec.hit.poi.id} found={found} from={from} onNext={() => setI(next.current)} />}
       </div>
     </main>
@@ -137,7 +137,7 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
       <div className="wk-head">
         {shape && <svg viewBox="-12 -12 324 324" aria-hidden="true"><path d={shape} /></svg>}
         <div>
-          <small>처음 가는 땅</small>
+          <small>처음 가는 곳</small>
           <h2>{callName(code)}</h2>
           <p>{shortSido(getRegion(r.parent)?.name ?? "")}{min && ` · ${from.name}에서 차로 ${min.about ? "약 " : ""}${fmtMin(min.go)}`}</p>
         </div>
@@ -153,7 +153,7 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
       <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요. " : ""}{min && `${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}{course.recs.some((x) => /눈썰매장|스키장|워터/.test(x.rec.hit.poi.category)) && " 여는 날은 가기 전에 확인해 주세요."}</p>
       <div className="wk-acts">
         <button className="btn btn-primary" onClick={start}>이 코스로 가자</button>
-        <button className="btn" onClick={onNext}>다른 땅 보기</button>
+        <button className="btn" onClick={onNext}>다른 곳 보기</button>
       </div>
     </article>
   );
