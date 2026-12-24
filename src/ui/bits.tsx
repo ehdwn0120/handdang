@@ -19,10 +19,10 @@ export function PageBar({ title, right }: { title?: ReactNode; right?: ReactNode
 }
 
 /** up: 나라 이름이 바로 위 카드에 있을 때는 돌아가는 버튼만 */
-export function Breadcrumb({ code, up, onGo }: { code: string | null; up: boolean; onGo: (c: string | null) => void }) {
+export function Breadcrumb({ code, up, abroad, onGo }: { code: string | null; up: boolean; abroad: number; onGo: (c: string | null) => void }) {
   const path = code ? pathOf(code) : [];
   if (!code) return null; // 세계 첫 화면에선 안 보임 (들어가면 '세계'로 돌아가는 버튼이 됨)
-  if (up) return <nav className="crumb crumb-up"><button onClick={() => onGo(null)}><Back size={16} />세계</button></nav>;
+  if (up) return <nav className="crumb crumb-up"><button onClick={() => onGo(null)}><Back size={16} />세계{code === "KR" && abroad > 0 && <b aria-label={`다녀온 나라 ${abroad}곳`}>{abroad}</b>}</button></nav>;
   return (
     <nav className="crumb" aria-label="현재 위치">
       <button onClick={() => onGo(null)}>세계</button>

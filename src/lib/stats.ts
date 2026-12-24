@@ -1,5 +1,5 @@
 // 정복률·결산·추억 카드용 계산. 시군구는 일반구를 시 하나로 합쳐 센다 (수원 장안구·팔달구 → 수원시)
-import type { TripFull } from "../data/repo";
+import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, shortSido } from "../geo/regions";
 import { today } from "./store";
 
@@ -59,13 +59,17 @@ export function conquest(trips: TripFull[], code: string): { got: number; total:
 
 const days = (a: string, b: string | null) => Math.round((new Date((b ?? a) + "T00:00").getTime() - new Date(a + "T00:00").getTime()) / 864e5) + 1;
 
+/** 다녀온 해외 나라, 최근에 간 순서 */
+export const abroadOf = (visits: Map<string, Visit>) =>
+  [...visits].filter(([c]) => c !== "KR" && getRegion(c)?.level === 0).sort((a, b) => (b[1].last ?? "").localeCompare(a[1].last ?? "")).map(([code, v]) => ({ code, n: v.visits }));
+
 export type Recap = {
   year: number;
   trips: TripFull[];
   days: number;
   newPlaces: string[]; // 그 해 처음 간 시군구 이름
   top: { name: string; n: number } | null;
-  countries: string[];
+  countries: string[]; // 해외만
   months: number[]; // 12칸, 여행 수
   photos: string[]; // media id
 };
@@ -82,7 +86,7 @@ export function recapOf(all: TripFull[], year: number): Recap {
     months[Number(t.startDate!.slice(5, 7)) - 1]++;
     const keys = new Set<string>();
     for (const p of t.places) {
-      countries.add(p.regionPath[0]);
+      if (p.regionPath[0] !== "KR") countries.add(p.regionPath[0]);
       const c = p.regionPath.find((x) => SGG.test(x));
       keys.add(c ? sggName(sggKey(c)) : getRegion(p.regionPath[p.regionPath.length > 1 ? 1 : 0])?.name ?? p.name);
     }

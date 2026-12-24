@@ -36,6 +36,10 @@ const OFM = "https://tiles.openfreemap.org/planet";
 
 /* ---------- 국기 ---------- */
 let flagColors: Record<string, string> | null = null;
+/** 멀리 떨어진 섬까지 담으면 본토가 너무 작아지는 나라: 처음 보여 줄 범위 */
+const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6] };
+/** 딸린 섬이 같은 코드를 쓰는 나라(호주)는 맨 앞의 본토만 */
+const mainland = (fs: GeoJSON.Feature[]) => fs.filter((f, i) => fs.findIndex((x) => x.properties!.code === f.properties!.code) === i);
 const flagColorsReady = fetch("flags/colors.json").then((r) => r.json()).then((j) => { flagColors = j; }).catch(() => { flagColors = {}; });
 /** 너무 어둡거나 밝은 대표색은 지도에서 잘 보이게 명도를 맞춤 */
 function tame(hex: string) {
@@ -209,7 +213,7 @@ export default function MapView(p: Props) {
       active.current = want;
       clay.current = art;
       if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
-      worldGeo.current = new Map(datas[0].features.map((f) => [f.properties!.code as string, {
+      worldGeo.current = new Map(mainland(datas[0].features).map((f) => [f.properties!.code as string, {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
       }]));
       paint();
@@ -256,7 +260,7 @@ export default function MapView(p: Props) {
       m.easeTo({ center: [127, 28], zoom: m.getContainer().clientWidth < 600 ? 0.8 : 1.6, duration: 700 });
       return;
     }
-    let [w, s, e, n] = r.bbox;
+    let [w, s, e, n] = MAIN[r.code] ?? r.bbox;
     const art = clay.current;
     if (art?.far) [[w, n], , [e, s]] = art.at; // 먼 섬까지 다 넣으면 본토가 너무 작아짐
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
@@ -386,7 +390,7 @@ export default function MapView(p: Props) {
   const labelData = useRef<{ code: string; name: string; at: [number, number] }[]>([]);
   function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
     const deep = datas[datas.length - 1];
-    labelData.current = deep.features
+    labelData.current = (want.length === 1 ? mainland(deep.features) : deep.features)
       .map((f) => ({ code: f.properties!.code, name: f.properties!.name, at: clay.current?.names?.[f.properties!.code] ?? ([f.properties!.lx, f.properties!.ly] as [number, number]) }))
       .filter((d) => d.code !== want[want.length - 1].hide);
     refreshLabels();

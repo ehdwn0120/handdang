@@ -27,6 +27,20 @@
 .goal > span { min-width: 0; display: grid; gap: 1px; word-break: keep-all; }
 .goal b { font-size: 16px; line-height: 1.25; }
 .goal small { line-height: 1.35; }
+.flag-btn { flex: none; min-width: 0; border: 0; padding: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; word-break: keep-all; }
+.flag-btn i { position: relative; display: block; width: 44px; height: 44px; margin: 0 auto 5px; border-radius: 50%; background: var(--paper-2) center / cover; box-shadow: 0 0 0 1px rgba(43, 58, 74, .14); }
+.flag-btn b { position: absolute; right: -8px; top: -5px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--primary); color: #fff; font: 800 12px/20px Pretendard, sans-serif; }
+.goal.flag-row { padding: 0; overflow: hidden; }
+.flag-row > div { flex: 1; min-width: 0; display: flex; gap: 6px; padding: 11px 28px 8px 8px; overflow: auto hidden; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, #000 32px); }
+.goal.flag-row:active { transform: none; }
+.flag-row .flag-btn { min-width: 52px; white-space: nowrap; }
+.flag-row .flag-btn i { width: 36px; height: 36px; margin-bottom: 3px; }
+.flags { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 4px; padding-top: 14px; }
+.flags-h { display: flex; justify-content: space-between; }
+.flags-h b { color: var(--primary); font-weight: inherit; }
+.flags-all { width: 100%; margin-top: 14px; }
+.crumb-up button { gap: 3px; }
+.crumb-up b { color: var(--primary); }
 .map-cat { width: 50px; height: 50px; pointer-events: none; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
 
 /* 정복한 순간 */

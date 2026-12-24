@@ -43,7 +43,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
               <Tile n={r.trips.length} unit="번" label="여행" />
               <Tile n={r.days} unit="일" label="길 위에서 보낸 날" />
               <Tile n={r.newPlaces.length} unit="곳" label="처음 가 본 시군구" />
-              <Tile n={r.countries.length} unit="곳" label="다녀온 나라" />
+              <Tile n={r.countries.length} unit="곳" label="해외 나라" />
             </div>
             {r.top && r.top.n > 1 && <p className="card recap-line">가장 많이 간 곳 <b>{r.top.name}</b> · {r.top.n}번</p>}
             {r.newPlaces.length > 0 && (
@@ -147,7 +147,7 @@ export async function drawRecap(r: Recap): Promise<Blob> {
   // 숫자 네 칸
   const tiles: [number, string, string][] = [
     [r.trips.length, "번", "여행"], [r.days, "일", "길 위에서 보낸 날"],
-    [r.newPlaces.length, "곳", "처음 가 본 시군구"], [r.countries.length, "곳", "다녀온 나라"],
+    [r.newPlaces.length, "곳", "처음 가 본 시군구"], [r.countries.length, "곳", "해외 나라"],
   ];
   const tw = (W - P * 2 - 24) / 2, th = 150;
   tiles.forEach(([n, u, l], i) => {

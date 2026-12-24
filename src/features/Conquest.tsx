@@ -9,9 +9,10 @@ import { usePrefs } from "../lib/store";
 import { Pane, Row, Seg } from "../ui/Pane";
 import { CATS, catNow, catSrc } from "../lib/cats";
 import { StampArt } from "../ui/StampArt";
+import { Flags } from "./Hud";
 import "./extras.css";
 
-export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: { countries: number; sido: number; trips: number } }) {
+export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; stats: { sido: number; trips: number }; abroad: { code: string; n: number }[] }) {
   const { got, rows } = useMemo(() => {
     const fv = firstVisits(trips);
     const sets = allSgg();
@@ -21,6 +22,7 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
     }).sort((a, b) => b.got / (b.total || 1) - a.got / (a.total || 1) || b.got - a.got);
     return { got: fv.size, rows };
   }, [trips]);
+  const [all, setAll] = useState(false);
   const total = totalSgg();
   const adj = useAdj();
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
@@ -38,12 +40,19 @@ export default function Conquest({ trips, stats }: { trips: TripFull[]; stats: {
           <p className="muted">전국 시군구 {total}곳 중 {got}곳</p>
           <p className="conq-big"><b>{landPct(got)}</b>%</p>
           <Bar got={got} total={total} />
-          <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳 · 나라 {stats.countries}곳</p>
+          <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳</p>
           <div className="legend conq-legend" aria-label="지도 색 설명">
             <span>많이 갈수록 진해요</span>
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}
           </div>
         </section>
+        {abroad.length > 0 && (
+          <section className="card play-card">
+            <h2 className="flags-h">다녀온 나라<b>{abroad.length}곳</b></h2>
+            <div className="flags"><Flags list={all ? abroad : abroad.slice(0, 8)} /></div>
+            {abroad.length > 8 && !all && <button className="btn flags-all" onClick={() => setAll(true)}>모두 보기</button>}
+          </section>
+        )}
         <section className="card play-card">
           <h2>퀘스트</h2>
           {open.map((x, i) => (

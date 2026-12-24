@@ -13,7 +13,7 @@ import Recommend from "./features/Recommend";
 import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
 import Conquest from "./features/Conquest";
-import { firstVisits } from "./lib/stats";
+import { abroadOf, firstVisits } from "./lib/stats";
 import Nudge from "./features/Nudge";
 import { TeamInvite } from "./features/Team";
 import { TeamPick, TeamPill } from "./features/Teams";
@@ -23,7 +23,7 @@ import { HelpButton } from "./features/Help";
 import Conquered from "./features/Conquered";
 import { getHere, inKorea } from "./lib/here";
 import { locate } from "./geo/locate";
-import { AbroadGauge, Goal, LandGauge } from "./features/Hud";
+import { AbroadGauge, Goal, LandGauge, Flags } from "./features/Hud";
 import Login from "./features/Login";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
@@ -126,15 +126,23 @@ function Main() {
   const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home;
 
   const stats = useMemo(() => {
-    let countries = 0, sido = 0;
+    let sido = 0;
     for (const code of visits.keys()) {
       const r = getRegion(code);
-      if (!r) continue;
-      if (r.level === 0) countries++;
-      else if (r.level === 1 && code.startsWith("KR-")) sido++;
+      if (r?.level === 1 && code.startsWith("KR-")) sido++;
     }
-    return { countries, sido, trips: all.filter((t) => t.status === "confirmed").length };
+    return { sido, trips: all.filter((t) => t.status === "confirmed").length };
   }, [visits, all]);
+
+  const abroad = useMemo(() => abroadOf(visits), [visits]);
+  const pulling = useSync((s) => s.phase === "syncing" && !s.lastSync); // 처음 여는 팀: 받는 중에 '첫 땅' 안내가 스치지 않게
+  // 해외만 다녀온 팀은 빈 우리나라 대신 세계 지도부터. 앱을 열고 기록을 다 받았을 때 한 번만
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !all.length || pulling) return;
+    opened.current = true;
+    if (location.hash === "#/r/KR" && abroad.length > 0 && !visits.has("KR")) go({ region: null }, { replace: true });
+  }, [all, pulling, abroad, visits]);
 
   const tabH = 60;
   const bottomInset = showSheet ? sheetH : picking ? 150 : 150;
@@ -154,7 +162,6 @@ function Main() {
 
   const many = useTeams((s) => s.teams.length > 1);
   const pillRow = many && !hud; // 지역 안에서만 팀 이름표가 한 줄을 따로 씀
-  const pulling = useSync((s) => s.phase === "syncing" && !s.lastSync); // 처음 여는 팀: 받는 중에 '첫 땅' 안내가 스치지 않게
   const empty = trips !== undefined && all.length === 0 && !pulling;
   // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 연한 살구색
   const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
@@ -209,7 +216,7 @@ function Main() {
         {!picking && !hud && <TeamPill />}
         {hud && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} />)}
         <div className="top-row">
-          <Breadcrumb code={region} up={hud && !!trips} onGo={(c) => go({ region: c })} />
+          <Breadcrumb code={region} up={hud && !!trips} abroad={abroad.length} onGo={(c) => go({ region: c })} />
           {hud && <TeamPill />}
           {region === "KR" && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
         </div>
@@ -234,7 +241,7 @@ function Main() {
       {/* 아래: 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock">
-          <Goal trips={all} />
+          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : <Goal trips={all} />}
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />쓰기</button>
         </div>
       )}
@@ -253,7 +260,7 @@ function Main() {
 
       {picking && draft && <PickBar region={region} selected={draft.regionCodes} />}
 
-      {route.tab === "land" && <Conquest trips={all} stats={stats} />}
+      {route.tab === "land" && <Conquest trips={all} stats={stats} abroad={abroad} />}
       {route.tab === "timeline" && <Timeline trips={all} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
