@@ -4,7 +4,7 @@ import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, pathOf, shortSido } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
-import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, type Course, type Rel, type Tagged } from "../lib/course";
+import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
@@ -17,16 +17,15 @@ import PlaceSheet from "./PlaceSheet";
 import Roulette from "./Roulette";
 import Weekend from "./Weekend";
 import Modes, { NoFit } from "./Modes";
-import { fitName, fitSpots, useFit, type Want } from "../lib/fit";
+import { famous, fitName, fitSpots, inSeason, monthOf, seasonSpots, useFit, type Want } from "../lib/fit";
 import CourseRow from "./CourseRow";
-import DatePick from "./DatePick";
 import RouteBox from "./RouteBox";
 import { firstVisits, sggKey } from "../lib/stats";
 import { CatSay } from "./Hud";
 import "./recommend.css";
 
 /** why: 이 가게를 고른 이유 (실제 근거만) */
-export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string; want?: Want; from?: PoiHit }; // from: 가까운(이어서 가는) 담은 곳. 거리를 여기서부터 잼
+export type Rec = { hit: PoiHit; img?: string; note?: string; badge?: string; why?: string; tourType?: string; want?: Want; season?: string; from?: PoiHit }; // season: "단풍 보기 좋은 때". from: 가까운(이어서 가는) 담은 곳. 거리를 여기서부터 잼
 type Nopo = { n: string; a: string; r: string[] };
 
 /** 백년가게 이름·주소로 카카오에서 찾기 (식당·카페만) */
@@ -54,7 +53,7 @@ export function fromTour(t: TourItem, why: string, note?: string): Rec {
 
 export default function Recommend({ code, trips }: { code: string; trips: TripFull[] }) {
   const r = getRegion(code);
-  const { dates, setDates } = useDates();
+  const { dates } = useDates(), month = monthOf(dates[0]);
   const { picks, links, set: setPicks, link } = useCart();
   const [, ready] = useState(false);
   useEffect(() => { void loadAdj().then(() => ready(true)); }, []);
@@ -172,18 +171,29 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     setFit(null);
     if (!mode || !spots || !at) return;
     let live = true;
-    void (hasKakao ? fitSpots(on, code, at, radius, spots) : Promise.resolve([])).then((xs) => live && setFit(xs));
+    void (hasKakao ? fitSpots(on, code, at, radius, spots, month) : Promise.resolve([])).then((xs) => live && setFit(xs));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onKey, spots]);
+  }, [onKey, spots, month]);
+  // 계절은 늘 반영
+  const [season, setSeason] = useState<Rec[] | null>(null);
+  useEffect(() => {
+    setSeason(null);
+    if (!at) return;
+    let live = true;
+    void (hasKakao ? seasonSpots(code, at, radius, month).catch(() => []) : Promise.resolve([])).then((xs) => live && setSeason(xs));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, month]);
+  const best = useMemo(() => spots && season && inSeason(season, spots, month), [spots, season, month]);
 
   // 처음 가는 지역의 추천 코스: 이동 기록으로, 없으면 가까운 곳끼리
-  const spotKey = spots?.map((x) => key(x.hit)).join();
+  const spotKey = best?.map((x) => key(x.hit)).join();
   useEffect(() => {
     setCourses(null); // 다른 지역 코스가 남지 않게
-    if (!spots || !rels || !hasKakao || (mode && !fit)) return;
+    if (!best || !rels || !hasKakao || (mode && !fit)) return;
     let live = true;
-    (mode ? nearCourses(fit!) : realCourses(rels, spots).then((xs) => (xs.length ? xs : nearCourses(spots)))).then((xs) => live && setCourses(xs)).catch(() => live && setCourses([]));
+    (mode ? nearCourses(fit!) : realCourses(rels, best).then((xs) => (xs.length ? xs : nearCourses(best))).then((xs) => famous(code, at!, radius, month).then((top) => withSeason(season!, xs, top)))).then((xs) => live && setCourses(xs)).catch(() => live && setCourses([]));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spotKey, code, rels === null, onKey, fit]);
@@ -245,7 +255,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     go({ rec: false, edit: "plan" }, { replace: true });
   }
 
-  const lists: [Rec[] | null, Kind][] = [[fests, "spot"], [mode ? fit : sorted(spots, "spot"), "spot"], [sorted(nopo, "food", true), "food"], [sorted(food, "food"), "food"], [sorted(cafe, "cafe"), "cafe"]];
+  const lists: [Rec[] | null, Kind][] = [[fests, "spot"], [mode ? fit : sorted(best, "spot"), "spot"], [sorted(nopo, "food", true), "food"], [sorted(food, "food"), "food"], [sorted(cafe, "cafe"), "cafe"]];
   // 지금 이 지역 목록에 있는 가게만 열림 (다른 지역 가게가 남지 않게)
   const open = pop?.startsWith("place:")
     ? [...lists.flatMap(([l, kind]) => (l ?? []).map((rec) => ({ rec, kind }))), ...(courses ?? []).flatMap((c) => c.recs)].find((x) => `place:${key(x.rec.hit)}` === pop) : undefined;
@@ -276,7 +286,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     <main ref={page} className={`page paper rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
       <div className="page-inner">
         <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈래요?</b><span>{placeLabel(r.code)} ▾</span></button>} />
-        <div className="when"><DatePick value={dates} onChange={setDates} /><Modes /></div>
+        <Modes />
         {others.length + nearby.length > 0 && (
           <nav className="near" aria-label="옆 동네">
             <div className="near-row" key={code}>
@@ -366,7 +376,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
   const { picks } = useCart();
   if (pop === "spin") return <Roulette trips={trips} />;
-  if (pop === "weekend" || pop === "dates" || pop === "fit") return <Weekend trips={trips} />; // dates, fit: 그 화면에서 연 달력과 조건
+  if (/^(weekend|dates|who|sky|want)$/.test(pop ?? "")) return <Weekend trips={trips} />; // 나머지는 그 화면의 네 칸에서 연 것
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
   const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
   const pick = (c: string) => go({ region: c }, { replace: over });

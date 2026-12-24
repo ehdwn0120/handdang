@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, getRegion, shortSido } from "../geo/regions";
 import { findPick, useCart } from "../lib/cart";
-import { callName, nearCourses, realCourses, relations, type Course } from "../lib/course";
-import { fitSpots, useFit, type Fit } from "../lib/fit";
+import { callName, nearCourses, realCourses, relations, withSeason, type Course } from "../lib/course";
+import { famous, fitSpots, inSeason, monthOf, seasonSpots, useFit, type Fit } from "../lib/fit";
 import { distM, fmtDist, getHere, type Here } from "../lib/here";
 import { hasKakao, nick, searchKakaoCategory } from "../lib/poi";
 import { fmtMin, review } from "../lib/route";
@@ -15,7 +15,6 @@ import { tour } from "../lib/tour";
 import { PageBar } from "../ui/bits";
 import { useShape } from "../ui/RegionShape";
 import { Thumb } from "./CartSheet";
-import DatePick from "./DatePick";
 import Modes, { NoFit } from "./Modes";
 import { fromTour, type Rec } from "./Recommend";
 import "./recommend.css";
@@ -26,18 +25,23 @@ type From = { at: Here; name: string };
 type Found = { code: string; course: Course };
 
 /** 이 동네의 하루 코스 하나. 없으면 null */
-async function courseIn(code: string, on: Fit[]): Promise<Course | null> {
+async function courseIn(code: string, on: Fit[], m: number): Promise<Course | null> {
   const r = getRegion(code)!, at = { lng: r.center[0], lat: r.center[1] };
   const radius = Math.min(20000, Math.max(1500, distM({ lng: r.bbox[0], lat: r.bbox[1] }, { lng: r.bbox[2], lat: r.bbox[3] }) / 2));
   let spots: Rec[] = (await tour("locationBasedList2", { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)), contentTypeId: "12", arrange: "S", numOfRows: "15" }).catch(() => [])).map((t) => fromTour(t, ""));
   if (!spots.length) spots = (await searchKakaoCategory("AT4", at, radius)).map((hit) => ({ hit }));
-  if (on.length) return (await nearCourses(await fitSpots(on, code, at, radius, spots)))[0] ?? null;
+  if (on.length) return (await nearCourses(await fitSpots(on, code, at, radius, spots, m)))[0] ?? null;
+  // 계절에 맞는 곳이 있으면 그것부터
+  const [season, top] = await Promise.all([seasonSpots(code, at, radius, m).catch(() => []), famous(code, at, radius, m)]);
+  const [now] = await withSeason(season, [], top);
+  if (now) return now;
+  spots = inSeason([], spots, m);
   const real = await realCourses(await relations(code).catch(() => []), spots).catch(() => []);
   return (real.length ? real : await nearCourses(spots))[0] ?? null;
 }
 
 export default function Weekend({ trips }: { trips: TripFull[] }) {
-  const { dates, setDates } = useDates();
+  const month = monthOf(useDates((s) => s.dates)[0]);
   const home = usePrefs((s) => s.home), on = useFit((s) => s.on), onKey = on.join();
   const [from, setFrom] = useState<From | null | undefined>();
   useEffect(() => {
@@ -77,7 +81,7 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
       const max = Math.min(on.length ? 10 : 3, pool.length);
       for (let k = 0; k < max; k += 3) {
         const codes = [0, 1, 2].filter((d) => k + d < max).map((d) => pool[(i + k + d) % pool.length]);
-        const got = hasKakao ? await Promise.all(codes.map((c) => courseIn(c, on).catch(() => null))) : [];
+        const got = hasKakao ? await Promise.all(codes.map((c) => courseIn(c, on, month).catch(() => null))) : [];
         if (!live) return;
         const n = got.findIndex(Boolean);
         if (n >= 0) { next.current = i + k + n + 1; return setFound({ code: codes[n], course: got[n]! }); }
@@ -87,13 +91,13 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
     })();
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, i, onKey]);
+  }, [pool, i, onKey, month]);
 
   return (
     <main className="page paper rec-page" aria-label="안 가 본 땅 추천">
       <div className="page-inner">
         <PageBar title="안 가 본 땅 추천" />
-        <div className="when"><DatePick value={dates} onChange={setDates} /><Modes /></div>
+        <Modes />
         {from === null ? (
           <div className="card wk wk-wait"><p>어디서 출발하는지 알려 주면<br />가까운 땅부터 골라 줄게요.</p><button className="btn" onClick={() => go({ home: true })}>집 정하기</button></div>
         ) : from && !pool.length ? (
@@ -142,11 +146,11 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
         {course.recs.map((x, i) => (
           <li key={x.rec.hit.poi.id}>
             <Thumb hit={x.rec.hit} img={x.rec.img} />
-            <span className="cart-name"><b>{nick(x.rec.hit.name)}</b><small>{{ spot: "명소", food: "식당", cafe: "카페" }[x.kind]}{i > 0 && ` · 앞 장소에서 ${fmtDist(distM(course.recs[i - 1].rec.hit, x.rec.hit))}`}</small></span>
+            <span className="cart-name"><b>{nick(x.rec.hit.name)}</b><small>{{ spot: "명소", food: "식당", cafe: "카페" }[x.kind]}{x.rec.season && ` · ${x.rec.season}`}{i > 0 && ` · 앞 장소에서 ${fmtDist(distM(course.recs[i - 1].rec.hit, x.rec.hit))}`}</small></span>
           </li>
         ))}
       </ol>
-      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요. " : ""}{min && `${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}</p>
+      <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요. " : ""}{min && `${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}{course.recs.some((x) => /눈썰매장|스키장|워터/.test(x.rec.hit.poi.category)) && " 여는 날은 가기 전에 확인해 주세요."}</p>
       <div className="wk-acts">
         <button className="btn btn-primary" onClick={start}>이 코스로 가자</button>
         <button className="btn" onClick={onNext}>다른 땅 보기</button>

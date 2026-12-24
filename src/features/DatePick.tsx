@@ -22,20 +22,21 @@ const stay = (n: number) => (n <= 0 ? "당일" : `${n}박 ${n + 1}일`);
 const addDays = (s: string, n: number) => { const d = parse(s); d.setDate(d.getDate() + n); return fmt(d); };
 const FIRST_YEAR = 1990;
 
-type Props = { value: [string, string]; onChange: (v: [string, string]) => void; past?: boolean };
+type Props = { value: [string, string]; onChange: (v: [string, string]) => void; past?: boolean; cell?: boolean }; // cell: 어디 갈까의 네 칸 가운데 하나
 
-export default function DatePick({ value, onChange, past }: Props) {
+export default function DatePick({ value, onChange, past, cell }: Props) {
   const cal = usePop("dates");
   const n = nightsOf(value[0], value[1]);
+  const text = n > 0 ? span(value[0], value[1]).replace(/\u00a0\(.\)/g, "").replace(/ 20(?=\d\d\.)/, " ") : label(value[0]);
   return (
     <>
-      <button type="button" className="dp-bar" onClick={cal.open} aria-label="날짜 바꾸기">
+      {cell ? <button type="button" onClick={cal.open} aria-label="날짜 바꾸기"><small>언제 · {stay(n)}</small><b>{text}</b></button> : <button type="button" className="dp-bar" onClick={cal.open} aria-label="날짜 바꾸기">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" />
         </svg>
-        <b>{n > 0 ? span(value[0], value[1]).replace(/\u00a0\(.\)/g, "").replace(/ 20(?=\d\d\.)/, " ") : label(value[0])}</b>
+        <b>{text}</b>
         <span className="dp-stay">{stay(n)}</span>
-      </button>
+      </button>}
       {cal.on && <Calendar value={value} past={!!past} onDone={(v) => { onChange(v); back(); }} onClose={back} />}
     </>
   );

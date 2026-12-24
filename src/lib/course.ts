@@ -158,5 +158,13 @@ export async function nearCourses(spots: Rec[]): Promise<Course[]> {
   return out;
 }
 
+/** 이 달에 좋은 곳으로 만든 코스를 맨 앞에. 가까이에 많이 찾는 곳(spots)이 있으면 마지막에 들름. 겹치는 코스는 뺌 */
+export async function withSeason(season: Rec[], rest: Course[], spots: Rec[]): Promise<Course[]> {
+  const first = (await nearCourses(season))[0], at = first?.recs[0].rec.hit;
+  const mate = first && spots.slice(0, 8).find((x) => !first.recs.some((y) => samePlace(x.hit, y.rec.hit) || y.rec.hit.name.startsWith(x.hit.name)) && distM(x.hit, at) < 15000);
+  if (mate) first.recs.push({ rec: { ...mate, why: undefined }, kind: "spot" });
+  return first ? [first, ...rest.filter((c) => !c.recs.some((x) => first.recs.some((y) => samePlace(x.rec.hit, y.rec.hit))))].slice(0, 3) : rest;
+}
+
 /** "부여" "수원 권선구"처럼 부를 이름 */
 export const callName = (code: string) => (getRegion(code)?.name ?? "").replace(/(특별자치|특별|광역)[시도]$/, "").replace(/^(.+?)시(.+구)$/, "$1 $2").replace(/^(.{2,})[시군]$/, "$1");

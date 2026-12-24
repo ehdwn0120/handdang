@@ -13,7 +13,7 @@ export default function CourseRow({ name, title = `${name}, 처음이라면`, co
   return (
     <section className="rec-sec">
       <div className="rec-head"><h3>{title}</h3></div>
-      <p className="course-why">{courses[0].real ? "티맵으로 많이 이어서 간 곳들이에요" : "인기 있는 곳을 가까운 곳끼리 묶었어요"}</p>
+      <p className="course-why">{courses[0].recs[0].rec.season ? "고른 날짜에 좋은 곳부터 골랐어요" : courses[0].real ? "티맵으로 많이 이어서 간 곳들이에요" : "인기 있는 곳을 가까운 곳끼리 묶었어요"}</p>
       <div className="rec-row" key={name}>
         {courses.map((c) => {
           const on = c.recs.every((x) => inCart(x.rec.hit));
@@ -24,7 +24,7 @@ export default function CourseRow({ name, title = `${name}, 처음이라면`, co
                   <li key={x.rec.hit.poi.id}>
                     <button onClick={() => onOpen(x)}>
                       <Thumb hit={x.rec.hit} img={x.rec.img} />
-                      <span className="cart-name"><b>{nick(x.rec.hit.name)}</b><small>{{ spot: "명소", food: "식당", cafe: "카페" }[x.kind]}{i > 0 && ` · 앞 장소에서 ${fmtDist(distM(c.recs[i - 1].rec.hit, x.rec.hit))}`}</small></span>
+                      <span className="cart-name"><b>{nick(x.rec.hit.name)}</b><small>{{ spot: "명소", food: "식당", cafe: "카페" }[x.kind]}{x.rec.season && ` · ${x.rec.season}`}{i > 0 && ` · 앞 장소에서 ${fmtDist(distM(c.recs[i - 1].rec.hit, x.rec.hit))}`}</small></span>
                     </button>
                   </li>
                 ))}
