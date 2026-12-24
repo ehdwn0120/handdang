@@ -1,4 +1,5 @@
 // 사진 준비: HEIC → JPEG, 긴 변 1600px로 줄여 WebP(안 되는 폰은 JPEG)로, 썸네일 480px, EXIF(촬영 시각·위치) 읽기
+import heicUrl from "heic2any/dist/heic2any.min.js?url";
 import exifr from "exifr";
 
 export type Prepared = {
@@ -17,12 +18,23 @@ const THUMB = 480;
 
 const isHeic = (f: File) => /heic|heif/i.test(f.type) || /\.(heic|heif)$/i.test(f.name);
 
+type Heic = typeof import("heic2any").default;
+/** import()로 부르면 배포할 때마다 파일 이름이 바뀌어, 새 버전이 올라온 뒤 옛 화면에서 못 부름 → 이름이 그대로인 별도 파일로 */
+const loadHeic = () => new Promise<Heic>((res, rej) => {
+  const w = window as unknown as { heic2any?: Heic };
+  if (w.heic2any) return res(w.heic2any);
+  const s = document.createElement("script");
+  s.src = heicUrl;
+  s.onload = () => (w.heic2any ? res(w.heic2any) : rej(new Error("heic2any")));
+  s.onerror = () => rej(new Error("heic2any"));
+  document.head.appendChild(s);
+});
+
 export async function openPhoto(file: File): Promise<ImageBitmap> {
   const bmp = isHeic(file) ? null : await createImageBitmap(file).catch(() => null);
   if (bmp) return bmp;
   // 안드로이드 크롬 등은 HEIC를 못 읽음 → 변환 라이브러리를 그때만 불러옴
-  const { default: heic2any } = await import("heic2any");
-  const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 });
+  const out = await (await loadHeic())({ blob: file, toType: "image/jpeg", quality: 0.92 });
   return createImageBitmap(Array.isArray(out) ? out[0] : out);
 }
 
