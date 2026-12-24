@@ -90,7 +90,7 @@ function Fit({ bmp, busy, onSave }: { bmp: ImageBitmap; busy: boolean; onSave: (
         }}
         onPointerUp={(e) => fingers.current.delete(e.pointerId)} onPointerCancel={(e) => fingers.current.delete(e.pointerId)} />
       <label className="pic-zoom"><Person size={16} /><input type="range" min={1} max={MAX} step={0.02} value={v.zoom} style={{ "--at": `${((v.zoom - 1) / (MAX - 1)) * 100}%` } as CSSProperties} aria-label="사진 크기" onChange={(e) => move(0, 0, +e.target.value / v.zoom)} /><Person size={26} /></label>
-      <button className="btn btn-primary pic-btn" disabled={busy} onClick={save}>{busy ? "바꾸는 중…" : "이 사진으로 하기"}</button>
+      <button className="btn btn-primary pic-btn" disabled={busy} onClick={save}>{busy ? "바꾸는 중…" : "확인"}</button>
     </>
   );
 }

@@ -140,7 +140,7 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
             {end ? <span className="dp-stay">{stay(n)}</span> : <small>{past ? "자고 왔으면" : "자고 오면"} 오는 날도 눌러요</small>}
           </p>
           <button type="button" className="btn btn-primary" style={{ width: "100%" }} onClick={() => onDone([start, end ?? start])}>
-            이 날로 하기
+            확인
           </button>
         </div>}
       </section>
