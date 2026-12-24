@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { nextWeekend } from "../lib/store";
+import { X } from "../ui/bits";
 import "./recommend.css";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -54,12 +55,14 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
     ? Array.from({ length: year === THIS_YEAR ? now.getMonth() + 1 : 12 }, (_, i) => new Date(year, i, 1))
     : Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() + i, 1));
 
-  // 기록: 연도를 바꾸면 가는 날이 있는 달로 (없으면 올해는 맨 아래, 다른 해는 1월)
+  // 가는 날이 있는 달의 1일부터 보임 (없으면 기록의 올해는 맨 아래, 나머지는 맨 위)
   useEffect(() => {
     const box = scroll.current;
-    if (!past || !box) return;
-    const el = start.startsWith(`${year}-`) ? box.querySelector<HTMLElement>(`[data-m="${start.slice(0, 7)}"]`) : null;
-    box.scrollTop = el ? el.offsetTop - 8 : year === THIS_YEAR ? box.scrollHeight : 0;
+    if (!box) return;
+    const el = box.querySelector<HTMLElement>(`[data-m="${start.slice(0, 7)}"]`);
+    const picked = [...(el?.querySelectorAll<HTMLElement>(".edge") ?? [])].pop();
+    // 작은 폰에서 고른 날이 아래로 숨으면 그 날이 보일 만큼 더 내림
+    box.scrollTop = el ? Math.max(el.offsetTop, picked ? picked.offsetTop + picked.offsetHeight + 8 - box.clientHeight : 0) : past && year === THIS_YEAR ? box.scrollHeight : 0;
   }, [year, past, years]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tap = (d: string) => {
@@ -77,7 +80,7 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
       <section className="dp" role="dialog" aria-label="날짜 고르기" onClick={(e) => e.stopPropagation()}>
         <div className="dp-head">
           <h2>{past ? "언제 다녀왔어요?" : "언제 갈까요?"}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기">✕</button>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기"><X /></button>
         </div>
         {past && (
           <div className="dp-year">
@@ -118,7 +121,7 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
                         return (
                           <button type="button" key={d} className={cls} disabled={off} onClick={() => tap(d)} aria-pressed={!!edge}>
                             {i + 1}
-                            {d === start && <small>{end ? "가는 날" : "출발"}</small>}
+                            {d === start && <small>가는 날</small>}
                             {d === end && <small>오는 날</small>}
                             {d === today && !edge && <small>오늘</small>}
                           </button>
@@ -131,11 +134,15 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
             </div>
           </>
         )}
-        <div className="dp-foot">
+        {!(past && years) && <div className="dp-foot">
+          <p className="dp-sum" aria-live="polite">
+            <b>{span(start, end ?? start)}</b>
+            {end ? <span className="dp-stay">{stay(n)}</span> : <small>{past ? "자고 왔으면" : "자고 오면"} 오는 날도 눌러요</small>}
+          </p>
           <button type="button" className="btn btn-primary" style={{ width: "100%" }} onClick={() => onDone([start, end ?? start])}>
-            {span(start, end ?? start)} · {stay(n)}
+            이 날로 하기
           </button>
-        </div>
+        </div>}
       </section>
     </div>
   );
