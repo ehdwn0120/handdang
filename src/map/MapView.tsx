@@ -413,12 +413,12 @@ export default function MapView(p: Props) {
   const labelData = useRef<{ code: string; name: string; at: [number, number] }[]>([]);
   function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
     const deep = datas[datas.length - 1];
-    const unit = unitOf(want[want.length - 1].key), spots = new Map<string, [number, number][]>();
+    const unit = unitOf(want[want.length - 1].key), spots = new Map<string, [number, number][]>(), name = new Map<string, string>();
     for (const { properties: f } of want.length === 1 ? mainland(deep.features) : deep.features) {
       const c = unit(f!.code);
+      name.set(c, f!.name);
       spots.set(c, [...(spots.get(c) ?? []), clay.current?.names?.[f!.code] ?? [f!.lx, f!.ly]]);
     }
-    const name = new Map(deep.features.map((f) => [f.properties!.code as string, f.properties!.name as string]));
     labelData.current = [...spots].filter(([code]) => code !== want[want.length - 1].hide).map(([code, at]) => ({
       code, name: isWhole(code) ? getRegion(code)!.name : cityOf(code) !== code ? guName(code) : name.get(code)!,
       at: [0, 1].map((i) => at.reduce((s, a) => s + a[i], 0) / at.length) as [number, number], // 구로 나뉜 시는 구들의 가운데
