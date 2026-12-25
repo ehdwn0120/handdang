@@ -15,6 +15,8 @@ import { DeskLinks } from "./Help";
 import { TeamList } from "./Teams";
 import { TeamFace, TeamPicPane } from "./TeamPic";
 import { famNow } from "../data/scope";
+import { canPush, usePush } from "../sync/push";
+import { PushPane } from "./PushPane";
 import { VERSION, hasDesk, why } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
@@ -40,6 +42,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const teams = useTeams((s) => s.teams), many = teams.length > 1, pic = teams.find((t) => t.id === famNow())?.pic;
   const [names, setNames] = useState<{ id: string; name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
+  const push = usePush();
   const [name, setName] = useState(author);
   const pop = useRoute().pop;
   const [invite, setInvite] = useState<string | null>(null);
@@ -127,6 +130,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         <section className="card set-card">
           <Row label="내 이름" value={author || "정하기"} onClick={() => { setName(author); go({ pop: "set-me" }); }} />
           <Row label="길 안내" value={[home && "집", nav && NAV[nav]].filter(Boolean).join(" · ") || "정하기"} onClick={() => go({ pop: "set-nav" })} />
+          {push.ready && (canPush() || mode) && <Row label="새 기록 알림" value={push.on ? "켜짐" : canPush() ? "꺼짐" : "설치하면 돼요"} onClick={() => (canPush() ? go({ pop: "set-push" }) : guide.open())} />}
           <Row label="화면 색" value={`${COLOR[color]}, ${THEME[theme]}`} onClick={() => go({ pop: "set-view" })} />
           <Row label="기록 보관" value={<>{hasSupabase && <i className={`sync-dot sync-${sync.phase}`} />}{saved}</>} onClick={() => go({ pop: "set-data" })} />
           {trash.length > 0 && <Row label="지운 기록" value={`${trash.length}개`} onClick={() => go({ pop: "set-trash" })} />}
@@ -194,6 +198,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           </Pane>
         )}
 
+        {pop === "set-push" && <PushPane />}
         {pop === "set-view" && (
           <Pane title="화면 색">
             <div className="cat-pick color-pick" role="group" aria-label="지도 색">

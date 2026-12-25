@@ -7,8 +7,8 @@ android {
         applicationId "io.github.ehdwn0120.handdang" // 바꾸면 다른 앱이 됨
         minSdk 26
         targetSdk 36
-        versionCode 3 // 새 APK를 줄 때마다 1씩 올림
-        versionName "1.2"
+        versionCode 4 // 새 APK를 줄 때마다 1씩 올림
+        versionName "1.3"
     }
     buildTypes { release { minifyEnabled true } }
 }

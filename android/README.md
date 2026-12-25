@@ -1,7 +1,7 @@
 # 한땅한땅 안드로이드 앱
 
 한땅한땅 주소를 여는 껍데기입니다. 앱 내용은 웹에서 오므로 웹만 배포하면 바뀝니다.
-새 APK가 필요한 때: 아이콘, 이름, 주소, 안드로이드 규칙이 바뀔 때.
+새 APK가 필요한 때: 아이콘, 이름, 주소, 알림, 안드로이드 규칙이 바뀔 때.
 
 1. `app/build.gradle`의 `versionCode`를 1 올림
 2. `ANDROID_HOME=<SDK> gradle assembleRelease`

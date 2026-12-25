@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, type Mark, type Media, type Place, type Poi, type Trip } from "./db";
 import { cityOf, placePath, getRegion, childLayerUrl } from "../geo/regions";
 import { locate } from "../geo/locate";
+import { scoped } from "./scope";
 
 export type TripFull = Trip & { places: Place[]; media: Media[]; marks: Mark[] };
 
@@ -83,11 +84,19 @@ export type TripInput = {
   photos: DraftPhoto[];
 };
 
+/** 팀에 아직 안 알린 새 기록 [기록, 시각]. 서버에 올라간 뒤 알림 (sync/push.ts) */
+export const TELL = "handdang-tell";
+function tellLater(id: string) {
+  const k = scoped(TELL), old: [string, number][] = JSON.parse(localStorage.getItem(k) ?? "[]");
+  localStorage.setItem(k, JSON.stringify([...old, [id, Date.now()]].slice(-20)));
+}
+
 export async function saveTrip(input: TripInput): Promise<string> {
   const now = Date.now();
   const id = input.id ?? uid();
   await db.transaction("rw", db.trips, db.places, db.media, async () => {
     const prev = input.id ? await db.trips.get(input.id) : undefined;
+    if (input.status !== "draft" && prev?.status !== "confirmed") tellLater(id);
     await db.trips.put({
       id,
       title: input.title.trim() || "이름 없는 여행",
@@ -194,6 +203,7 @@ export async function dropDraftBlobs(ids: string[]) {
 
 /** 계획 → 다녀온 기록 */
 export async function markVisited(id: string) {
+  tellLater(id);
   await db.trips.update(id, { status: "confirmed", updatedAt: Date.now() });
 }
 

@@ -1,6 +1,16 @@
 // 이 화면이 보고 있는 팀. 앱을 여는 순간 정해지고, 팀을 바꾸면 앱을 새로 엶 → 두 팀 기록이 섞일 틈이 없음.
 //  · 이 폰에서 처음 쓴 팀(BASE)은 예전부터 쓰던 저장함 "handdang", 다른 팀은 "handdang-팀ID"
 export const BASE = "handdang-family", NOW = "handdang-now";
+const link = new URL(location.href), uuid = /^[0-9a-f-]{36}$/;
+/** 알림을 눌러 들어온 기록 (?team=팀&open=기록). 내가 들어간 팀일 때만 그 팀으로 엶 */
+export const wanted = ((team, trip) => {
+  if (!team || !trip) return null;
+  link.searchParams.delete("team"); link.searchParams.delete("open");
+  history.replaceState(history.state, "", link.pathname + link.search + link.hash);
+  if (!uuid.test(team) || !uuid.test(trip) || !(localStorage.getItem("handdang-teams") ?? localStorage.getItem(BASE) ?? "").includes(team)) return null;
+  localStorage.setItem(NOW, team);
+  return trip;
+})(link.searchParams.get("team"), link.searchParams.get("open"));
 const base = localStorage.getItem(BASE), now = localStorage.getItem(NOW);
 /** 처음 쓴 팀이면 "", 다른 팀이면 팀ID */
 export const SCOPE = now && now !== base ? now : "";

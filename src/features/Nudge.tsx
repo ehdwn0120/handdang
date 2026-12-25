@@ -10,6 +10,8 @@ import { X } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
 import { TripCover } from "./trips/TripCard";
 import { useTeamNews } from "./Team";
+import { canPush, pushNo, usePush } from "../sync/push";
+import { turnOn } from "./PushPane";
 import "./extras.css";
 
 const KEY = "handdang-nudge";
@@ -20,7 +22,7 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
   const [seen, setSeen] = useState(load);
   const save = (s: Seen) => { localStorage.setItem(KEY, JSON.stringify(s)); setSeen(s); };
   const t = today();
-  const team = useTeamNews();
+  const team = useTeamNews(), push = usePush();
 
   if (team.joined.length) return (
     <div className="nudge card" role="region" aria-label="새 팀원">
@@ -31,6 +33,21 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
         <div className="nudge-btns">
           <button className="btn btn-primary btn-sm" onClick={team.ok}>반가워요</button>
           {team.owner && <button className="btn btn-sm nudge-no" onClick={() => { team.ok(); go({ tab: "settings" }); }}>모르는 사람이에요</button>}
+        </div>
+      </div>
+    </div>
+  );
+
+  // 새 기록 알림은 한 번만 물어봄
+  if (push.ready && !push.asked && team.many && canPush() && Notification.permission !== "denied") return (
+    <div className="nudge card" role="region" aria-label="새 기록 알림">
+      <div className="nudge-cover nudge-cat"><img src="./art/pose/n-sit.webp" alt="" /></div>
+      <div className="nudge-body">
+        <h4>가족이 기록을 남기면 알려 줄까?</h4>
+        <p className="nudge-cap">설정에서 언제든 끌 수 있어</p>
+        <div className="nudge-btns">
+          <button className="btn btn-primary btn-sm" onClick={() => void turnOn()}>응, 알려 줘</button>
+          <button className="btn btn-sm" onClick={pushNo}>괜찮아</button>
         </div>
       </div>
     </div>

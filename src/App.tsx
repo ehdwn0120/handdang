@@ -31,7 +31,8 @@ import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
 import { hasSupabase, supabase } from "./sync/supabase";
 import { SCOPE } from "./data/scope";
-import { clearAll, isOwner, markLoggedOut, saveMyName, startSync, stopSync, unsentAll, useSync, useTeams } from "./sync/sync";
+import { clearAll, isOwner, markLoggedOut, saveMyName, startSync, stopSync, syncNow, unsentAll, useSync, useTeams } from "./sync/sync";
+import { listenOpen, loadPush, useWanted } from "./sync/push";
 import { ask } from "./lib/Dialog";
 import "./app.css";
 
@@ -58,8 +59,10 @@ export default function App() {
       if (off) return;
       setMine(uid);
       startSync();
+      void loadPush();
     })();
-    return () => { off = true; stopSync(); };
+    const deaf = listenOpen(() => void syncNow());
+    return () => { off = true; deaf(); stopSync(); };
   }, [uid]);
   if (hasSupabase && session === null) return <Login />;
   if (!ready || session === undefined || (uid && mine !== uid)) return <div className="boot paper"><Seal size={72} /></div>;
@@ -118,6 +121,14 @@ function Main() {
     void ask({ title: "쓰던 내용을 버릴까요?", message: "아직 저장하지 않았어요.", ok: "버리기", no: "계속 쓰기", danger: true })
       .then((yes) => (yes ? drop() : go({ edit: lastEdit.current })));
   }, [route.edit]);
+  // 알림을 눌러 들어왔으면 그 기록이 도착하는 대로 엶
+  const wanted = useWanted((s) => s.trip);
+  useEffect(() => {
+    if (!wanted) return;
+    if (!trips?.some((t) => t.id === wanted)) { const t = setTimeout(() => useWanted.setState({ trip: null }), 30_000); return () => clearTimeout(t); } // 안 오면 그만 기다림
+    useWanted.setState({ trip: null });
+    go({ tab: "map", rec: false, recap: null, home: false, edit: null, trip: wanted });
+  }, [wanted, trips]);
   // '앞으로' 가서 이미 끝난 여러 곳 고르기나 지운 기록에 닿으면 빈 화면 대신 바탕 화면으로
   const gone = !!trips && !!route.trip && !trips.some((t) => t.id === route.trip);
   useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);

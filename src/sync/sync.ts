@@ -16,6 +16,7 @@ import { supabase } from "./supabase";
 import { DRAFT, useDraft, usePrefs } from "../lib/store";
 import { callFn } from "../lib/tour";
 import { noteError, why } from "../lib/diag";
+import { pushForget, tellTeam } from "./push";
 
 type TableName = "trips" | "places" | "media" | "marks";
 const TABLES: TableName[] = ["trips", "places", "media", "marks"];
@@ -86,6 +87,7 @@ export async function syncNow(): Promise<void> {
         await checkMember();
         const photoErr = await uploadPhotos(); // 사진이 안 올라가도 글은 계속 맞춤
         await push();
+        void tellTeam().catch(() => {});
         await pull();
         useSync.setState({ lastSync: Date.now() });
         if (photoErr) throw photoErr;
@@ -579,6 +581,7 @@ export const markLoggedOut = () => { if (!localStorage.getItem(OWNER)) localStor
 
 /** 로그아웃: 서버에서 먼저 로그아웃하고(실패하면 아무것도 안 지움) 이 폰의 기록을 비움 */
 export async function leave() {
+  await pushForget();
   const { error } = await supabase!.auth.signOut({ scope: "local" }); // 이 폰만 (다른 폰은 그대로)
   if (error) throw new Error("인터넷에 연결한 뒤 다시 로그아웃해 주세요.");
   stopSync();

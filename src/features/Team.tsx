@@ -84,7 +84,7 @@ export function useTeamNews() {
     });
   }, [me]);
   const owner = me?.role === "owner";
-  return { joined, ok: () => { save(all); setJoined([]); }, alone: all.length === 1 && owner, owner };
+  return { joined, ok: () => { save(all); setJoined([]); }, alone: all.length === 1 && owner, many: all.length > 1, owner };
 }
 
 /** 로그인 전, 초대받은 사람이 보는 내용. 아직 모르거나 못 물어봤으면 null */
