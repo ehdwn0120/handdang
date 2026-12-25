@@ -1,7 +1,7 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { childLayerUrl, childrenOf, getRegion, pathOf, shortSido } from "../geo/regions";
+import { childLayerUrl, childrenOf, cityOf, getRegion, isWhole, partsOf, pathOf, shortSido, type Region } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
@@ -20,7 +20,7 @@ import Modes, { NoFit } from "./Modes";
 import { famous, fitName, fitSpots, inSeason, monthOf, seasonSpots, useFit, type Want } from "../lib/fit";
 import CourseRow from "./CourseRow";
 import RouteBox from "./RouteBox";
-import { firstVisits, sggKey } from "../lib/stats";
+import { firstVisits } from "../lib/stats";
 import { CatSay } from "./Hud";
 import "./recommend.css";
 
@@ -99,8 +99,12 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
 
   const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
   const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
-  // 지역 크기에 맞춘 반경 (가운데 → 모서리), 1~20km
-  const radius = r ? Math.min(20000, Math.max(1500, distM({ lng: r.bbox[0], lat: r.bbox[1] }, { lng: r.bbox[2], lat: r.bbox[3] }) / 2)) : 0;
+  const radius = r ? reach(r) : 0;
+  // 시 전체는 구마다 찾아 섞음 (한 원으로는 넓은 시의 가장자리가 빠지고, 한 구에 몰림)
+  const each = <T,>(f: (at: { lng: number; lat: number }, radius: number, where: string) => Promise<T>) => Promise.all(partsOf(code).map((c) => {
+    const g = getRegion(c)!;
+    return f({ lng: g.center[0], lat: g.center[1] }, reach(g), isWhole(code) ? `${nearName(c, code)} ` : "카카오 ");
+  }));
 
   // 두 분 기록: 가 본 곳 + 자주 가는 종류
   const mine = useMemo(() => {
@@ -126,13 +130,13 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     const k = mine.n >= 3 && own && mine.top.includes(own) ? own : undefined;
     return { x: k ? { ...x, why: `우리가 자주 가는 ${k}` } : x, i, s: k ? 0 : 1 };
   }).sort((a, b) => a.s - b.s || a.i - b.i).map((o) => o.x);
-  const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 ${i + 1}번째` }));
+  const kakaoRecs = (xs: PoiHit[], where: string) => xs.map((hit, i): Rec => ({ hit, why: `${where}검색 ${i + 1}번째` }));
 
   // 관광공사 자료를 못 받으면 카카오 '관광명소' 분류로 채움 (관광공사가 되살아나면 다시 관광공사 쪽)
   const spotsFromKakao = (ok: <T>(f: (x: T) => void) => (x: T) => void) => {
     if (!at || !hasKakao) return setSpots([]);
-    searchKakaoCategory("AT4", at, radius)
-      .then(ok((xs) => setSpots(xs.map((hit, i) => ({ hit, why: `카카오 관광명소 ${i + 1}번째` })))))
+    each((at, radius, where) => searchKakaoCategory("AT4", at, radius).then((xs) => xs.map((hit, i): Rec => ({ hit, why: `${where}관광명소 ${i + 1}번째` }))))
+      .then(ok((xs) => setSpots(mix(xs))))
       .catch(ok(() => setSpots([])));
   };
 
@@ -140,23 +144,19 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     if (!at) return;
     let live = true; // 지역을 바꾼 뒤 늦게 온 이전 지역 결과는 버림
     const ok = <T,>(f: (x: T) => void) => (x: T) => { if (live) f(x); };
-    const p = { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)) };
+    const list = (type: string, n: string, why: string) => each((at, radius) =>
+      tour("locationBasedList2", { mapX: String(at.lng), mapY: String(at.lat), radius: String(Math.round(radius)), contentTypeId: type, arrange: "S", numOfRows: n }).then((xs) => xs.map((t) => fromTour(t, why))));
+    const kakao = (type: "FD6" | "CE7") => each((at, radius, where) => searchKakaoCategory(type, at, radius).then((xs) => kakaoRecs(xs, where))).then((xs) => byTaste(mix(xs)));
     setSpots(null); setFood(null); setCafe(null);
-    tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
-      .then(ok((xs) => (xs.length ? setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지"))) : spotsFromKakao(ok))))
+    list("12", "15", "관광공사가 소개하는 관광지")
+      .then(ok((xs) => (xs.some((x) => x.length) ? setSpots(mix(xs)) : spotsFromKakao(ok))))
       .catch(ok((e) => { console.warn("tour", e); spotsFromKakao(ok); }));
     // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
     Promise.all([
-      tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
-      hasKakao ? searchKakaoCategory("FD6", at, radius).then((xs) => byTaste(kakaoRecs(xs))).catch(() => [] as Rec[]) : Promise.resolve([] as Rec[]),
-    ]).then(ok(([a, b]) => {
-      const out: Rec[] = [];
-      const seen = new Set<string>();
-      const add = (x?: Rec) => { const n = x?.hit.name.replace(/\s/g, ""); if (x && n && !seen.has(n)) { seen.add(n); out.push(x); } };
-      for (let i = 0; i < Math.max(a.length, b.length); i++) { add(a[i]); add(b[i]); }
-      setFood(out);
-    }));
-    if (hasKakao) searchKakaoCategory("CE7", at, radius).then(ok((xs) => setCafe(byTaste(kakaoRecs(xs))))).catch(ok(() => setCafe([])));
+      list("39", "10", "관광공사가 소개하는 음식점").then(mix).catch(() => [] as Rec[]),
+      hasKakao ? kakao("FD6").catch(() => [] as Rec[]) : Promise.resolve([] as Rec[]),
+    ]).then(ok((xs) => setFood(mix(xs))));
+    if (hasKakao) kakao("CE7").then(ok(setCafe)).catch(ok(() => setCafe([])));
     else setCafe([]);
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,8 +203,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     setNopo(null);
     (async () => {
       const all: Nopo[] = await fetch("nopo.json").then((x) => x.json());
-      const zone = /^KR-50[A-Z]$/.test(code), area = zone ? "KR-50" : code; // 제주 구역은 제주 전체에서 찾아 위치로 거름
-      const here = all.filter((s) => s.r.some((c) => c.startsWith(area) || (c.length > 5 && code.startsWith(c)))).slice(0, 32);
+      const zone = /^KR-50[A-Z]$/.test(code), areas = zone ? ["KR-50"] : partsOf(code); // 제주 구역은 제주 전체에서 찾아 위치로 거름
+      const here = all.filter((s) => s.r.some((c) => areas.some((a) => c.startsWith(a) || (c.length > 5 && a.startsWith(c))))).slice(0, 32);
       const found: Rec[] = [];
       for (let i = 0; i < here.length && found.length < 5; i += 4) {
         for (const h of await Promise.all(here.slice(i, i + 4).map(findNopo))) if (h && found.length < 5 && (!zone || pathOf((await locate(h.lng, h.lat, "KR").catch(() => null)) ?? "").includes(code))) found.push({ hit: h, badge: "백년가게", why: "30년 넘게 이어 온 백년가게" });
@@ -239,17 +239,18 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const near1 = pickKeys.split(",").flatMap((k) => extra[k] ?? []);
   const sorted = (list: Rec[] | null, kind: Kind, only = false) => list && (byNear ? byPicks(list, kind, mineNow, near1, only) : list);
   const count = (c: string) => picks.filter((p) => p.code === c).length;
-  const others = [...trip].filter((c) => c !== code && count(c));
-  const nearby = neighbors(code).filter((c) => !others.includes(c));
+  const city = cityOf(code), family = [...new Set([city, code, ...partsOf(city)])]; // 수원 전체 · 지금 보는 구 · 나머지 구
+  const others = [...trip].filter((c) => !family.includes(c) && count(c));
+  const nearby = neighbors(code).filter((c) => !others.includes(c) && !family.includes(c));
 
   async function savePlan() {
     setSaving(true);
     const pois = [];
     for (const { hit: h } of mineNow) {
       const rc = await locate(h.lng, h.lat, "KR").catch(() => null);
-      pois.push({ name: h.name, regionCode: rc ?? code, lat: h.lat, lng: h.lng, poi: h.poi });
+      pois.push({ name: h.name, regionCode: rc ?? partsOf(code)[0], lat: h.lat, lng: h.lng, poi: h.poi });
     }
-    useDraft.getState().setDraft({ ...emptyDraft(), status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
+    useDraft.getState().setDraft({ ...emptyDraft(), title: isWhole(code) && !pois.length ? `${callName(code)} 여행` : "", status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : partsOf(code), pois }, true);
     go({ rec: false, edit: "plan" }, { replace: true });
   }
 
@@ -285,10 +286,12 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       <div className="page-inner">
         <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈까?</b><span>{placeLabel(r.code)} ▾</span></button>} />
         <Modes />
-        {others.length + nearby.length > 0 && (
+        {family.length + others.length + nearby.length > 1 && (
           <nav className="near" aria-label="옆 동네">
             <div className="near-row" key={code}>
-              <span className="near-now" aria-current="page">{nearName(code, code)}{count(code) > 0 && <i>{count(code)}</i>}</span>
+              {family.map((c) => (c === code
+                ? <span key={c} className="near-now" aria-current="page">{nearName(c, code)}{count(c) > 0 && <i>{count(c)}</i>}</span>
+                : <button key={c} className={count(c) ? "has" : undefined} onClick={() => go({ region: c })}>{nearName(c, code)}{count(c) > 0 && <i>{count(c)}</i>}</button>))}
               {others.map((c) => <button key={c} className="has" onClick={() => go({ region: c })}>{nearName(c, code)}<i>{count(c)}</i></button>)}
               {nearby.map((c) => <button key={c} onClick={() => go({ region: c })}>{nearName(c, code)}</button>)}
             </div>
@@ -315,7 +318,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         {picks.length > 0 && (
           <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
             <b>담은 곳</b>
-            <span>{mineNow.length ? [code, ...others].filter(count).map((c) => `${nearName(c, code)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span>
+            <span>{mineNow.length ? [...family, ...others].filter((c) => trip.has(c) && count(c)).map((c) => `${nearName(c, code)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span>
             <em>보기 ›</em>
           </button>
         )}
@@ -339,6 +342,19 @@ function kindOf(category: string): string | null {
 }
 
 
+/** 지역 크기에 맞춘 반경 (가운데 → 모서리), 1~20km */
+const reach = ({ bbox: [w, s, e, n] }: Region) => Math.min(20000, Math.max(1500, distM({ lng: w, lat: s }, { lng: e, lat: n }) / 2));
+
+/** 여러 목록을 번갈아 하나로. 같은 이름은 한 번만 */
+function mix(lists: Rec[][]): Rec[] {
+  const out = new Map<string, Rec>();
+  for (let i = 0; i < Math.max(...lists.map((x) => x.length)); i++) for (const l of lists) {
+    const n = l[i]?.hit.name.replace(/\s/g, "");
+    if (n && !out.has(n)) out.set(n, l[i]);
+  }
+  return [...out.values()];
+}
+
 /** 시군구 이름 줄이기: 수원시장안구 → 수원 장안구 */
 function shortSgg(n: string) {
   const m = n.match(/^(.+?)시(.+구)$/);
@@ -347,8 +363,9 @@ function shortSgg(n: string) {
 
 /** 옆 동네 줄에 쓰는 짧은 이름. 같은 시 안의 구는 구 이름만 (수원 영통구 → 영통구) */
 function nearName(c: string, from: string) {
-  const [a, b] = [c, from].map((x) => shortSgg(getRegion(x)?.name ?? "").split(" "));
-  return a.length > 1 && !c.startsWith("KR-50") && a[0] === b[0] ? a[1] : a.join(" ");
+  const n = shortSgg(getRegion(c)?.name ?? "");
+  if (cityOf(c) !== cityOf(from)) return n;
+  return isWhole(c) ? `${callName(c)} 전체` : cityOf(c) === c ? n : n.split(" ")[1];
 }
 /** 담은 곳 묶음 이름: 경기 수원 권선구 / 예산군 광시면 */
 export function placeName(c: string) {
@@ -376,7 +393,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   if (pop === "spin") return <Roulette trips={trips} />;
   if (/^(weekend|dates|who|sky|want)$/.test(pop ?? "")) return <Weekend trips={trips} />; // 나머지는 그 화면의 네 칸에서 연 것
   const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
-  const sub = sido ? childrenOf(sido).filter((x) => childLayerUrl(x.code)).sort((a, b) => a.code.localeCompare(b.code)) : [];
+  const sub = sido ? [...new Set(childrenOf(sido).filter((x) => childLayerUrl(x.code)).map((x) => x.code).sort().map(cityOf))].map((c) => getRegion(c)!) : []; // 구로 나뉜 시는 단추 하나로
   const pick = (c: string) => go({ region: c }, { replace: over });
   const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : go({ pop: `area:${c}` }));
   const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
@@ -404,7 +421,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
             <CatSay who="nabi">{sName}에서 어디로 갈래?</CatSay>
             <button className="btn btn-primary sido-all" onClick={() => pick(sido)}>{sName} 전체</button>
             <div className="sido-grid">
-              {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}{fv.has(sggKey(x.code)) && <i className="been-dot" role="img" aria-label="가 봤어요" />}</button>)}
+              {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}{fv.has(x.code) && <i className="been-dot" role="img" aria-label="가 봤어요" />}</button>)}
             </div>
             {from && <button className="btn sido-other" onClick={() => go({ pop: "area:" })}>다른 시·도 고르기</button>}
           </>

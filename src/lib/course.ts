@@ -1,5 +1,5 @@
 // 코스 추천: 담은 곳과 이어서 많이 가는 곳(티맵 이동 기록), 담은 곳 근처, 처음 가는 지역의 추천 코스
-import { getRegion, pathOf } from "../geo/regions";
+import { getRegion, isWhole, partsOf, pathOf } from "../geo/regions";
 import type { Rec } from "../features/Recommend";
 import { findPick, type Kind, type Pick } from "./cart";
 import { distM } from "./here";
@@ -22,6 +22,7 @@ const JEJU: Record<string, string[]> = { "KR-50N": ["50110"], "KR-50E": ["50110"
 /** 자료를 찾을 시군구 코드. 시·도 전체는 너무 넓어서 없음 */
 function sggOf(code: string): string[] {
   if (JEJU[code]) return JEJU[code];
+  if (isWhole(code)) return partsOf(code).map((c) => c.slice(3));
   if (code.startsWith("KR-50") && code.length === 13) return [code.slice(3, 8)];
   const c = pathOf(code).find((x) => /^KR-\d{5}$/.test(x));
   return c ? [c.slice(3)] : [];

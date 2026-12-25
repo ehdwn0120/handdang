@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MapView from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
-import { childLayerUrl, geoVersion, getRegion, loadIndex, pathOf } from "./geo/regions";
+import { childLayerUrl, geoVersion, getRegion, isWhole, loadIndex, pathOf } from "./geo/regions";
 import { back, go, leavePick, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal, X } from "./ui/bits";
@@ -104,7 +104,8 @@ function Main() {
   const onHeight = useCallback((h: number) => setSheetH(h), []);
   useEffect(() => setSnap("peek"), [route.region]);
 
-  const region = route.region && getRegion(route.region) ? route.region : null;
+  const area = route.region && getRegion(route.region) ? route.region : null;
+  const region = isWhole(area) ? getRegion(area)!.parent : area; // 시 전체는 추천에만 있고, 지도에는 그 시·도를 보여 줌
   const picking = route.pick && !!draft;
   const formOpen = !!route.edit;
   // 기록 화면을 '뒤로'로 닫으면 쓰던 초안은 버림 (안 그러면 다음 새 기록에 이전 장소가 남음). 고친 게 있으면 먼저 물어봄
@@ -272,7 +273,7 @@ function Main() {
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
       {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={all} />}
-      {route.rec && region && !formOpen && <Recommend code={region} trips={all} />}
+      {route.rec && area && !formOpen && <Recommend code={area} trips={all} />}
       {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 

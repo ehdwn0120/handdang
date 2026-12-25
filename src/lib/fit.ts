@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { Rec } from "../features/Recommend";
 import { locate } from "../geo/locate";
-import { getRegion, pathOf, shortSido } from "../geo/regions";
+import { getRegion, partsOf, pathOf, shortSido } from "../geo/regions";
 import { callName } from "./course";
 import { distM } from "./here";
 import { bareName, samePlace, searchKakao, type PoiHit } from "./poi";
@@ -153,9 +153,9 @@ const TOP = "가볼만한곳";
 type Spot = { lat: number; lng: number };
 /** 이 동네에서 찾기. 시·군·구는 이름으로 찾아야 유명한 곳이 나옴. 읍·면·동과, 이름 하나로 묶이지 않는 제주 동·서쪽은 가운데에서 둘러봄 */
 function finder(code: string, at: Spot, radius: number) {
-  const land = askName(code), named = getRegion(code)!.level < 3;
+  const land = askName(code), named = getRegion(code)!.level < 3, own = partsOf(code);
   const ask = (q: string) => (named && !(/^KR-50[EW]$/.test(code) && q !== TOP) ? searchKakao(`${land} ${q}`) : searchKakao(q, at, radius, true)).catch(() => []);
-  const here = async (h: PoiHit) => !named || pathOf((await locate(h.lng, h.lat, "KR").catch(() => null)) ?? "").includes(code);
+  const here = async (h: PoiHit) => !named || pathOf((await locate(h.lng, h.lat, "KR").catch(() => null)) ?? "").some((c) => c === code || own.includes(c));
   return { land, named, ask, here };
 }
 
@@ -167,7 +167,7 @@ export function seasonSpots(code: string, at: Spot, radius: number, m: number): 
   return seasons.get(k)!;
 }
 async function findSeason(code: string, at: Spot, radius: number, m: number): Promise<Rec[]> {
-  const { land, ask, here } = finder(code, at, radius), now = SEASON.filter((s) => s.m.includes(m)), n = Number(code.replace(/\D/g, "")) % now.length;
+  const { land, ask, here } = finder(code, at, radius), now = SEASON.filter((s) => s.m.includes(m)), n = Number(partsOf(code)[0].replace(/\D/g, "")) % now.length;
   const mine = [...now.slice(n), ...now.slice(0, n)];
   const found = await Promise.all(mine.map((s) => ask(s.ask))), out: Rec[] = [];
   for (let i = 0; i < 8; i++) for (const [j, xs] of found.entries()) {

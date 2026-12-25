@@ -21,13 +21,33 @@ let indexPromise: Promise<void> | null = null;
 export function loadIndex(): Promise<void> {
   indexPromise ??= fetch(`${base}geo/index.json`)
     .then((r) => r.json())
-    .then((j) => { index = j.regions; geoVersion = j.version; });
+    .then((j) => { index = j.regions; geoVersion = j.version; joinGus(); });
   return indexPromise;
 }
 
+// 구로 나뉜 시(수원·창원 …)는 자료에 구만 있어서 시 하나를 따로 만들어 둠. 코드는 "KR-41:수원시"
+const whole: Record<string, Raw & { gus: string[] }> = {};
+const cityOfGu: Record<string, string> = {};
+function joinGus() {
+  for (const [code, r] of Object.entries(index!)) {
+    const n = /^KR-\d{5}$/.test(code) && r.n.match(/^(.+시).+구$/)?.[1];
+    if (!n) continue;
+    const key = `${r.p}:${n}`, w = (whole[key] ??= { n, p: r.p, l: 2, b: [...r.b], c: [0, 0], gus: [] });
+    w.gus.push(code);
+    w.b = w.b.map((x, i) => (i < 2 ? Math.min : Math.max)(x, r.b[i]));
+    w.c = [0, 1].map((i) => w.gus.reduce((s, g) => s + index![g].c[i], 0) / w.gus.length);
+    cityOfGu[code] = key;
+  }
+}
+/** 구면 그 구가 든 시, 아니면 그대로 */
+export const cityOf = (code: string) => cityOfGu[code] ?? code;
+/** 구로 나뉜 시면 구들, 아니면 자기 하나 */
+export const partsOf = (code: string) => whole[code]?.gus ?? [code];
+export const isWhole = (code: string | null | undefined) => !!code && code in whole;
+
 export function getRegion(code: string | null | undefined): Region | null {
   if (!code || !index) return null;
-  const r = index[code];
+  const r = index[code] ?? whole[code];
   if (!r) return null;
   return { code, name: r.n, parent: r.p, level: r.l, bbox: r.b as Region["bbox"], center: r.c as Region["center"] };
 }
@@ -44,7 +64,7 @@ export function pathOf(code: string): string[] {
   let cur: string | null = code;
   while (cur) {
     out.unshift(cur);
-    cur = index?.[cur]?.p ?? null;
+    cur = (index?.[cur] ?? whole[cur])?.p ?? null;
   }
   return out;
 }

@@ -1,17 +1,12 @@
 // 정복률·결산·추억 카드용 계산. 시군구는 일반구를 시 하나로 합쳐 센다 (수원 장안구·팔달구 → 수원시)
 import type { TripFull, Visit } from "../data/repo";
-import { childrenOf, getRegion, shortSido } from "../geo/regions";
+import { childrenOf, cityOf, getRegion, shortSido } from "../geo/regions";
 import { today } from "./store";
 
 const SGG = /^KR-\d{5}$/;
-const CITY_GU = /^(.+시).+구$/;
 
 /** 시군구 코드 → 합친 키 (일반구면 "KR-41:수원시", 아니면 코드 그대로) */
-export function sggKey(code: string): string {
-  const r = getRegion(code);
-  const m = r?.name.match(CITY_GU);
-  return m ? `${r!.parent}:${m[1]}` : code;
-}
+export const sggKey = cityOf;
 /** 여러 도시에 있는 이름(중구, 고성군)은 앞에 시·도를 붙임 */
 export function sggName(key: string): string {
   if (key.includes(":")) return key.split(":")[1];

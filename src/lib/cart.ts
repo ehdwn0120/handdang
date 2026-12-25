@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { liveQuery } from "dexie";
 import { db, uid, type Mark } from "../data/db";
-import { getRegion, pathOf } from "../geo/regions";
+import { cityOf, getRegion, isWhole, partsOf, pathOf } from "../geo/regions";
 import { myId } from "./marks";
 import { distM } from "./here";
 import { samePlace, type PoiHit } from "./poi";
@@ -71,16 +71,19 @@ export function loadAdj(): Promise<void> {
 
 export const adjOf = () => Object.entries(adj);
 
-/** 맞닿은 동네, 가까운 순 */
+/** 맞닿은 동네, 가까운 순. 시 전체에서 보면 옆도 시 단위로 */
 export function neighbors(code: string): string[] {
   const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lat, lng }; };
-  return (adj[code] ?? []).filter((c) => getRegion(c)).sort((a, b) => distM(at(code), at(a)) - distM(at(code), at(b)));
+  const own = partsOf(code), next = own.flatMap((c) => adj[c] ?? []).filter((c) => getRegion(c) && !own.includes(c));
+  return [...new Set(isWhole(code) ? next.map(cityOf) : next)].sort((a, b) => distM(at(code), at(a)) - distM(at(code), at(b)));
 }
 
 /** 같은 곳이거나, 한쪽이 다른 쪽 안에 있거나, 맞닿아 있음 (크기가 다르면 큰 쪽에 맞춰 견줌) */
 export function near(a: string, b: string): boolean {
-  const pa = pathOf(a), pb = pathOf(b), n = Math.min(pa.length, pb.length) - 1;
-  return pa[n] === pb[n] || !!adj[pa[n]]?.includes(pb[n]);
+  return partsOf(a).some((x) => partsOf(b).some((y) => {
+    const pa = pathOf(x), pb = pathOf(y), n = Math.min(pa.length, pb.length) - 1;
+    return pa[n] === pb[n] || !!adj[pa[n]]?.includes(pb[n]);
+  }));
 }
 
 /** code와 한 여행으로 이어진 동네들 */

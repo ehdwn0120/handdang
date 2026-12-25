@@ -7,11 +7,10 @@ import { useStamps } from "../../lib/store";
 import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
 import { back, go, useRoute } from "../../lib/router";
-import { regionCaption } from "../../geo/regions";
 import { PageBar, Edit, Pin, Trash } from "../../ui/bits";
 import YouTube from "./YouTube";
 import MiniMap from "./MiniMap";
-import { getRegion } from "../../geo/regions";
+import { cityOf, getRegion, isWhole, regionCaption } from "../../geo/regions";
 import Talk from "./Talk";
 import { mapLinks } from "../../lib/poi";
 
@@ -56,6 +55,11 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
             className="btn btn-primary"
             style={{ width: "100%", marginTop: 16 }}
             onClick={async () => {
+              // 시 전체로 잡은 계획은 안 간 구까지 칠해지지 않게 먼저 물어봄
+              const gus = trip.places.filter((p) => !p.poi).map((p) => p.regionCode), city = gus.map(cityOf).find((c, i, all) => isWhole(c) && all.indexOf(c) !== i);
+              if (city && !(await ask({ title: `${getRegion(city)!.name}를 모두 칠할까요?`, message: `계획에 넣은 구 ${gus.filter((c) => cityOf(c) === city).length}곳이 칠해져요. 안 간 구가 있으면 빼 주세요.`, ok: "모두 칠하기", no: "안 간 구 빼기" }))) {
+                return go({ edit: trip.id, trip: null }, { replace: true });
+              }
               const before = computeVisits(all);
               const fresh = [...new Set(trip.places.map((p) => p.regionCode))].filter((c) => !before.has(c));
               await markVisited(trip.id);
