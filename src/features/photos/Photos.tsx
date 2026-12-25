@@ -9,7 +9,7 @@ import { Plus, X } from "../../ui/bits";
 import "./photos.css";
 
 /** 사진 고르기 → 줄이고 이 기기에 저장 → DraftPhoto 목록을 넘김 */
-export function PhotoPick({ onAdd, label = "사진 추가" }: { onAdd: (p: DraftPhoto[]) => void; label?: string }) {
+export function PhotoPick({ onAdd, label = "사진 넣기" }: { onAdd: (p: DraftPhoto[]) => void; label?: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);

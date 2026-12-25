@@ -240,7 +240,7 @@ async function checkMember() {
   setFam(me.family_id);
   checkedAt = Date.now();
   useMe.setState({ me });
-  if (!me.family_id) throw new Error("아직 가족에 들어가 있지 않아요. 가족에게 초대 링크를 받아 열어 주세요.");
+  if (!me.family_id) throw new Error("아직 들어간 팀이 없어요. 가족에게 받은 초대 링크를 열어 주세요.");
   // 새 휴대폰: 서버에 정해 둔 내 이름을 그대로 씀
   if (me.name && (!usePrefs.getState().author || useTeams.getState().teams.length > 1)) usePrefs.getState().setAuthor(me.name);
 }
@@ -278,7 +278,7 @@ export async function deleteAccount(action: "delete_me" | "delete_family") {
   const more = action === "delete_family" && useTeams.getState().teams.length > 1; // 다른 팀이 있으면 로그아웃하지 않고 그리로
   const raw = await callFn("account", { action, family: famNow() });
   const j = JSON.parse(raw || "{}");
-  if (!j.ok) throw new Error(j.error ?? "지우지 못했어요");
+  if (!j.ok) throw new Error(j.error ?? "지우지 못했어요. 인터넷을 확인하고 다시 해 주세요.");
   stopSync();
   if (more) { await running?.catch(() => {}); return dropTeam("팀 기록을 모두 지웠어요"); }
   await clearAll();

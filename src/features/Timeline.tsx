@@ -19,7 +19,7 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>기록</h1></div>
         <CatSay who="nyang">{done ? `지금까지 ${done}번 다녀왔어! 또 어디 갈까?` : "첫 깃발은 내가 꽂을래!"}</CatSay>
-        {recapYear && (
+        {recapYear && years.has(recapYear) && (
           <button className="recap-banner" onClick={() => go({ recap: recapYear })}>{recapYear}년 결산 보기 <span>›</span></button>
         )}
         {plans.length > 0 && (

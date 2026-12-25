@@ -5,13 +5,14 @@ import { childLayerUrl, childrenOf, getRegion, pathOf, shortSido } from "../geo/
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
+import { noteError } from "../lib/diag";
 import { distM, fmtDist } from "../lib/here";
 import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { objJosa } from "../lib/josa";
-import { PageBar, Check, Plus } from "../ui/bits";
+import { PageBar, Check, KindIcon, Plus } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
 import Roulette from "./Roulette";
@@ -63,14 +64,13 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
 
   // 코스 추천 재료: 이 여행 동네들의 이어서 많이 가는 곳, 담은 곳 근처
   const [rels, setRels] = useState<Rel[] | null>(null);
-  const [relErr, setRelErr] = useState("");
   const [extra, setExtra] = useState<Record<string, Tagged[]>>({}); // 담은 곳마다
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [byNear, setByNear] = useState(true); // 가까운 순 ↔ 추천순
   const places = [...new Set([code, ...mineNow.map((p) => p.code)])].join();
   useEffect(() => {
     let live = true;
-    Promise.all(places.split(",").map((c) => relations(c).catch((e) => { console.warn("related", e); if (live) setRelErr(String(e.message ?? e)); return [] as Rel[]; })))
+    Promise.all(places.split(",").map((c) => relations(c).catch((e) => { noteError("함께 가는 곳", e); return [] as Rel[]; })))
       .then((xs) => live && setRels(xs.flat()));
     return () => { live = false; };
   }, [places]);
@@ -97,7 +97,6 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [saving, setSaving] = useState(false);
   const pop = useRoute().pop;
   const picking = pop === "area" || !!pop?.startsWith("area:"); // 제목 아래 지역 이름 → 지역 바꾸기
-  const [tourErr, setTourErr] = useState<string | null>(null); // 관광공사 실패 이유 (원인 찾는 동안 화면에 표시)
 
   const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
   const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
@@ -126,15 +125,15 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const byTaste = (xs: Rec[]) => xs.map((x, i) => {
     const own = kindOf(x.hit.poi.category);
     const k = mine.n >= 3 && own && mine.top.includes(own) ? own : undefined;
-    return { x: k ? { ...x, why: `두 분이 자주 가는 ${k}` } : x, i, s: k ? 0 : 1 };
+    return { x: k ? { ...x, why: `우리가 자주 가는 ${k}` } : x, i, s: k ? 0 : 1 };
   }).sort((a, b) => a.s - b.s || a.i - b.i).map((o) => o.x);
-  const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 상위 ${i + 1}위` }));
+  const kakaoRecs = (xs: PoiHit[]) => xs.map((hit, i) => ({ hit, why: `카카오 검색 ${i + 1}번째` }));
 
   // 관광공사 자료를 못 받으면 카카오 '관광명소' 분류로 채움 (관광공사가 되살아나면 다시 관광공사 쪽)
   const spotsFromKakao = (ok: <T>(f: (x: T) => void) => (x: T) => void) => {
     if (!at || !hasKakao) return setSpots([]);
     searchKakaoCategory("AT4", at, radius)
-      .then(ok((xs) => setSpots(xs.map((hit, i) => ({ hit, why: `카카오 관광명소 상위 ${i + 1}위` })))))
+      .then(ok((xs) => setSpots(xs.map((hit, i) => ({ hit, why: `카카오 관광명소 ${i + 1}번째` })))))
       .catch(ok(() => setSpots([])));
   };
 
@@ -146,7 +145,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     setSpots(null); setFood(null); setCafe(null);
     tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
       .then(ok((xs) => (xs.length ? setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지"))) : spotsFromKakao(ok))))
-      .catch(ok((e) => { console.warn("tour", e); setTourErr(String(e.message ?? e)); spotsFromKakao(ok); }));
+      .catch(ok((e) => { noteError("관광공사", e); spotsFromKakao(ok); }));
     // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
     Promise.all([
       tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
@@ -228,7 +227,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         .filter((t) => distM(at, { lng: Number(t.mapx), lat: Number(t.mapy) }) <= radius + 20000)
         .slice(0, 3)
         .map((t) => fromTour(t, "고른 날짜에 열리는 축제", `${t.eventstartdate?.slice(4, 6)}.${t.eventstartdate?.slice(6)}–${t.eventenddate?.slice(4, 6)}.${t.eventenddate?.slice(6)}`))))
-      .catch((e) => { if (live) { setTourErr(String(e.message ?? e)); setFests([]); } });
+      .catch((e) => { noteError("축제", e); if (live) setFests([]); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, dates[0], dates[1]]);
@@ -273,7 +272,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           {canSort && <button className="rec-sort" onClick={() => setByNear(!byNear)} aria-label={`${byNear ? "추천순" : "가까운 순"}으로 바꾸기`}>{byNear ? "가까운 순" : "추천순"} ⇅</button>}
           {moreTerm && <a href={more(moreTerm)} target="_blank" rel="noopener noreferrer">더 보기 ›</a>}
         </div>
-        {!shown ? <p className="muted rec-wait">찾는 중…</p> : shown.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.{tourErr && <><br /><small>관광공사 응답: {tourErr}</small></>}</p> : (
+        {!shown ? <p className="muted rec-wait">찾는 중…</p> : shown.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p> : (
           <div className="rec-row" key={`${code} ${key(shown[0].hit)}`}>{/* 앞에 새 추천이 오면 줄을 처음부터 보여 줌 */}
             {shown.map((x) => <Card key={key(x.hit)} rec={x} on={!!inCart(x.hit)} been={wasHere(x.hit)} from={x.from ?? at} onToggle={() => toggle(x, kind)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
           </div>
@@ -297,7 +296,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
             <p>옆 동네로 옮겨도 담은 곳은 그대로예요</p>
           </nav>
         )}
-        {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가신 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
+        {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가는 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
 
         {hasKakao && <CourseRow name={callName(code)} title={mode ? `${callName(code)}, ${fitName(on)}` : undefined} courses={courses} inCart={(h) => !!inCart(h)}
           onOpen={(x) => go({ pop: `place:${key(x.rec.hit)}` })}
@@ -311,7 +310,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         {section("식당", 3, "맛집")}
         {section("카페", 4, "카페")}
         <RouteBox key={code} stops={mineNow.map(({ hit: h }) => ({ name: h.name, lat: h.lat, lng: h.lng }))} code={code} middle={{ name: r.name, ...at }} />
-        <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순) · 함께 많이 가는 곳: 한국관광공사, 티맵 이동 기록{relErr && <><br />이동 기록 응답: {relErr}</>}</p>
+        <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순) · 함께 많이 가는 곳: 한국관광공사, 티맵 이동 기록</p>
       </div>
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
         {picks.length > 0 && (
@@ -322,7 +321,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           </button>
         )}
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
-          {mineNow.length ? `담은 곳 ${mineNow.length}곳으로 계획 만들기` : "계획에 담기"}
+          {mineNow.length ? `담은 곳 ${mineNow.length}곳으로 계획 만들기` : `${callName(code)} 여행 계획 만들기`}
         </button>
       </div>
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
@@ -436,17 +435,17 @@ function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean
   const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
   return (
     <article ref={box} className={`rec-card${on ? " on" : ""}`}>
-      <div className="rec-img" role="button" tabIndex={0} onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
-        {!img && <span aria-hidden="true">{h.poi.source === "kakao" && !/관광|명소/.test(h.poi.category) ? (h.poi.category.includes("카페") ? "☕" : "🍽") : "📍"}</span>}
+      <div className="rec-img" onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
+        {!img && <KindIcon poi={h.poi} size={30} />}
         {been && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
         {img && !rec.img && <small className="rec-g">다음</small>}
       </div>
-      <div className="rec-body" role="button" tabIndex={0} onClick={onOpen}>
+      <button className="rec-body" onClick={onOpen}>
         <b>{h.name}</b>
         {rec.why && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
         <span className="muted">{rec.note ?? [h.caption.split(" ").slice(0, 2).join(" "), `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`].filter(Boolean).join(" · ")}</span>
-      </div>
+      </button>
       <div className="rec-acts">
         {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}
         <a href={mapUrl} target="_blank" rel="noopener noreferrer">지도</a>

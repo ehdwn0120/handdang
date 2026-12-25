@@ -6,6 +6,7 @@ import { isReview, passwordLogin, sendCode, verifyCode } from "../sync/auth";
 import { goKakao, KAKAO_LOGIN, kakaoError } from "../sync/kakao";
 import { installMode, isStandalone, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
+import { Pane } from "../ui/Pane";
 import "./login.css";
 import "./game.css";
 
@@ -69,9 +70,7 @@ export default function Login() {
       </div>
       <HelpButton />
       {sheet.on && (
-        <div className="gate-back" onClick={back}>
-          <div className="gate-sheet card" role="dialog" aria-label="로그인" onClick={(e) => e.stopPropagation()}>
-            <h2>{step === "start" ? "어떻게 들어갈까요?" : step === "email" ? "이메일로 시작해요" : step === "code" ? "코드를 넣어 주세요" : "비밀번호 (Password)"}</h2>
+        <Pane label="로그인" className="" title={step === "start" ? "어떻게 들어갈까요?" : step === "email" ? "이메일로 시작해요" : step === "code" ? "코드를 넣어 주세요" : "비밀번호 (Password)"}>
         {step === "start" ? (
           <div className="login-ways">
             <button className="kakao-btn" disabled={busy} onClick={() => void kakao()}>
@@ -154,8 +153,7 @@ export default function Login() {
           <button className="link-btn" onClick={() => guide.open()}>방법 보기</button>
         </p>
       )}
-          </div>
-        </div>
+        </Pane>
       )}
       {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
     </main>

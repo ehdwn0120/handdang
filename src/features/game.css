@@ -88,8 +88,8 @@
 .gate-foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 22px calc(var(--safe-bottom) + 20px); display: grid; justify-items: center; gap: 10px; }
 .gate-foot .btn { width: 100%; max-width: 420px; min-height: 60px; border-radius: 22px; font-size: 20px; }
 .gate-back { position: absolute; inset: 0; background: rgba(43, 58, 74, .35); display: grid; align-items: end; justify-items: center; animation: fade-in .2s; }
-.gate-sheet { width: 100%; max-width: 480px; border-radius: 28px 28px 0 0; padding: 24px 22px calc(22px + var(--safe-bottom)); color: var(--ink); animation: gate-up .3s cubic-bezier(.2, 1.1, .4, 1); }
-.gate-sheet h2 { font-size: 24px; }
+.gate-sheet { position: relative; width: 100%; max-width: 480px; border-radius: 28px 28px 0 0; padding: 24px 22px calc(22px + var(--safe-bottom)); color: var(--ink); animation: gate-up .3s cubic-bezier(.2, 1.1, .4, 1); }
+.gate-sheet h2 { font-size: 24px; padding-right: 40px; }
 .gate-sheet form { margin-top: 16px; }
 @keyframes gate-up { from { transform: translateY(60%); } }
 
@@ -195,6 +195,7 @@
 .month-card .conq-bar { background: var(--card); }
 .month-card .quest { padding: 12px 0 8px; }
 .month-who { font-size: 14px; }
+.month-card .quest > small, .month-who { color: var(--fact); }
 .conq-brag { width: 100%; margin-top: 14px; font: 400 17px var(--serif); }
 .conq-line { display: flex; align-items: center; gap: 8px; }
 .conq-line + .conq-line { border-top: 1px solid var(--line); }

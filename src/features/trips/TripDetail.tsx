@@ -33,9 +33,9 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
               className="icon-btn"
               aria-label="삭제"
               onClick={async () => {
-                if (!(await ask({ title: `'${trip.title}' 기록을 지울까요?`, message: "사진과 메모도 함께 지워져요. 30일 안에는 설정에서 되살릴 수 있어요.", ok: "지우기", danger: true }))) return;
+                if (!(await ask({ title: `'${trip.title}' 기록을 지울까요?`, message: "사진과 메모도 함께 지워져요. 30일 안에는 설정의 '지운 기록'에서 되살릴 수 있어요.", ok: "지우기", danger: true }))) return;
                 await deleteTrip(trip.id);
-                toast("지웠어요. 30일 안에 되살릴 수 있어요");
+                toast("지웠어요. 설정의 '지운 기록'에서 되살릴 수 있어요");
                 back();
               }}
             ><Trash size={20} /></button>
@@ -101,7 +101,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
             onOpen={(i) => go({ pop: `photo:${i}` })}
             onRemove={editPhotos ? async (id) => { if (await ask({ title: "이 사진을 지울까요?", ok: "지우기", danger: true })) void removePhoto(id); } : undefined}
           />
-          <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : "사진 넣기"} />
+          <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : undefined} />
         </div>
         {pop?.startsWith("photo:") && photos[+pop.slice(6)] && <Lightbox ids={photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
 

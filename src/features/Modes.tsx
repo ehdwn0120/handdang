@@ -3,6 +3,7 @@ import { FITS, flip, loosen, monthOf, possible, SKY, useFit, WANTS, WHO, type Fi
 import { back, usePop } from "../lib/router";
 import { useDates } from "../lib/store";
 import { X } from "../ui/bits";
+import { useModal } from "../ui/Pane";
 import DatePick from "./DatePick";
 
 const KID = "아쿠아리움, 동물원, 과학관, 테마파크", ELDER = "온천, 수목원, 고궁과 절, 유람선";
@@ -34,9 +35,10 @@ function Cell({ pop, title, text }: { pop: string; title: string; text: string }
 }
 
 function Sheet({ title, children }: { title: string; children: React.ReactNode }) {
+  const box = useModal<HTMLElement>(back);
   return (
     <div className="ps-back" onClick={(e) => e.target === e.currentTarget && back()}>
-      <section className="fit" role="dialog" aria-label={title}>
+      <section ref={box} className="fit" role="dialog" aria-modal="true" aria-label={title}>
         <div className="fit-head"><h2>{title}</h2><button className="icon-btn" onClick={back} aria-label="닫기"><X /></button></div>
         {children}
       </section>
@@ -76,7 +78,7 @@ export function NoFit() {
   const { on, toggle } = useFit(), off = loosen(on), many = on.length > 1 && off.length > 0;
   return (
     <>
-      <p>{many ? "고른 조건에 다 맞는 곳은 없어요." : "이 근처에서는 분명한 곳을 찾지 못했어요."}<br />{many ? "하나를 빼 볼까요?" : "잘 모르는 곳은 권하지 않을게요."}</p>
+      <p>{many ? "고른 조건에 다 맞는 곳은 없어요." : "이 근처에서 조건에 맞는 곳을 찾지 못했어요."}<br />{off.length ? "조건을 하나 빼 볼까요?" : "다른 동네를 골라 보세요."}</p>
       {off.length > 0 && <div className="fit-off">{off.map((f) => <button key={f} className="btn" onClick={() => toggle(f)}>{FITS[f]} 빼기</button>)}</div>}
     </>
   );

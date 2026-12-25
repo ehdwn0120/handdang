@@ -5,7 +5,7 @@
 .trip-card:first-child { border-top: 0; }
 .trip-card:active { background: color-mix(in srgb, var(--paper-2) 50%, transparent); }
 .trip-card-body { min-width: 0; flex: 1; }
-.trip-card h4 { font-size: 15px; font-weight: 700; line-height: 1.35; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.trip-card h3 { font-size: 15px; font-weight: 700; line-height: 1.35; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .trip-card p { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trip-card-media { color: var(--fact); font-weight: 600; font-size: 12px !important; margin-top: 2px; }
 

@@ -85,7 +85,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
       <div className="spin-map"><canvas ref={canvas} aria-hidden="true" /></div>
       <div className="spin-foot" aria-live={state === "spin" ? "off" : "polite"}>
         {r ? <h2><small>{shortSido(getRegion(r.code.slice(0, 5))?.name ?? "")}</small>{r.name}</h2>
-          : <CatSay who="nabi">{state === "spin" ? `음… ${now ? `${now}?` : "어디로 할까…"}` : pool.length ? `${pool.length}곳 중에 하나 골라 줄게.` : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."}</CatSay>}
+          : <CatSay who="nabi">{state === "spin" ? `음… ${now ? `${now}?` : "어디로 할까…"}` : pool.length ? "돌려 봐. 내가 하나 골라 줄게." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."}</CatSay>}
         {r ? (
           <div className="spin-acts">
             <button className="btn" onClick={() => void spin()}>다시</button>

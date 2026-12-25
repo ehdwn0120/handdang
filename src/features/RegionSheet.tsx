@@ -26,6 +26,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
   const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   return (
     <Sheet
+      label={r.name}
       snap={snap}
       onSnap={onSnap}
       onHeight={onHeight}

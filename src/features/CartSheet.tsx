@@ -8,10 +8,12 @@ import { back, go } from "../lib/router";
 import { photoFor } from "../lib/tour";
 import { ask } from "../lib/Dialog";
 import { isMine, myId, pawsOf, togglePaw, usePaws } from "../lib/marks";
-import { Paw, X } from "../ui/bits";
+import { KindIcon, Paw, X } from "../ui/bits";
+import { useModal } from "../ui/Pane";
 import { placeName } from "./Recommend";
 
 export default function CartSheet({ code, trip }: { code: string; trip: Set<string> }) {
+  const box = useModal<HTMLDivElement>(back);
   const { picks, set } = useCart();
   const paws = usePaws();
   const [undo, setUndo] = useState<{ before: Pick[]; text: string } | null>(null);
@@ -33,7 +35,7 @@ export default function CartSheet({ code, trip }: { code: string; trip: Set<stri
 
   return (
     <div className="ps-back" onClick={(e) => e.target === e.currentTarget && back()}>
-      <div className="ps cart" role="dialog" aria-modal="true" aria-label="담은 곳">
+      <div ref={box} className="ps cart" role="dialog" aria-modal="true" aria-label="담은 곳">
         <div className="ps-handle" />
         <div className="cart-head">
           <h2>함께 담은 곳 {mine.length > 0 && <em>{mine.length}</em>}</h2>
@@ -71,5 +73,5 @@ export function Thumb({ hit: h, img: own }: { hit: PoiHit; img?: string }) {
     void photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((ph) => live && ph && setImg(ph.uri));
     return () => { live = false; };
   }, [own, h.name, h.poi.address]);
-  return <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && "📍"}</span>;
+  return <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && <KindIcon poi={h.poi} size={22} />}</span>;
 }

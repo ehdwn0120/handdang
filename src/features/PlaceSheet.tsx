@@ -1,9 +1,10 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { parkingNear, type PoiHit } from "../lib/poi";
+import { nick, parkingNear, type PoiHit } from "../lib/poi";
 import { blogSays, blogTop, photoFor, tour, type BlogHit, type Photo, type Say } from "../lib/tour";
-import { Check, Plus } from "../ui/bits";
+import { Plus, X } from "../ui/bits";
+import { useModal } from "../ui/Pane";
 import type { Rec } from "./Recommend";
 
 // 관광공사 상세 항목 (종류별)
@@ -40,6 +41,7 @@ type Info = { overview: string; homepage: string; intro: Record<string, string> 
 export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
   rec: Rec; from: { lat: number; lng: number }; been: boolean; on: boolean; onToggle: () => void; onClose: () => void;
 }) {
+  const box = useModal<HTMLElement>(onClose);
   const h = rec.hit;
   const isTour = h.poi.source === "tour";
   const [info, setInfo] = useState<Info | null>(null);
@@ -129,7 +131,7 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
 
   return (
     <div className="ps-back" onClick={onClose}>
-      <section className="ps" role="dialog" aria-label={`${h.name} 정보`} onClick={(e) => e.stopPropagation()}>
+      <section ref={box} className="ps" role="dialog" aria-modal="true" aria-label={`${h.name} 정보`} onClick={(e) => e.stopPropagation()}>
         <div className="ps-handle" aria-hidden />
         {rec.img && <div className="ps-img" style={{ backgroundImage: `url(${rec.img})` }} />}
         {!rec.img && gp && (
@@ -139,13 +141,13 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
         )}
         <div className="ps-head">
           <h2>{h.name}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="닫기">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="닫기"><X /></button>
         </div>
         <div className="ps-tags">
           {rec.badge && <span className="rec-badge static">{rec.badge}</span>}
           {been && <span className="rec-been static">가 봤어요</span>}
           {kind && <span className="muted">{kind}</span>}
-          <span className="muted">{fmtDist(distM(from, h))}</span>
+          <span className="muted">{rec.from ? nick(rec.from.name) : "동네 가운데"}에서 {fmtDist(distM(from, h))}</span>
         </div>
 
         {rec.why && (
@@ -191,7 +193,7 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
           {info?.homepage && <a className="btn" href={info.homepage} target="_blank" rel="noopener noreferrer">홈페이지</a>}
         </div>
         <button className={`btn ${on ? "" : "btn-primary"}`} style={{ width: "100%", marginTop: 10 }} onClick={onToggle}>
-          {on ? <><Check size={16} /> 담았어요 (다시 누르면 빼기)</> : <><Plus size={16} /> 계획에 담기</>}
+          {on ? <>담은 곳에서 빼기</> : <><Plus size={16} /> 담기</>}
         </button>
       </section>
     </div>

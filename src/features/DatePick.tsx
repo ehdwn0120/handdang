@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { nextWeekend } from "../lib/store";
-import { X } from "../ui/bits";
+import { Back, Chevron, X } from "../ui/bits";
+import { useModal } from "../ui/Pane";
 import "./recommend.css";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -43,6 +44,7 @@ export default function DatePick({ value, onChange, past, cell }: Props) {
 }
 
 function Calendar({ value, past, onDone, onClose }: { value: [string, string]; past: boolean; onDone: (v: [string, string]) => void; onClose: () => void }) {
+  const box = useModal<HTMLElement>(onClose);
   const [start, setStart] = useState<string>(value[0]);
   const [end, setEnd] = useState<string | null>(value[1] !== value[0] ? value[1] : null);
   const [year, setYear] = useState(() => Math.min(THIS_YEAR, parse(value[0]).getFullYear()));
@@ -78,18 +80,18 @@ function Calendar({ value, past, onDone, onClose }: { value: [string, string]; p
 
   return (
     <div className="ps-back" onClick={onClose}>
-      <section className="dp" role="dialog" aria-label="날짜 고르기" onClick={(e) => e.stopPropagation()}>
+      <section ref={box} className="dp" role="dialog" aria-modal="true" aria-label="날짜 고르기" onClick={(e) => e.stopPropagation()}>
         <div className="dp-head">
           <h2>{past ? "언제 다녀왔어요?" : "언제 갈까요?"}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="닫기"><X /></button>
         </div>
         {past && (
           <div className="dp-year">
-            <button type="button" className="icon-btn" disabled={year <= FIRST_YEAR} onClick={() => setYear(year - 1)} aria-label="이전 해">‹</button>
+            <button type="button" className="icon-btn" disabled={year <= FIRST_YEAR} onClick={() => setYear(year - 1)} aria-label="이전 해"><Back size={20} /></button>
             <button type="button" className="dp-year-btn" aria-expanded={years} onClick={() => setYears(!years)}>
               {year}년 <span aria-hidden="true">▾</span>
             </button>
-            <button type="button" className="icon-btn" disabled={year >= THIS_YEAR} onClick={() => setYear(year + 1)} aria-label="다음 해">›</button>
+            <button type="button" className="icon-btn" disabled={year >= THIS_YEAR} onClick={() => setYear(year + 1)} aria-label="다음 해"><Chevron size={20} /></button>
           </div>
         )}
         {past && years && <YearWheel year={year} onPick={setYear} onDone={() => setYears(false)} />}

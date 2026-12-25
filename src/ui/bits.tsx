@@ -46,7 +46,7 @@ const I = ({ size = 22, children, ...p }: IP) => (
   </svg>
 );
 export const Chevron = (p: IP) => <I size={14} {...p}><path d="m9 18 6-6-6-6" /></I>;
-const Back = (p: IP) => <I {...p}><path d="m15 18-6-6 6-6" /></I>;
+export const Back = (p: IP) => <I {...p}><path d="m15 18-6-6 6-6" /></I>;
 export const Plus = (p: IP) => <I {...p}><path d="M12 5v14M5 12h14" /></I>;
 export const MapIcon = (p: IP) => <I {...p}><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z" /><path d="M9 4v14M15 6v14" /></I>;
 export const Flag = (p: IP) => <I {...p}><path d="M5 21V4h14l-3.5 4.5L19 13H5" /></I>;
@@ -57,6 +57,10 @@ export const Play = (p: IP) => <I {...p} fill="currentColor" stroke="none"><path
 export const Question = (p: IP) => <I {...p}><path d="M8.2 8.6a3.9 3.9 0 0 1 7.6 1.2c0 2.6-3.8 3.2-3.8 5.7M12 19.2h.01" /></I>;
 export const Search = (p: IP) => <I {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></I>;
 export const Pin = (p: IP) => <I {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></I>;
+export const Cup = (p: IP) => <I {...p}><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2.5M13 3v2.5" /></I>;
+export const Fork = (p: IP) => <I {...p}><path d="M7 3v18M4 3v4.5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1-3.5 4-3.5 7.5V13H17" /></I>;
+/** 사진이 없을 때 장소 종류를 알려 주는 그림 */
+export const KindIcon = ({ poi: { source, category }, size }: { poi: { source: string; category: string }; size: number }) => source !== "kakao" || /관광|명소/.test(category) ? <Pin size={size} /> : !/카페|커피/.test(category) ? <Fork size={size} /> : <Cup size={size} />;
 export const Paw = (p: IP) => <I {...p} fill="currentColor" stroke="none"><ellipse cx="5.4" cy="11" rx="2.1" ry="2.8" transform="rotate(-24 5.4 11)" /><ellipse cx="9.4" cy="6" rx="2.2" ry="3" transform="rotate(-8 9.4 6)" /><ellipse cx="14.6" cy="6" rx="2.2" ry="3" transform="rotate(8 14.6 6)" /><ellipse cx="18.6" cy="11" rx="2.1" ry="2.8" transform="rotate(24 18.6 11)" /><path d="M12 11.4c3 0 5.7 3.3 5.7 6 0 1.9-1.3 3-3 3-1.1 0-1.7-.5-2.7-.5s-1.6.5-2.7.5c-1.7 0-3-1.1-3-3 0-2.7 2.7-6 5.7-6Z" /></I>;
 export const Check = (p: IP) => <I {...p}><path d="M20 6 9 17l-5-5" /></I>;
 export const Camera = (p: IP) => <I {...p}><path d="M3 8a2 2 0 0 1 2-2h2l2-2.5h6L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><circle cx="12" cy="12.5" r="3.5" /></I>;

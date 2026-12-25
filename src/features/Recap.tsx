@@ -5,7 +5,7 @@ import { db } from "../data/db";
 import { fetchThumb } from "../sync/sync";
 import { recapOf, type Recap } from "../lib/stats";
 import { go } from "../lib/router";
-import { PageBar } from "../ui/bits";
+import { Back, Chevron, PageBar } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
 import TripCard from "./trips/TripCard";
 import { F, H, P, paper, rr, toPng, useShare, W } from "./Share";
@@ -20,9 +20,9 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
       <div className="page-inner">
         <PageBar title={
           <span className="recap-years">
-            <button className="icon-btn" aria-label="이전 해" onClick={() => go({ recap: String(year - 1) }, { replace: true })}>‹</button>
+            <button className="icon-btn" aria-label="이전 해" onClick={() => go({ recap: String(year - 1) }, { replace: true })}><Back size={18} /></button>
             <b>{year}년 결산</b>
-            <button className="icon-btn" aria-label="다음 해" disabled={year >= new Date().getFullYear()} onClick={() => go({ recap: String(year + 1) }, { replace: true })}>›</button>
+            <button className="icon-btn" aria-label="다음 해" disabled={year >= new Date().getFullYear()} onClick={() => go({ recap: String(year + 1) }, { replace: true })}><Chevron size={18} /></button>
           </span>
         } />
         {r.trips.length === 0 ? (

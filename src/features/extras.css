@@ -80,13 +80,12 @@ body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 17
 .dlg-btns { display: flex; gap: 8px; margin-top: 24px; }
 .dlg-btns .btn { flex: 1; min-height: 54px; font-size: 16px; font-weight: 600; }
 .btn-danger { background: var(--seal); color: #fff; }
-.toast { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 24px); transform: translateX(-50%); z-index: 1001; width: max-content; background: var(--ink); color: var(--card); padding: 13px 18px; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.2); word-break: keep-all; border-radius: 14px; font-size: 15px; max-width: calc(100% - 40px); text-align: center; animation: dlg-fade .2s; }
+.toast { pointer-events: none; position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + 24px); transform: translateX(-50%); z-index: 1001; width: max-content; background: var(--ink); color: var(--card); padding: 13px 18px; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.2); word-break: keep-all; border-radius: 14px; font-size: 15px; max-width: calc(100% - 40px); text-align: center; animation: dlg-fade .2s; }
 @keyframes dlg-up { from { transform: translateY(100%); } }
 @keyframes dlg-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dlg, .dlg-dim, .toast { animation: none; } }
 .conq-legend { flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 13px; }
 .conq-bar > i { background: var(--v3); }
-.conq-big b { font-family: var(--serif); font-weight: 400; }
 .conq-row small b { font-family: var(--serif); font-weight: 400; color: var(--fact); }
 
 /* 팀 초대 */

@@ -8,8 +8,8 @@ export function DeskLinks({ className }: { className?: string }) {
   const mail = mailHref();
   return (
     <>
-      {KAKAO && <a role="menuitem" className={className} href={KAKAO} target="_blank" rel="noopener" onClick={copyDiag}>💬 카카오톡으로 문의</a>}
-      {mail && <a role="menuitem" className={className} href={mail}>✉️ 이메일로 문의</a>}
+      {KAKAO && <a role="menuitem" className={className} href={KAKAO} target="_blank" rel="noopener" onClick={copyDiag}>카카오톡으로 문의</a>}
+      {mail && <a role="menuitem" className={className} href={mail}>이메일로 문의</a>}
     </>
   );
 }
@@ -23,9 +23,9 @@ export function HelpButton({ bottom }: { bottom?: string }) {
       <div className={`help${bottom ? "" : " help-top"}`} style={{ bottom }}>
         {open && (
           <div className="help-menu card" role="menu">
-            <a role="menuitem" href="./guide.html">📖 사용 안내</a>
+            <a role="menuitem" href="./guide.html">사용 안내</a>
             {hasDesk && <><p className="help-lab" role="presentation">고객센터 <b>한땅연구소</b></p><DeskLinks /></>}
-            <a role="menuitem" href="./privacy.html">🔒 개인정보 안내</a>
+            <a role="menuitem" href="./privacy.html">개인정보 안내</a>
           </div>
         )}
         <button className="help-btn" aria-label={open ? "도움말 닫기" : "도움말"} aria-expanded={open} onClick={open ? back : show}>

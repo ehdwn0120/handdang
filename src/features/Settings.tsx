@@ -49,7 +49,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const guide = usePop("install"), help = usePop("help");
 
   async function kick(n: { id: string; name: string }) {
-    if (!(await ask({ title: `'${n.name}' 님을 내보낼까요?`, message: "이제 우리 가족 기록을 볼 수 없어요. 그동안 쓴 기록은 가족에 남아요.", ok: "내보내기", danger: true }))) return;
+    if (!(await ask({ title: `'${n.name}' 님을 내보낼까요?`, message: "이제 이 팀 기록을 볼 수 없어요. 그동안 쓴 기록은 팀에 남아요.", ok: "내보내기", danger: true }))) return;
     try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast((x as Error).message); }
   }
 
@@ -129,6 +129,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           <Row label="길 안내" value={[home && "집", nav && NAV[nav]].filter(Boolean).join(" · ") || "정하기"} onClick={() => go({ pop: "set-nav" })} />
           <Row label="화면 색" value={`${COLOR[color]}, ${THEME[theme]}`} onClick={() => go({ pop: "set-view" })} />
           <Row label="기록 보관" value={<>{hasSupabase && <i className={`sync-dot sync-${sync.phase}`} />}{saved}</>} onClick={() => go({ pop: "set-data" })} />
+          {trash.length > 0 && <Row label="지운 기록" value={`${trash.length}개`} onClick={() => go({ pop: "set-trash" })} />}
           {session && <Row label="계정" onClick={() => go({ pop: "set-account" })} />}
         </section>
 
@@ -216,7 +217,6 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               </div>
             )}
             <hr />
-            <Row label="지운 기록" sub="30일 안에 되살릴 수 있어요" value={trash.length ? `${trash.length}개` : undefined} onClick={() => go({ pop: "set-trash" })} />
             <Row label="파일로 내보내기" sub="글만 들어가요. 사진은 빠져요" onClick={() => void doExport()} />
             <Row label="파일에서 가져오기" onClick={() => file.current?.click()} />
             <input

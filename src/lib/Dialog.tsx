@@ -32,7 +32,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 export function toast(msg: string) {
   clearTimeout(timer);
   useDlg.setState({ toast: msg });
-  timer = setTimeout(() => useDlg.setState({ toast: null }), 2200);
+  timer = setTimeout(() => useDlg.setState({ toast: null }), Math.max(2200, msg.length * 110)) /* 긴 말은 읽을 만큼 더 */;
 }
 
 export function DialogRoot() {

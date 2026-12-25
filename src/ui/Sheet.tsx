@@ -5,6 +5,7 @@ export type Snap = "peek" | "half" | "full";
 const RATIO: Record<Snap, number> = { peek: 0.36, half: 0.6, full: 0.92 };
 
 type Props = {
+  label: string;
   snap: Snap;
   onSnap: (s: Snap) => void;
   onClose: () => void;
@@ -15,7 +16,7 @@ type Props = {
 };
 
 /** 아래에서 올라오는 시트: 손잡이를 끌어 3단 스냅, 아래로 쓸어 닫기 */
-export default function Sheet({ snap, onSnap, onClose, onHeight, header, children, bottomOffset = 0 }: Props) {
+export default function Sheet({ label, snap, onSnap, onClose, onHeight, header, children, bottomOffset = 0 }: Props) {
   const [vh, setVh] = useState(() => window.innerHeight);
   const [drag, setDrag] = useState<number | null>(null);
   const start = useRef<{ y: number; h: number; t: number } | null>(null);
@@ -67,6 +68,7 @@ export default function Sheet({ snap, onSnap, onClose, onHeight, header, childre
       style={{ height, bottom: bottomOffset }}
       role="dialog"
       aria-modal="false"
+      aria-label={label}
     >
       <div className="sheet-grab" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div className="sheet-handle" aria-hidden />
