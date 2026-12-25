@@ -1,7 +1,7 @@
 // 안 가 본 곳 추천: 안 가 본 가까운 곳 하나와 하루 코스를 한 장으로
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { childLayerUrl, childrenOf, getRegion, shortSido } from "../geo/regions";
+import { childLayerUrl, childrenOf, cityOf, getRegion, shortSido } from "../geo/regions";
 import { findPick, useCart } from "../lib/cart";
 import { callName, nearCourses, realCourses, relations, withSeason, type Course } from "../lib/course";
 import { famous, fitSpots, inSeason, monthOf, seasonSpots, useFit, type Fit } from "../lib/fit";
@@ -62,7 +62,7 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
   const pool = useMemo(() => {
     if (!from) return [];
     const fv = firstVisits(trips);
-    const near = childrenOf("KR").flatMap((s) => childrenOf(s.code)).filter((r) => childLayerUrl(r.code) && !FAR_ISLE.test(r.code) && !fv.has(sggKey(r.code)))
+    const near = [...new Set(childrenOf("KR").flatMap((s) => childrenOf(s.code)).map((r) => cityOf(r.code)))].map((c) => getRegion(c)!).filter((r) => childLayerUrl(r.code) && !FAR_ISLE.test(r.code) && !fv.has(sggKey(r.code)))
       .map((r) => ({ code: r.code, at: { lng: r.center[0], lat: r.center[1] } })).filter((x) => jeju(x.at) === jeju(from.at))
       .sort((a, b) => distM(from.at, a.at) - distM(from.at, b.at)).slice(0, 10);
     const n = Math.floor(Date.now() / 6048e5) % (near.length || 1);

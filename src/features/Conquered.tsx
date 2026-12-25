@@ -2,7 +2,7 @@
 import { useModal } from "../ui/Pane";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { getRegion, pathOf, placePath, shortSido } from "../geo/regions";
+import { isWhole, getRegion, pathOf, placePath, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggKey, sggName, sidoOfKey } from "../lib/stats";
 import { chainOf, kindOf, quests, titles, useAdj } from "../lib/play";
 import { useStamps } from "../lib/store";
@@ -32,8 +32,7 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
     const set = sido ? allSgg().get(sido) : null;
     const left = set ? [...set].filter((k) => !fv.has(k) && !fresh.includes(k)).length : null;
     const got = new Set([...fv.keys(), ...fresh]).size;
-    // 통합시는 이름이 하나라 이번에 간 구의 모양을 보여 줌
-    const at = codes[0] && (fresh.length ? placePath(codes[0]).find((x) => SGG.test(x)) : codes[0]);
+    const at = isWhole(fresh[0]) ? fresh[0] : codes[0] && (fresh.length ? placePath(codes[0]).find((x) => SGG.test(x)) : codes[0]);
     return { fresh: fresh.length, names, sido: sido && shortSido(getRegion(sido)?.name ?? ""), left, got, at: at ?? codes[0], key: fresh[0] };
   }, [codes, trips]);
 
