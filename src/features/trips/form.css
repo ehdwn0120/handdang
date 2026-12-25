@@ -22,3 +22,6 @@
 .poi-cap { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .poi-src { margin-left: auto; flex: none; font-size: 12px; color: var(--ink-2); background: var(--paper-2); border-radius: 6px; padding: 1px 6px; }
 .poi-ours { background: var(--fact-soft); color: var(--fact); font-weight: 700; }
+.gu-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.gu-pick button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: var(--paper-2); color: var(--ink); font-size: 14px; font-weight: 700; }
+.gu-pick button[aria-pressed="true"] { background: var(--fact); color: var(--paper); }
