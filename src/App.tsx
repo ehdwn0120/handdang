@@ -4,7 +4,8 @@ import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./
 import { childLayerUrl, geoVersion, getRegion, loadIndex, pathOf } from "./geo/regions";
 import { back, go, leavePick, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
-import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal } from "./ui/bits";
+import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal, X } from "./ui/bits";
+import { why } from "./lib/diag";
 import type { Snap } from "./ui/Sheet";
 import RegionSheet from "./features/RegionSheet";
 import TripDetail from "./features/trips/TripDetail";
@@ -319,7 +320,7 @@ function PickBar({ region, selected }: { region: string | null; selected: string
       </p>
       <div className="pick-chips">
         {selected.length === 0 ? <span className="muted">아직 고른 곳이 없어요</span> :
-          selected.map((c) => <button key={c} className="chip chip-sel" onClick={() => toggle(c)}>{getRegion(c)?.name} ✕</button>)}
+          selected.map((c) => <button key={c} className="chip chip-sel" aria-label={`${getRegion(c)?.name} 빼기`} onClick={() => toggle(c)}>{getRegion(c)?.name} <X size={14} /></button>)}
       </div>
       <div className="pick-actions">
         {r && (
@@ -338,7 +339,7 @@ function PickBar({ region, selected }: { region: string | null; selected: string
 function WhoAmI() {
   const [name, setName] = useState("");
   const [err, setErr] = useState<string | null>(null);
-  const save = () => { if (name.trim()) saveMyName(name).catch((e) => setErr(e.message)); };
+  const save = () => { if (name.trim()) saveMyName(name).catch((e) => setErr(why(e))); };
   return (
     <form className="who-ask card" role="dialog" aria-label="이름 정하기" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <p><b>가족에게 보일 이름을 정해 주세요</b> <span className="muted">기록에 작게 표시돼요</span></p>

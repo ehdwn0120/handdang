@@ -1,4 +1,5 @@
 // 여러 팀 중 어느 지도를 볼지: 지도 위 이름표, 고르는 창, 기록할 때 확인. 팀이 하나면 이름표와 확인은 안 보임
+import { why } from "../lib/diag";
 import { useEffect, useState } from "react";
 import { toast } from "../lib/Dialog";
 import { go } from "../lib/router";
@@ -39,11 +40,11 @@ export function TeamList({ onSame }: { onSame: () => void }) {
   const pick = async (t: Team) => {
     if (t.id === famNow()) return onSame();
     setBusy(true);
-    await switchTeam(t.id).catch((x) => { setBusy(false); toast((x as Error).message); });
+    await switchTeam(t.id).catch((x) => { setBusy(false); toast(why(x)); });
   };
   const make = async () => {
     setBusy(true);
-    try { await newTeam(name!); } catch (x) { setBusy(false); toast((x as Error).message); }
+    try { await newTeam(name!); } catch (x) { setBusy(false); toast(why(x)); }
   };
   return (
     <div className="team-list">
@@ -82,7 +83,7 @@ export function TeamField() {
           <button key={t.id} type="button" aria-pressed={t.id === famNow()} disabled={busy} onClick={() => {
             if (t.id === famNow()) return;
             setBusy(true);
-            void switchTeam(t.id, true).catch((x) => { setBusy(false); toast((x as Error).message); });
+            void switchTeam(t.id, true).catch((x) => { setBusy(false); toast(why(x)); });
           }}>{labelOf(t)}</button>
         ))}
       </div>

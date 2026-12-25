@@ -1,4 +1,5 @@
 // 새 땅을 칠한 순간: 손가락으로 문질러 칠하면 냥이가 깃발을 꽂고, 나비가 한마디
+import { useModal } from "../ui/Pane";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion, pathOf, placePath, shortSido } from "../geo/regions";
@@ -83,8 +84,9 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
     : r.left != null && r.sido ? `${r.sido}${topJosa(r.sido)} 이제 ${r.left}곳 남았네. 또 갈 거지?`
     : abroad ? "바다까지 건넜어? 간식은 사 왔지?" : "여기는 우리 땅이니까 구석구석 봐야지.";
 
+  const box = useModal<HTMLDivElement>(() => done(id));
   return (
-    <div className="cq" role="dialog" aria-modal="true" aria-label={`${name} 정복`}>
+    <div ref={box} className="cq" role="dialog" aria-modal="true" aria-label={`${name} 정복`}>
       <div className="cq-paws" aria-hidden="true" />
       {phase === "win" && <div className="cq-confetti" aria-hidden="true">
         {Array.from({ length: 28 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: COLORS[i % 4], animationDelay: `${(i % 9) * 0.13}s`, animationDuration: `${2.2 + (i % 5) * 0.35}s` }} />)}

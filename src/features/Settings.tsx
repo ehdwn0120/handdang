@@ -15,7 +15,7 @@ import { DeskLinks } from "./Help";
 import { TeamList } from "./Teams";
 import { TeamFace, TeamPicPane } from "./TeamPic";
 import { famNow } from "../data/scope";
-import { VERSION, hasDesk } from "../lib/diag";
+import { VERSION, hasDesk, why } from "../lib/diag";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { author, theme, setTheme, color, setColor, home, nav, setNav } = usePrefs();
@@ -34,7 +34,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
       while (r.left > failed.size && r.moved > 0);
       setMig(`${moved}장 옮겼어요${r.left ? ` · ${r.left}장은 실패 (다시 눌러 보세요)` : " · 끝"}`);
       photoUsage().then(setUsage);
-    } catch (x) { setMig((x as Error).message); }
+    } catch (x) { setMig(why(x)); }
   }
   const me = useMe((s) => s.me);
   const teams = useTeams((s) => s.teams), many = teams.length > 1, pic = teams.find((t) => t.id === famNow())?.pic;
@@ -50,25 +50,25 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
   async function kick(n: { id: string; name: string }) {
     if (!(await ask({ title: `'${n.name}' 님을 내보낼까요?`, message: "이제 이 팀 기록을 볼 수 없어요. 그동안 쓴 기록은 팀에 남아요.", ok: "내보내기", danger: true }))) return;
-    try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast((x as Error).message); }
+    try { await removeMember(n.id); toast(`'${n.name}' 님을 내보냈어요`); setNames(await familyNames()); } catch (x) { toast(why(x)); }
   }
 
   const label = teamLabel(me?.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name);
 
   async function quit() {
     if (!(await ask({ title: `${label}에서 나갈까요?`, message: "이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.", ok: "나가기", danger: true }))) return;
-    try { await leaveTeam(); } catch (x) { toast((x as Error).message); }
+    try { await leaveTeam(); } catch (x) { toast(why(x)); }
   }
 
   async function newInvite() {
-    try { setInvite(await newFamilyInvite()); } catch (x) { toast((x as Error).message); }
+    try { setInvite(await newFamilyInvite()); } catch (x) { toast(why(x)); }
   }
 
   async function remove(action: "delete_me" | "delete_family") {
     const what = action === "delete_me" ? "내 계정을" : `${label}의 기록과 사진을 모두`;
     if (!(await ask({ title: `${what} 지울까요?`, message: action === "delete_me" ? "되돌릴 수 없어요." : "팀도 없어져서 함께하는 사람 모두 볼 수 없게 돼요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     if (!(await ask({ title: "정말 지울까요?", message: "'파일로 내보내기'에는 글만 들어가요. 사진은 따로 저장해 두세요.", ok: "그래도 지우기", danger: true }))) return;
-    try { await deleteAccount(action); } catch (x) { toast((x as Error).message); }
+    try { await deleteAccount(action); } catch (x) { toast(why(x)); }
   }
 
   async function logout() {
@@ -77,7 +77,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     const ok = await ask(n
       ? { title: `아직 안 올라간 것이 ${n}개 있어요`, message: "지금 로그아웃하면 이 폰에서 지워지고 되돌릴 수 없어요. 인터넷을 확인하고 잠시 뒤에 하는 걸 권해요.", ok: "그래도 로그아웃", danger: true }
       : { title: "로그아웃할까요?", message: "이 폰에서는 기록이 비워지고, 다시 로그인하면 그대로 돌아와요.", ok: "로그아웃" });
-    if (ok) await leave().catch((x) => toast((x as Error).message));
+    if (ok) await leave().catch((x) => toast(why(x)));
   }
 
   async function verify() {
@@ -86,7 +86,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
       let r; let fixed = 0;
       do { r = await verifyPhotos(); fixed += r.repaired; } while (r.repaired && r.missing); // 한 번에 20장씩 다시 가져옴
       setMig(`${r.checked}장 확인 · ${fixed ? `${fixed}장 다시 가져옴 · ` : ""}${r.missing ? `${r.missing}장은 파일이 없어요` : "모두 있어요"}`);
-    } catch (x) { setMig((x as Error).message); }
+    } catch (x) { setMig(why(x)); }
   }
 
   async function doExport() {
@@ -105,7 +105,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>설정</h1></div>
 
         {sync.phase === "error" && (
-          <button className="sync-alert" onClick={() => void syncNow()}><b>기록을 맞추지 못했어요</b><br />{sync.error} · 눌러서 다시 하기</button>
+          <button className="sync-alert" onClick={() => void syncNow()}><b>기록을 맞추지 못했어요</b><br />{sync.error}<br />눌러서 다시 하기</button>
         )}
 
         {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
@@ -147,7 +147,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             <p className="muted set-note">{many ? `${label}에서만 쓰는 이름이에요. 기록에 작게 표시돼요.` : "가족에게 보이고 기록에 작게 표시돼요."}</p>
             <form className="set-form" onSubmit={async (e) => {
               e.preventDefault();
-              try { await saveMyName(name); back(); toast("이름을 바꿨어요. 내가 쓴 기록에도 함께 바뀌어요."); } catch (x) { toast((x as Error).message); }
+              try { await saveMyName(name); back(); toast("이름을 바꿨어요. 내가 쓴 기록에도 함께 바뀌어요."); } catch (x) { toast(why(x)); }
             }}>
               <input className="input" autoFocus value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 동주, 엄마" aria-label="내 이름" />
               <button className="btn btn-primary" disabled={!name.trim() || name.trim() === author}>저장</button>
@@ -163,7 +163,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             {editTeam && (
               <form className="set-form" onSubmit={async (e) => {
                 e.preventDefault();
-                try { await setTeamName(team); setEditTeam(false); toast("팀 이름을 바꿨어요"); } catch (x) { toast((x as Error).message); }
+                try { await setTeamName(team); setEditTeam(false); toast("팀 이름을 바꿨어요"); } catch (x) { toast(why(x)); }
               }}>
                 <input className="input" autoFocus value={team} maxLength={12} onChange={(e) => setTeam(e.target.value)} placeholder="예: 김가네" aria-label="팀 이름" />
                 <button className="btn btn-primary" disabled={!team.trim() || team.trim() === me.team}>저장</button>
@@ -228,7 +228,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 const f = e.target.files?.[0];
                 if (!f) return;
                 try { toast(`여행 ${await importJSON(f)}개를 불러왔어요`); }
-                catch (err) { toast((err as Error).message); }
+                catch (err) { toast(why(err)); }
                 e.target.value = "";
               }}
             />
@@ -261,7 +261,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             <div className="set-row"><span className="set-l">이메일</span><span className="set-v">{session.user.email}</span></div>
             {KAKAO_LOGIN && (session.user.identities?.some((i) => i.provider === "kakao")
               ? <div className="set-row"><span className="set-l">카카오</span><span className="set-v">연결됨</span></div>
-              : <Row label="카카오 연결" sub="다음부터 카카오로 들어올 수 있어요" onClick={() => void goKakao(true).catch((x) => toast((x as Error).message))} />)}
+              : <Row label="카카오 연결" sub="다음부터 카카오로 들어올 수 있어요" onClick={() => void goKakao(true).catch((x) => toast(why(x)))} />)}
             <Row label="로그아웃" onClick={() => void logout()} />
             <hr />
             <Row label="내 계정 지우기" sub={many ? "모든 팀에서 나가요. 나 혼자인 팀은 기록도 지워져요" : names.length === 1 ? "팀에 나 혼자라 기록과 사진도 지워져요" : "로그인만 사라지고 팀 기록은 남아요"} danger onClick={() => void remove("delete_me")} />

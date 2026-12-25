@@ -1,3 +1,4 @@
+import { useModal } from "../../ui/Pane";
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid } from "../../data/db";
@@ -100,10 +101,13 @@ export function Lightbox({ ids, index, onClose }: { ids: string[]; index: number
     return () => removeEventListener("keydown", k);
   }, [ids.length, onClose]);
   const sx = useRef<number | null>(null);
+  const box = useModal<HTMLDivElement>(onClose);
   return (
     <div
+      ref={box}
       className="lightbox"
       role="dialog"
+      aria-modal="true"
       aria-label="사진 크게 보기"
       onClick={onClose}
       onPointerDown={(e) => (sx.current = e.clientX)}

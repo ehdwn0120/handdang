@@ -15,7 +15,7 @@ import { BASE, NOW, SCOPE, dbName, famNow, scoped, setFam } from "../data/scope"
 import { supabase } from "./supabase";
 import { DRAFT, useDraft, usePrefs } from "../lib/store";
 import { callFn } from "../lib/tour";
-import { noteError } from "../lib/diag";
+import { noteError, why } from "../lib/diag";
 
 type TableName = "trips" | "places" | "media" | "marks";
 const TABLES: TableName[] = ["trips", "places", "media", "marks"];
@@ -95,7 +95,7 @@ export async function syncNow(): Promise<void> {
         const msg = (e as Error)?.message ?? String(e);
         console.warn("sync", e);
         if (navigator.onLine) noteError("동기화", e);
-        useSync.setState({ error: msg });
+        useSync.setState({ error: why(e) });
         await setPending(/fetch|network|offline/i.test(msg) ? "offline" : "error");
         // 여기서 끝내지 않음: 그사이 새로 쓴 글이 있으면(again) 한 번 더 돌아야 올라감
       }
@@ -209,7 +209,7 @@ async function joinMore(code: string) {
   } catch (e) {
     const msg = (e as Error).message;
     if (!/fetch|network/i.test(msg)) dropInvite(); // 인터넷이 끊긴 거면 다음에 다시
-    toast(msg);
+    toast(why(e));
   } finally { joining = false; }
 }
 

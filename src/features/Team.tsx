@@ -1,4 +1,5 @@
 // 팀 초대: 옆에 있으면 QR, 멀리 있으면 카톡. 링크 하나를 7일 동안 10명까지 함께 씀
+import { why } from "../lib/diag";
 import { useEffect, useState } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { loadSdk } from "../lib/route";
@@ -18,7 +19,7 @@ export function TeamInvite({ lands, onClose }: { lands: number; onClose: () => v
     teamInvite(lands).then(async (i) => {
       setInv(i);
       setQr((await import("uqr")).renderSVG(i.url, { border: 2, whiteColor: "#fff", blackColor: "#22483e" }));
-    }).catch((x) => setErr((x as Error).message));
+    }).catch((x) => setErr(why(x)));
   }, []);
   const label = teamLabel(me?.team, author);
   const copy = async () => {
@@ -41,7 +42,7 @@ export function TeamInvite({ lands, onClose }: { lands: number; onClose: () => v
   };
   const cut = async () => {
     if (!(await ask({ title: "초대 링크를 끊을까요?", message: "이미 보낸 링크와 QR로는 더 들어올 수 없어요. 들어온 사람은 그대로예요.", ok: "끊기", danger: true }))) return;
-    try { await closeInvites(); toast("링크를 끊었어요"); onClose(); } catch (x) { toast((x as Error).message); }
+    try { await closeInvites(); toast("링크를 끊었어요"); onClose(); } catch (x) { toast(why(x)); }
   };
   return (
     <Pane label="이 팀에 초대" className="team-sheet" onClose={onClose}>

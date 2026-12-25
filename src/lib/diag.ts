@@ -5,6 +5,14 @@ const KEY = "handdang-errors";
 const EMAIL = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
 export const KAKAO = import.meta.env.VITE_CONTACT_KAKAO as string | undefined;
 
+/** 화면에 보여 줄 까닭. 우리가 쓴 우리말만 그대로 두고, 영어나 번호는 할 일로 바꿈 (원문은 noteError에 남음) */
+export function why(e: unknown) {
+  const m = (e as Error | undefined)?.message ?? String(e);
+  if (/fetch|network|offline/i.test(m)) return "인터넷 연결을 확인하고 다시 해 주세요.";
+  const t = m.replace(/^.*?(실패|서버|응답): /, "").replace(/^\d{3} /, "");
+  return /[가-힣]/.test(t) ? t : "지금은 안 돼요. 잠시 뒤에 다시 해 주세요.";
+}
+
 /** 오류를 최근 3개까지 기억. 이메일·초대 코드·주소 뒤의 서명은 가림 */
 export function noteError(where: string, e: unknown) {
   const err = e as Error | undefined;

@@ -1,3 +1,4 @@
+import { why } from "../lib/diag";
 import { Invited, useInviteInfo } from "./Team";
 import { HelpButton } from "./Help";
 import { useEffect, useRef, useState } from "react";
@@ -42,20 +43,20 @@ export default function Login() {
       setStep("code");
       setWait(60);
       setTimeout(() => codeRef.current?.focus(), 50);
-    } catch (x) { setErr((x as Error).message); }
+    } catch (x) { setErr(why(x)); }
     setBusy(false);
   }
 
   async function kakao() {
     setBusy(true); setErr(null);
-    try { await goKakao(); } catch (x) { setErr((x as Error).message); setBusy(false); }
+    try { await goKakao(); } catch (x) { setErr(why(x)); setBusy(false); }
   }
 
   async function verify(c = code) {
     if (c.length < 6) return;
     setBusy(true); setErr(null);
     try { await (step === "password" ? passwordLogin : verifyCode)(email, c); }
-    catch (x) { setErr((x as Error).message); setBusy(false); }
+    catch (x) { setErr(why(x)); setBusy(false); }
   }
 
   const sheet = usePop("login");

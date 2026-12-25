@@ -1,4 +1,5 @@
 // 팀 사진: 앱에 있는 그림을 고르거나, 내 사진을 밀고 키워서 맞춤. 팀 모두에게 같은 사진
+import { why } from "../lib/diag";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { famNow } from "../data/scope";
 import { catSrc, OLD_PICS, PICS } from "../lib/cats";
@@ -25,7 +26,7 @@ export function TeamPicPane() {
   const file = useRef<HTMLInputElement>(null);
   const save = async (p: string) => {
     setBusy(true);
-    try { await setTeamPic(p); setBmp(null); bmp?.close(); } catch (x) { toast((x as Error).message); }
+    try { await setTeamPic(p); setBmp(null); bmp?.close(); } catch (x) { toast(why(x)); }
     setBusy(false);
   };
   const open = async (f: File) => {

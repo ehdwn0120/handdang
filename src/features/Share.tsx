@@ -1,4 +1,5 @@
 // 자랑하기 이미지 창: 만들고, 카톡으로 보내거나 사진으로 저장. 결산 · 우리 땅 지도 · 완전 정복 증명서가 같이 씀
+import { useModal } from "../ui/Pane";
 import { useEffect, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { toast } from "../lib/Dialog";
@@ -30,8 +31,9 @@ function ShareSheet({ img, onClose }: { img: { url: string; file: File; label: s
     a.download = img.file.name;
     a.click();
   };
+  const box = useModal<HTMLDivElement>(onClose);
   return (
-    <div className="recap-share" role="dialog" aria-label={img.label}>
+    <div ref={box} className="recap-share" role="dialog" aria-modal="true" aria-label={img.label}>
       <button className="icon-btn recap-close" onClick={onClose} aria-label="닫기"><X /></button>
       <img src={img.url} alt={img.label} />
       <div className="recap-share-btns">
