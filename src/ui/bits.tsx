@@ -1,6 +1,6 @@
 import type { Kind } from "../lib/cart";
 import type { ReactNode, SVGProps } from "react";
-import { getRegion, pathOf } from "../geo/regions";
+import { guName, mapPath } from "../geo/regions";
 import { back } from "../lib/router";
 
 /** 냥이와 나비가 있는 앱 아이콘 */
@@ -21,17 +21,17 @@ export function PageBar({ title, right }: { title?: ReactNode; right?: ReactNode
 
 /** up: 나라 이름이 바로 위 카드에 있을 때는 돌아가는 버튼만 */
 export function Breadcrumb({ code, up, abroad, onGo }: { code: string | null; up: boolean; abroad: number; onGo: (c: string | null) => void }) {
-  const path = code ? pathOf(code) : [];
+  const path = code ? mapPath(code) : [];
   if (!code) return null; // 세계 첫 화면에선 안 보임 (들어가면 '세계'로 돌아가는 버튼이 됨)
   if (up) return <nav className="crumb crumb-up"><button onClick={() => onGo(null)}><Back size={16} />세계{code === "KR" && abroad > 0 && <b aria-label={`다녀온 나라 ${abroad}곳`}>{abroad}</b>}</button></nav>;
   return (
-    <nav className="crumb" aria-label="현재 위치">
+    <nav className="crumb" aria-label="현재 위치" ref={(n) => { if (n) n.scrollLeft = n.scrollWidth; }}>
       <button onClick={() => onGo(null)}>세계</button>
       {path.map((c, i) => (
         <span key={c}>
           <Chevron />
           <button onClick={() => onGo(c)} className={i === path.length - 1 ? "here" : ""}>
-            {getRegion(c)?.name ?? c}
+            {guName(c)}
           </button>
         </span>
       ))}

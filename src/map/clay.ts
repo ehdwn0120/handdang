@@ -30,8 +30,8 @@ const rgb = (hex: string) => (hex.length < 6 ? [1, 2, 3].map((i) => parseInt(hex
 const WARM = [0.75, 1.1, 1.5]; // 그늘을 회색 대신 따뜻한 색으로
 const TOP = 240; // 그림에서 땅 윗면의 밝기
 
-/** color(code) = 땅 색, base = 흰 받침 색, mine(code) = 우리 땅 (붙어 있으면 사이의 흰 선도 칠해 하나로 이음) */
-export function tint(c: Clay, color: (code: string) => string, base: string, mine: (code: string) => boolean = () => false) {
+/** color(code) = 땅 색, base = 흰 받침 색, mine(code) = 우리 땅 (붙어 있으면 사이의 흰 선도 칠해 하나로 이음), unit(code) = 한 덩어리로 보일 땅 (한 시의 구들) */
+export function tint(c: Clay, color: (code: string) => string, base: string, mine: (code: string) => boolean = () => false, unit: (code: string) => string = (code) => code) {
   const land = c.codes.map((code) => rgb(color(code)));
   const table = [rgb(base).map((v) => Uint8ClampedArray.from({ length: 256 }, (_, i) => (v * i) / 255)),
     ...land.map((col) => col.map((v, k) => Uint8ClampedArray.from({ length: 256 }, (_, i) => v * (i / TOP) ** WARM[k])))];
@@ -41,8 +41,8 @@ export function tint(c: Clay, color: (code: string) => string, base: string, min
     const t = table[c.ids[i]] ?? table[0];
     o[i] = t[0][a[i]]; o[i + 1] = t[1][a[i + 1]]; o[i + 2] = t[2][a[i + 2]]; o[i + 3] = a[i + 3];
   }
-  const own = [false, ...c.codes.map(mine)];
-  if (own.filter(Boolean).length > 1) {
+  const own = [false, ...c.codes.map(mine)], one = ["", ...c.codes.map(unit)];
+  if (own.filter(Boolean).length > 1 || new Set(one).size < one.length) {
     const w = c.art.width, h = c.art.height, max = Math.round(w / 40), at = (i: number) => c.ids[i * 4];
     const sew = (start: number, step: number, n: number) => {
       let from = -1; // 마지막으로 본 땅의 자리
@@ -50,7 +50,7 @@ export function tint(c: Clay, color: (code: string) => string, base: string, min
         const i = start + k * step, id = at(i);
         if (!id) { if (a[i * 4 + 3] < 250) from = -1; continue; } // 바다를 건너서는 잇지 않음
         const gap = from < 0 ? 0 : k - from - 1, prev = from < 0 ? 0 : at(start + from * step);
-        if (gap > 0 && gap <= max && prev !== id && own[prev] && own[id]) {
+        if (gap > 0 && gap <= max && prev !== id && ((own[prev] && own[id]) || one[prev] === one[id])) {
           for (let g = from + 1; g < k; g++) {
             const j = (start + g * step) * 4, t = table[g - from <= gap / 2 ? prev : id];
             for (let z = 0; z < 3; z++) o[j + z] = t[z][225];

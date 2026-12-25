@@ -1,5 +1,5 @@
 import type { TripFull, Visit } from "../data/repo";
-import { childLayerUrl, getRegion, levelLabel, regionCaption } from "../geo/regions";
+import { childLayerUrl, getRegion, levelLabel, mapPath, partsOf, regionCaption } from "../geo/regions";
 import { fmtDate } from "../lib/store";
 import { go } from "../lib/router";
 import Sheet, { type Snap } from "../ui/Sheet";
@@ -21,7 +21,7 @@ type Props = {
 export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight, bottomOffset }: Props) {
   const r = getRegion(code);
   if (!r) return null;
-  const list = trips.filter((t) => t.status === "confirmed" && t.places.some((p) => p.regionPath.includes(code)));
+  const list = trips.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
   const cap = regionCaption(code);
   const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   return (
@@ -31,7 +31,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
       onSnap={onSnap}
       onHeight={onHeight}
       bottomOffset={bottomOffset}
-      onClose={() => go({ region: r.parent })}
+      onClose={() => go({ region: mapPath(code).at(-2) ?? null })}
       header={
         <div className="rs-head">
           <div style={{ minWidth: 0 }}>

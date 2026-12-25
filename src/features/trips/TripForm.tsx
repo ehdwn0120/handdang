@@ -12,7 +12,7 @@ import { back, go, useRoute } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
 import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
 import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
-import { getRegion, levelLabel, loadCities, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
+import { getRegion, levelLabel, loadCities, partsOf, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
 import { PageBar, Layers, Pin, Search, X } from "../../ui/bits";
 import { TeamField, TeamNote } from "../Teams";
@@ -95,7 +95,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     if (editId === "new" || editId === "plan") {
       const d = emptyDraft();
       if (editId === "plan") [d.startDate, d.endDate, d.status] = [...nextWeekend(), "draft"];
-      if (initialRegion && initialRegion !== "KR" && getRegion(initialRegion)) d.regionCodes = [initialRegion];
+      if (initialRegion && initialRegion !== "KR" && getRegion(initialRegion)) d.regionCodes = partsOf(initialRegion);
       setDraft(d);
       setTagText("");
     } else {

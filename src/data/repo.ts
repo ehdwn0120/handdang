@@ -1,7 +1,7 @@
 import type { Collection } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid, type Mark, type Media, type Place, type Poi, type Trip } from "./db";
-import { placePath, getRegion, childLayerUrl } from "../geo/regions";
+import { cityOf, placePath, getRegion, childLayerUrl } from "../geo/regions";
 import { locate } from "../geo/locate";
 
 export type TripFull = Trip & { places: Place[]; media: Media[]; marks: Mark[] };
@@ -38,7 +38,7 @@ export function computeVisits(trips: TripFull[]): Map<string, Visit> {
     const codes = new Map<string, string | null>();
     for (const p of t.places) {
       const d = p.visitedOn ?? t.startDate;
-      for (const c of p.regionPath) {
+      for (const c of new Set(p.regionPath.flatMap((c) => [c, cityOf(c)]))) { // 구를 다녀오면 그 시도
         const prev = codes.get(c);
         if (prev === undefined || (d && (!prev || d > prev))) codes.set(c, d ?? null);
       }

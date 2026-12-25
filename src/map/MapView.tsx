@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // 워커를 한 파일로 번들해서 명시적으로 지정 (Vite 사전 번들링/빌드에서도 깨지지 않게)
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
-import { childLayerUrl, getRegion, loadGeo, pathOf, WORLD_URL, shortSido } from "../geo/regions";
+import { childLayerUrl, cityOf, getRegion, guName, isWhole, loadGeo, mapPath, partsOf, WORLD_URL, shortSido } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
@@ -73,11 +73,14 @@ function css(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+/** 이 단계에서 한 덩어리로 보일 땅: 시·도 안에서는 구 대신 시, 시 안에서는 구 */
+const unitOf = (layer: string) => (isWhole(layer) ? (c: string) => c : cityOf);
+
 /** 현재 지역까지의 경로에서 보여 줄 경계 레이어 목록 */
 function layersFor(region: string | null): LayerSpec[] {
   const out: LayerSpec[] = [{ key: "world", url: WORLD_URL, depth: 0, hide: null }];
   if (!region) return out;
-  const path = pathOf(region);
+  const path = mapPath(region);
   for (const c of path) {
     const url = childLayerUrl(c);
     if (!url) break;
@@ -154,7 +157,7 @@ export default function MapView(p: Props) {
 
     m.on("click", (e) => {
       const seen = clay.current && clayAt(clay.current, e.lngLat.lng, e.lngLat.lat);
-      if (seen) return props.current.onTap(seen, { drillable: !!childLayerUrl(seen), inFocus: true });
+      if (seen) return props.current.onTap(cityOf(seen), { drillable: !!childLayerUrl(cityOf(seen)), inFocus: true });
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       const hits = m.queryRenderedFeatures(e.point, { layers: ids });
       if (!hits.length) return props.current.onBackground();
@@ -162,7 +165,7 @@ export default function MapView(p: Props) {
       const depthOf = (id: string) => active.current.find((l) => `fill-${l.key}` === id)?.depth ?? 0;
       hits.sort((a, b) => depthOf(b.layer.id) - depthOf(a.layer.id));
       const f = hits[0];
-      const code = f.properties.code as string;
+      const code = unitOf(f.layer.id.slice(5))(f.properties.code as string);
       const deepest = depthOf(f.layer.id) === active.current.length - 1;
       props.current.onTap(code, { drillable: !!childLayerUrl(code), inFocus: deepest });
     });
@@ -182,7 +185,10 @@ export default function MapView(p: Props) {
       const m = map.current!;
       const want = layersFor(p.region);
       const deep = want[want.length - 1].key;
-      const [datas, art] = await Promise.all([Promise.all(want.map((l) => loadGeo(l.url))), loadClay(deep)]);
+      const [datas, art] = await Promise.all([Promise.all(want.map(async (l) => {
+        const g = await loadGeo(l.url);
+        return isWhole(l.key) ? { ...g, features: g.features.filter((f) => partsOf(l.key).includes(f.properties!.code)) } : g;
+      })), loadClay(deep)]);
       if (cancelled) return;
 
       // 필요 없는 레이어 제거
@@ -316,16 +322,16 @@ export default function MapView(p: Props) {
     const fallback = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
     const lineC = css("--map-line");
     // 고른 곳과 계획한 곳은 빨간 선 대신 땅 색으로 (선은 둥근 땅과 어긋나고 눈에 거슬림)
-    const picked = pick ? selected : [];
-    const planned = pick ? [] : props.current.plans ?? [];
-    const shade = (c: string) => picked.includes(c) ? css("--pick") : fallback[shadeStep(visits.get(c)?.visits ?? 0)] || (planned.includes(c) ? css("--plan") : "");
-    const n = active.current.length;
+    const n = active.current.length, unit = unitOf(active.current[n - 1]?.key ?? ""), all = (l: string[]) => l.flatMap((c) => partsOf(unit(c)));
+    const picked = pick ? all(selected) : [];
+    const planned = pick ? [] : all(props.current.plans ?? []);
+    const shade = (c: string) => picked.includes(c) ? css("--pick") : fallback[shadeStep(visits.get(unit(c))?.visits ?? 0)] || (planned.includes(c) ? css("--plan") : "");
     const lit = (v: unknown) => ["literal", v] as unknown as ExpressionSpecification;
 
     // 입체 지도가 있는 단계: 점토 그림에 색을 입혀 덮고, 아래 평면 지도는 누르는 자리로만 씀
     const art = clay.current;
     if (art) {
-      tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"), (c) => visits.has(c) && !picked.includes(c));
+      tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"), (c) => visits.has(unit(c)) && !picked.includes(c), unit);
       if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
       m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
       m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");
@@ -342,11 +348,12 @@ export default function MapView(p: Props) {
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
       // 군까지만 기록했으면 안쪽 동네는 아주 연하게
-      const land = css(!isDeep ? "--map-far" : /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key) && visits.has(l.key) ? "--v0" : "--map-land");
+      const land = css(!isDeep ? "--map-far" : (isWhole(l.key) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) ? "--v0" : "--map-land");
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
       const flagOp: (string | number)[] = [];
-      for (const [code, v] of visits) {
+      const parts = (c: string) => (isWhole(l.key) ? [c] : isWhole(c) ? partsOf(c) : cityOf(c) === c ? [c] : []); // 시를 다녀왔으면 구를 모두
+      for (const [code, v] of [...visits].flatMap(([c, v]) => parts(c).map((x) => [x, v] as const))) {
         const s = shadeStep(v.visits);
         if (!s || (art && code === l.hide) || (isDeep && picked.includes(code))) continue;
         if (l.key === "world" && isDeep) {
@@ -366,7 +373,7 @@ export default function MapView(p: Props) {
       if (isDeep) for (const c of new Set([...picked, ...planned])) if (!colorPairs.includes(c)) { colorPairs.push(c, shade(c)); opPairs.push(c, 1); }
       const color = colorPairs.length ? (["match", ["get", "code"], ...colorPairs, land] as unknown as ExpressionSpecification) : land;
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
-      const hideFilter: ExpressionSpecification | null = l.hide ? ["!=", ["get", "code"], l.hide] : null;
+      const hideFilter: ExpressionSpecification | null = l.hide ? ["!", ["in", ["get", "code"], lit(partsOf(l.hide))]] : null;
       for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
       if (art && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 입체 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
       const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
@@ -406,9 +413,16 @@ export default function MapView(p: Props) {
   const labelData = useRef<{ code: string; name: string; at: [number, number] }[]>([]);
   function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
     const deep = datas[datas.length - 1];
-    labelData.current = (want.length === 1 ? mainland(deep.features) : deep.features)
-      .map((f) => ({ code: f.properties!.code, name: f.properties!.name, at: clay.current?.names?.[f.properties!.code] ?? ([f.properties!.lx, f.properties!.ly] as [number, number]) }))
-      .filter((d) => d.code !== want[want.length - 1].hide);
+    const unit = unitOf(want[want.length - 1].key), spots = new Map<string, [number, number][]>();
+    for (const { properties: f } of want.length === 1 ? mainland(deep.features) : deep.features) {
+      const c = unit(f!.code);
+      spots.set(c, [...(spots.get(c) ?? []), clay.current?.names?.[f!.code] ?? [f!.lx, f!.ly]]);
+    }
+    const name = new Map(deep.features.map((f) => [f.properties!.code as string, f.properties!.name as string]));
+    labelData.current = [...spots].filter(([code]) => code !== want[want.length - 1].hide).map(([code, at]) => ({
+      code, name: isWhole(code) ? getRegion(code)!.name : cityOf(code) !== code ? guName(code) : name.get(code)!,
+      at: [0, 1].map((i) => at.reduce((s, a) => s + a[i], 0) / at.length) as [number, number], // 구로 나뉜 시는 구들의 가운데
+    }));
     refreshLabels();
   }
   function refreshLabels() {
@@ -446,7 +460,7 @@ export default function MapView(p: Props) {
   function placeCat() {
     catMarker.current?.remove();
     catMarker.current = null;
-    const path = props.current.cat ? pathOf(props.current.cat) : [];
+    const path = props.current.cat ? mapPath(props.current.cat) : [];
     const at = labelData.current.find((d) => path.includes(d.code));
     if (!at || active.current.length === 1) return;
     const d = document.createElement("div");

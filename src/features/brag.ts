@@ -1,6 +1,6 @@
 // 자랑 이미지 둘: 우리 땅 지도 한 장, 시·도 완전 정복 증명서
 import { computeVisits, type TripFull } from "../data/repo";
-import { childrenOf, getRegion, loadGeo, shapeUrl, shortSido } from "../geo/regions";
+import { childrenOf, cityOf, getRegion, loadGeo, shapeUrl, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, totalSgg } from "../lib/stats";
 import { fmtDate } from "../lib/store";
 import { outline } from "../ui/RegionShape";
@@ -33,7 +33,7 @@ export async function drawLand(trips: TripFull[], team: string): Promise<Blob> {
   x.strokeStyle = "#a9cde2"; x.lineWidth = 9; x.save(); x.translate(0, 8); lands.forEach((f) => { paint(f); x.stroke(); }); x.restore();
   x.strokeStyle = "#fff"; x.lineWidth = 9; lands.forEach((f) => { paint(f); x.stroke(); });
   x.lineWidth = 1.6;
-  for (const f of lands) { const n = visits.get(f.properties!.code)?.visits ?? 0; paint(f); x.fillStyle = STEP[n > 4 ? 4 : n > 2 ? 3 : n]; x.fill(); x.stroke(); }
+  for (const f of lands) { const n = visits.get(cityOf(f.properties!.code))?.visits ?? 0; paint(f); x.fillStyle = STEP[n > 4 ? 4 : n > 2 ? 3 : n]; x.fill(); x.stroke(); }
   // 글자
   x.fillStyle = INK; fit(x, `${team}의 땅`, J, 68, W - P * 2); x.fillText(`${team}의 땅`, P, 128);
   x.fillStyle = "#1d7561"; x.font = J(150); const pct = landPct(got); x.fillText(pct, P - 4, 268);
