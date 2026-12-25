@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application android:allowBackup="false" android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:theme="@android:style/Theme.Translucent.NoTitleBar">
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
-        <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:alwaysRetainTaskState="true">
+        <activity android:name=".Launcher" android:exported="true" android:alwaysRetainTaskState="true">
             <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://ehdwn0120.github.io/handdang/" />
             <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/bar" />
             <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/bar" />
@@ -14,10 +14,6 @@
             <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="200" />
             <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="${applicationId}.files" />
             <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="portrait" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- 카톡으로 받은 초대 주소도 앱으로 열림 -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -26,6 +22,13 @@
                 <data android:scheme="https" android:host="ehdwn0120.github.io" android:pathPrefix="/handdang/" />
             </intent-filter>
         </activity>
+        <!-- 1.3까지 쓰던 이름. 바꾸면 덮어 설치할 때 홈 화면 아이콘이 사라질 수 있음 -->
+        <activity-alias android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:targetActivity=".Launcher" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <!-- 없으면 앱이 켜지자마자 꺼짐 (라이브러리가 이 화면을 찾음) -->
         <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
             <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://ehdwn0120.github.io/handdang/" />
