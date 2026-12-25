@@ -1,7 +1,7 @@
 // 지역 모양 그림: 정복 화면, 사진 없는 기록의 썸네일
 import { useEffect, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { loadGeo, placePath, shapeUrl } from "../geo/regions";
+import { loadGeo, partsOf, placePath, shapeUrl } from "../geo/regions";
 
 const SGG = /^KR-\d{5}$/;
 
@@ -13,8 +13,8 @@ export function useShape(code: string | null | undefined): string | null {
     setShape(null);
     const url = code && shapeUrl(code);
     if (url) void loadGeo(url).then((g) => {
-      const f = g.features.find((x) => x.properties?.code === code);
-      if (f && !off) setShape(outline(f.geometry));
+      const own = partsOf(code), fs = g.features.filter((x) => own.includes(x.properties?.code)); // 구로 나뉜 시는 구들을 함께
+      if (fs.length && !off) setShape(outline(fs.length > 1 ? { type: "GeometryCollection", geometries: fs.map((f) => f.geometry) } : fs[0].geometry));
     }).catch(() => {});
     return () => { off = true; };
   }, [code]);
@@ -39,7 +39,7 @@ export function LandThumb({ trip }: { trip: TripFull }) {
 
 /** 지역 경계 → 300×300 안에 꽉 차는 SVG 선 (아주 작은 섬은 뺌) */
 export function outline(g: GeoJSON.Geometry): string {
-  const rings = g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : [];
+  const rings = (g.type === "GeometryCollection" ? g.geometries : [g]).flatMap((x) => (x.type === "Polygon" ? [x.coordinates[0]] : x.type === "MultiPolygon" ? x.coordinates.map((p) => p[0]) : []));
   const size = (r: number[][]) => { const x = r.map((p) => p[0]), y = r.map((p) => p[1]); return (Math.max(...x) - Math.min(...x)) * (Math.max(...y) - Math.min(...y)); };
   const big = Math.max(...rings.map(size));
   const use = rings.filter((r) => size(r) > big * 0.05);
