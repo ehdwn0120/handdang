@@ -23,7 +23,7 @@ export default function CourseRow({ name, title = `${name}, 처음이라면`, co
                 {c.recs.map((x, i) => (
                   <li key={x.rec.hit.poi.id}>
                     <button onClick={() => onOpen(x)}>
-                      <Thumb hit={x.rec.hit} img={x.rec.img} />
+                      <Thumb hit={x.rec.hit} img={x.rec.img} kind={x.kind} />
                       <span className="cart-name"><b>{nick(x.rec.hit.name)}</b><small>{{ spot: "명소", food: "식당", cafe: "카페" }[x.kind]}{x.rec.season && ` · ${x.rec.season}`}{i > 0 && ` · 앞 장소에서 ${fmtDist(distM(c.recs[i - 1].rec.hit, x.rec.hit))}`}</small></span>
                     </button>
                   </li>

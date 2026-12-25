@@ -5,9 +5,8 @@ import { childLayerUrl, childrenOf, getRegion, pathOf, shortSido } from "../geo/
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
-import { noteError } from "../lib/diag";
 import { distM, fmtDist } from "../lib/here";
-import { hasKakao, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
+import { hasKakao, nick, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
@@ -70,7 +69,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const places = [...new Set([code, ...mineNow.map((p) => p.code)])].join();
   useEffect(() => {
     let live = true;
-    Promise.all(places.split(",").map((c) => relations(c).catch((e) => { noteError("함께 가는 곳", e); return [] as Rel[]; })))
+    Promise.all(places.split(",").map((c) => relations(c).catch((e) => { console.warn("related", e); return [] as Rel[]; })))
       .then((xs) => live && setRels(xs.flat()));
     return () => { live = false; };
   }, [places]);
@@ -145,7 +144,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     setSpots(null); setFood(null); setCafe(null);
     tour("locationBasedList2", { ...p, contentTypeId: "12", arrange: "S", numOfRows: "15" })
       .then(ok((xs) => (xs.length ? setSpots(xs.map((t) => fromTour(t, "관광공사가 소개하는 관광지"))) : spotsFromKakao(ok))))
-      .catch(ok((e) => { noteError("관광공사", e); spotsFromKakao(ok); }));
+      .catch(ok((e) => { console.warn("tour", e); spotsFromKakao(ok); }));
     // 식당: 관광공사 음식점(사진 있음)과 카카오를 번갈아
     Promise.all([
       tour("locationBasedList2", { ...p, contentTypeId: "39", arrange: "S", numOfRows: "10" }).then((xs) => xs.map((t) => fromTour(t, "관광공사가 소개하는 음식점"))).catch(() => [] as Rec[]),
@@ -227,7 +226,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         .filter((t) => distM(at, { lng: Number(t.mapx), lat: Number(t.mapy) }) <= radius + 20000)
         .slice(0, 3)
         .map((t) => fromTour(t, "고른 날짜에 열리는 축제", `${t.eventstartdate?.slice(4, 6)}.${t.eventstartdate?.slice(6)}–${t.eventenddate?.slice(4, 6)}.${t.eventenddate?.slice(6)}`))))
-      .catch((e) => { noteError("축제", e); if (live) setFests([]); });
+      .catch((e) => { console.warn("fest", e); if (live) setFests([]); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, dates[0], dates[1]]);
@@ -274,7 +273,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         </div>
         {!shown ? <p className="muted rec-wait">찾는 중…</p> : shown.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p> : (
           <div className="rec-row" key={`${code} ${key(shown[0].hit)}`}>{/* 앞에 새 추천이 오면 줄을 처음부터 보여 줌 */}
-            {shown.map((x) => <Card key={key(x.hit)} rec={x} on={!!inCart(x.hit)} been={wasHere(x.hit)} from={x.from ?? at} onToggle={() => toggle(x, kind)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
+            {shown.map((x) => <Card key={key(x.hit)} rec={x} kind={kind} on={!!inCart(x.hit)} been={wasHere(x.hit)} from={x.from ?? at} onToggle={() => toggle(x, kind)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
           </div>
         )}
       </section>
@@ -325,7 +324,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         </button>
       </div>
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
-      {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={open.rec.from ?? at} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
+      {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={open.rec.from ?? at} base={open.rec.from ? nick(open.rec.from.name) : `${callName(code)} 중심`} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
     </main>
   );
 }
@@ -390,7 +389,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
             <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>
             {!over && (
               <div className="where-go">
-                <button className="btn" onClick={() => go({ pop: "weekend" })}>추천받기</button>
+                <button className="btn" onClick={() => go({ pop: "weekend" })}>코스 추천받기</button>
                 <button className="btn" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
                 {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 담은 곳 {picks.length} ›</button>}
               </div>
@@ -416,7 +415,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   );
 }
 
-function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
+function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
   // 사진 없는 카카오 가게: 다음 이미지 검색 사진 (화면에 보일 때만 찾기)
   const [img, setImg] = useState(rec.img ?? "");
@@ -436,7 +435,7 @@ function Card({ rec, on, been, from, onToggle, onOpen }: { rec: Rec; on: boolean
   return (
     <article ref={box} className={`rec-card${on ? " on" : ""}`}>
       <div className="rec-img" onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
-        {!img && <KindIcon poi={h.poi} size={30} />}
+        {!img && <KindIcon kind={kind} size={30} />}
         {been && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
         {img && !rec.img && <small className="rec-g">다음</small>}

@@ -1,7 +1,7 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { nick, parkingNear, type PoiHit } from "../lib/poi";
+import { parkingNear, type PoiHit } from "../lib/poi";
 import { blogSays, blogTop, photoFor, tour, type BlogHit, type Photo, type Say } from "../lib/tour";
 import { Plus, X } from "../ui/bits";
 import { useModal } from "../ui/Pane";
@@ -38,8 +38,8 @@ function firstLine(t: string) {
 
 type Info = { overview: string; homepage: string; intro: Record<string, string> };
 
-export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
-  rec: Rec; from: { lat: number; lng: number }; been: boolean; on: boolean; onToggle: () => void; onClose: () => void;
+export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClose }: {
+  rec: Rec; from: { lat: number; lng: number }; base: string; been: boolean; on: boolean; onToggle: () => void; onClose: () => void;
 }) {
   const box = useModal<HTMLElement>(onClose);
   const h = rec.hit;
@@ -147,7 +147,7 @@ export default function PlaceSheet({ rec, from, been, on, onToggle, onClose }: {
           {rec.badge && <span className="rec-badge static">{rec.badge}</span>}
           {been && <span className="rec-been static">가 봤어요</span>}
           {kind && <span className="muted">{kind}</span>}
-          <span className="muted">{rec.from ? nick(rec.from.name) : "동네 가운데"}에서 {fmtDist(distM(from, h))}</span>
+          <span className="muted">{base}에서 {fmtDist(distM(from, h))}</span>
         </div>
 
         {rec.why && (

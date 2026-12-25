@@ -56,7 +56,7 @@ function Row({ p, paws, onRemove }: { p: Pick; paws: Mark[]; onRemove: () => voi
   const h = p.hit, all = pawsOf(paws), on = all.some(isMine);
   return (
     <li>
-      <Thumb hit={h} img={p.img} />
+      <Thumb hit={h} img={p.img} kind={p.kind} />
       <span className="cart-name"><b>{h.name}</b><small>{[h.poi.category.split(" > ").at(-1) || h.poi.address, p.author && `${p.author} 담음`].filter(Boolean).join(" · ")}</small></span>
       <button className="cart-paw" aria-pressed={on} aria-label={`${h.name}, 여기 가자 ${all.length}명${all.length ? `: ${all.map((m) => m.author || "가족").join(", ")}` : ""}`} onClick={() => p.id && void togglePaw(p.id)}><Paw size={18} />{all.length || "가자"}</button>
       <button className="icon-btn" onClick={onRemove} aria-label={`${h.name} 빼기`}><X size={18} /></button>
@@ -65,7 +65,7 @@ function Row({ p, paws, onRemove }: { p: Pick; paws: Mark[]; onRemove: () => voi
 }
 
 /** 작은 사진. 없으면 찾아 옴 (카드에서 이미 찾은 사진이면 바로) */
-export function Thumb({ hit: h, img: own }: { hit: PoiHit; img?: string }) {
+export function Thumb({ hit: h, img: own, kind }: { hit: PoiHit; img?: string; kind: Pick["kind"] }) {
   const [img, setImg] = useState(own ?? "");
   useEffect(() => {
     if (own) return;
@@ -73,5 +73,5 @@ export function Thumb({ hit: h, img: own }: { hit: PoiHit; img?: string }) {
     void photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((ph) => live && ph && setImg(ph.uri));
     return () => { live = false; };
   }, [own, h.name, h.poi.address]);
-  return <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && <KindIcon poi={h.poi} size={22} />}</span>;
+  return <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && <KindIcon kind={kind} size={22} />}</span>;
 }

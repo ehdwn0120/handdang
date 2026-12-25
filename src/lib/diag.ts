@@ -10,7 +10,9 @@ export function why(e: unknown) {
   const m = (e as Error | undefined)?.message ?? String(e);
   if (/fetch|network|offline/i.test(m)) return "인터넷 연결을 확인하고 다시 해 주세요.";
   const t = m.replace(/^.*?(실패|서버|응답): /, "").replace(/^\d{3} /, "");
-  return /[가-힣]/.test(t) ? t : "지금은 안 돼요. 잠시 뒤에 다시 해 주세요.";
+  if (/[가-힣]/.test(t)) return t;
+  noteError("알림", e);
+  return "지금은 안 돼요. 잠시 뒤에 다시 해 주세요.";
 }
 
 /** 오류를 최근 3개까지 기억. 이메일·초대 코드·주소 뒤의 서명은 가림 */
