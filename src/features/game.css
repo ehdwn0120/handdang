@@ -163,17 +163,15 @@ button.cat-say:active img { transform: scale(.92) rotate(-4deg); }
 .arc-push { cursor: pointer; }
 .arc-lever { transition: transform .18s; }
 .arc-lever.on { transform: translateY(26px); }
-/* 게임기의 큰 단추: 가만히 있으면 들썩이며 빛나고, 누르면 쑥 들어감 */
+/* 게임기의 큰 단추: 가만히 있으면 click! 딱지와 함께 들썩이고, 누르면 쑥 들어감 */
 .arc-go { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
-.arc-go .arc-t { fill: #fff; }
 .arc-cap { transition: transform .09s; animation: arc-bob 2.2s ease-in-out infinite; }
-.arc-glow { transform-box: fill-box; transform-origin: center; animation: arc-glow 2.2s ease-out infinite; }
 .arc-go:active .arc-cap, .arc-go.on .arc-cap { animation: none; transform: translateY(20px); }
 .arc-go.off .arc-cap { animation: none; transform: translateY(14px); filter: grayscale(1); opacity: .6; }
-.arc-go.on .arc-glow, .arc-go.off .arc-glow { animation: none; opacity: 0; }
 .arc-go:focus-visible .arc-rim { stroke: var(--fact); stroke-width: 7; }
+.arc-tag.hop { animation: arc-hop 2.2s ease-in-out infinite; }
+@keyframes arc-hop { 0%, 60%, 100% { transform: none; } 70% { transform: scale(1.14) rotate(-7deg); } 80% { transform: scale(.97) rotate(4deg); } 90% { transform: scale(1.03); } }
 @keyframes arc-bob { 0%, 55%, 100% { transform: none; } 65% { transform: translateY(8px); } 75% { transform: translateY(-3px); } 84% { transform: translateY(4px); } 92% { transform: none; } }
-@keyframes arc-glow { 0%, 60% { transform: none; opacity: 0; } 70% { opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
 .spin-foot > :first-child { min-height: 76px; align-items: center; }
 .spin-hit { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
 .spin-hit svg { flex: none; width: 52px; height: 52px; }

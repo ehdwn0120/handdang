@@ -87,7 +87,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
             <h2><small>{sidoName(r.code)}</small>{r.name}</h2>
             <button className="btn btn-primary" onClick={() => go({ region: r.code, pop: null }, { replace: true })}>여기 볼래!</button>
           </div>
-        ) : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : pool.length ? "거기 빨간 버튼, 꾹 눌러 봐." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
+        ) : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : pool.length ? "어디 갈지는 운에 맡겨 봐." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
       </div>
     </main>
   );
@@ -145,17 +145,22 @@ function Arcade({ slots, turn, hit, busy, off, onSpin }: { slots: string[]; turn
         <g className={`arc-go${busy ? " on" : off ? " off" : ""}`} role="button" tabIndex={0} aria-label={label} aria-disabled={busy || off} onClick={onSpin}
           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSpin(); } }} stroke="#2b3a4a" strokeWidth="4">
           <rect x="106" y="376" width="204" height="94" fill="transparent" stroke="none" />
-          <ellipse className="arc-glow" cx="208" cy="434" rx="92" ry="31" fill="none" stroke="#ffd27a" strokeWidth="7" />
           <ellipse className="arc-rim" cx="208" cy="434" rx="92" ry="31" fill="#fff6e3" />
           <clipPath id="arc-hole"><path d="M100 340H320V430H288A80 26 0 0 1 128 430H100Z" /></clipPath>
           <g clipPath="url(#arc-hole)"><g className="arc-cap">
             <path d="M128 406V432A80 26 0 0 0 288 432V406Z" fill="#8f2f25" />
             <ellipse cx="208" cy="406" rx="80" ry="26" fill="#c94436" />
             <path d="M146 400Q160 387 190 385" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".55" />
-            <text className="arc-t" x="208" y="416" fontSize="27" fill="#fff" stroke="none">{label}</text>
+            <g fill="#fff" stroke="none" transform="translate(208 408) scale(1 .72)"><ellipse cy="9" rx="17" ry="13" /><circle cx="-20" cy="-7" r="6.5" /><circle cx="-7.5" cy="-16" r="7" /><circle cx="7.5" cy="-16" r="7" /><circle cx="20" cy="-7" r="6.5" /></g>
           </g></g>
           <path d="M128 430A80 26 0 0 0 288 430" fill="none" />
         </g>
+        {!busy && !off && (
+          <g transform="translate(290 376) rotate(8)" aria-hidden="true" pointerEvents="none"><g className={`arc-tag${hit ? "" : " hop"}`} fill="#ffd27a" stroke="#2b3a4a" strokeWidth="4" strokeLinejoin="round">
+            <path d="M-6 12L-22 28L8 14Z" /><rect x="-44" y="-18" width="88" height="34" rx="17" /><path d="M-8 14.5L6 14.5" stroke="#ffd27a" strokeWidth="5" />
+            <text className="arc-t" y="7" fontSize={hit ? 19 : 22} stroke="none">{hit ? "한 번 더!" : "click!"}</text>
+          </g></g>
+        )}
       </svg>
     </div>
   );
