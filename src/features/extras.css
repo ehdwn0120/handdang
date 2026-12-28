@@ -51,7 +51,7 @@
 .nudge-body h4 { margin: 0 0 3px; font: var(--serif-w) 16px/1.3 var(--serif); word-break: keep-all; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .nudge-cap { font-size: 13px; line-height: 1.4; color: var(--fact); font-weight: 600; }
 .nudge-btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-.nudge-body .nudge-btns { margin-left: -60px; } /* 그림 아래부터 넓게 */
+.nudge-body .nudge-btns { margin: 16px 0 0 -60px; } /* 그림 아래부터 넓게. 글이 짧아도 그림에 안 닿게 */
 .nudge ~ .fab { align-self: end; } /* 카드가 커도 ? 버튼 아래에 */
 .nudge-no { color: var(--ink-2); }
 .nudge-x { flex: none; margin-right: -10px; width: 44px; height: 44px; color: var(--ink-2); }

@@ -172,7 +172,16 @@ function Main() {
   }, [trips, pulling, abroad, visits, route.region]);
 
   const tabH = 60;
-  const bottomInset = showSheet ? sheetH : picking ? 150 : 150;
+  // 지도가 아래 카드나 폰의 시계·버튼 줄에 가리지 않게 (알림을 묻는 카드는 더 큼)
+  const [dockH, setDockH] = useState(68);
+  const dock = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const see = new ResizeObserver(() => setDockH(el.offsetHeight));
+    see.observe(el);
+    return () => see.disconnect();
+  }, []);
+  const css = getComputedStyle(document.documentElement), safe = (v: string) => parseFloat(css.getPropertyValue(v)) || 0;
+  const bottomInset = showSheet ? sheetH : (picking ? 150 : Math.max(150, tabH + dockH + 14)) + safe("--safe-bottom");
 
   const onTap = useCallback(
     (code: string, o: { drillable: boolean; inFocus: boolean }) => {
@@ -229,7 +238,7 @@ function Main() {
         pick={picking}
         selected={chosen}
         bottomInset={bottomInset}
-        topInset={(picking ? 60 : hud ? 130 : 66) + (pillRow && !picking ? 52 : 0)}
+        topInset={safe("--safe-top") + (picking ? 60 : hud ? 130 : 66) + (pillRow && !picking ? 52 : 0)}
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
@@ -268,7 +277,7 @@ function Main() {
 
       {/* 아래: 소식이나 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
-        <div className="dock">
+        <div className="dock" ref={dock}>
           {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={all}><Goal trips={all} /></Nudge> : <Goal trips={all} />}
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />쓰기</button>
         </div>

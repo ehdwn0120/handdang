@@ -255,7 +255,7 @@ export default function MapView(p: Props) {
   // 시트 높이가 바뀌면 카메라 여백 다시
   const lastInset = useRef(p.bottomInset);
   useEffect(() => {
-    if (Math.abs(lastInset.current - p.bottomInset) < 40) return;
+    if (Math.abs(lastInset.current - p.bottomInset) < 20) return;
     lastInset.current = p.bottomInset;
     ready.current?.then(() => fly());
     // eslint-disable-next-line react-hooks/exhaustive-deps
