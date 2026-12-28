@@ -1,4 +1,6 @@
 // 문의할 때 같이 보낼 정보: 앱 버전 · 폰 종류 · 최근 오류. 이 폰에만 저장하고, 사용자가 문의를 보낼 때만 나감
+import { isStandalone } from "./install";
+import { isApp } from "./native";
 declare const __APP_VERSION__: string;
 export const VERSION = __APP_VERSION__;
 const KEY = "handdang-errors";
@@ -36,7 +38,7 @@ export function captureErrors() {
 export function diagText() {
   let errs: string[] = [];
   try { errs = JSON.parse(localStorage.getItem(KEY) ?? "[]"); } catch { /* 깨진 값은 무시 */ }
-  const app = matchMedia("(display-mode: standalone)").matches ? "설치한 앱" : "브라우저";
+  const app = isApp ? "스토어 앱" : isStandalone() ? "설치한 앱" : "브라우저";
   return `앱 버전: ${VERSION}\n폰: ${navigator.userAgent}\n여는 방법: ${app} · ${innerWidth}×${innerHeight}\n최근 오류:\n${errs.join("\n") || "없음"}`;
 }
 

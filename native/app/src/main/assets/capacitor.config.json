@@ -1,0 +1,13 @@
+{
+  "appId": "com.handdang.app",
+  "appName": "한땅한땅",
+  "webDir": "www",
+  "backgroundColor": "#cfe8f8",
+  "server": {
+    "url": "https://ehdwn0120.github.io",
+    "appStartPath": "/handdang/",
+    "errorPath": "offline.html"
+  },
+  "android": { "webContentsDebuggingEnabled": false, "loggingBehavior": "debug" },
+  "plugins": { "SystemBars": { "initialViewportFitValueHint": "cover" } }
+}

@@ -3,6 +3,7 @@ import { useModal } from "../ui/Pane";
 import { useEffect, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { toast } from "../lib/Dialog";
+import { saveFile } from "../lib/native";
 import { X } from "../ui/bits";
 import "./extras.css";
 
@@ -25,12 +26,7 @@ export function useShare() {
 
 function ShareSheet({ img, onClose }: { img: { url: string; file: File; label: string }; onClose: () => void }) {
   const canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [img.file] });
-  const save = () => {
-    const a = document.createElement("a");
-    a.href = img.url;
-    a.download = img.file.name;
-    a.click();
-  };
+  const save = () => saveFile(img.file, img.file.name).then((ok) => { if (ok) toast("사진첩에 저장했어요"); }).catch(() => toast("저장하지 못했어요. 잠시 뒤 다시 해 주세요"));
   const box = useModal<HTMLDivElement>(onClose);
   return (
     <div ref={box} className="recap-share" role="dialog" aria-modal="true" aria-label={img.label}>

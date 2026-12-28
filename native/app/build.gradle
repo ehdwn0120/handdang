@@ -1,0 +1,24 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace = "com.handdang.app"
+    compileSdk = 37
+    defaultConfig {
+        applicationId = "com.handdang.app" // 스토어에 올리면 바꿀 수 없음
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 6 // 새로 올릴 때마다 1씩
+        versionName = "1.5"
+    }
+    buildTypes { release { minifyEnabled = true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt") }
+        // 가상 폰 시험용: 스토어용과 똑같이 만들되 화면만 컴퓨터(localhost)에서 불러옴
+        check { initWith(release); signingConfig = signingConfigs.debug; matchingFallbacks = ["release"] }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
+}
+
+dependencies {
+    implementation project(":capacitor-android")
+    implementation "androidx.appcompat:appcompat:1.8.0"
+    implementation "androidx.core:core-splashscreen:1.2.0"
+}

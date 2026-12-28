@@ -6,6 +6,7 @@ import { back, go, leavePick, useRoute } from "./lib/router";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal, X } from "./ui/bits";
 import { why } from "./lib/diag";
+import { barStyle } from "./lib/native";
 import type { Snap } from "./ui/Sheet";
 import RegionSheet from "./features/RegionSheet";
 import TripDetail from "./features/trips/TripDetail";
@@ -86,6 +87,7 @@ function useTheme() {
   if (root.dataset.color !== color) root.dataset.color = color;
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(root).getPropertyValue("--paper").trim());
+    barStyle(theme === "dark");
   }, [theme, color]);
   return `${theme} ${color}`;
 }

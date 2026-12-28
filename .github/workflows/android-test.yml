@@ -1,37 +1,41 @@
-# 안드로이드 앱이 가상 폰에서 켜지는지 확인. 백업 가지에서 android/ 를 바꿨을 때만 돎
-name: Android start test
+# 안드로이드 앱(native/)을 가상 폰에서 켜고 눌러 봄. 백업 가지에서 앱을 바꿨을 때만 돎
+name: Android app test
 on:
   push:
     branches: [handdang]
-    paths: ["android/**", ".github/workflows/android-test.yml"]
+    paths: ["native/**", "src/lib/native.ts", ".github/workflows/android-test.yml"]
 permissions:
   contents: read
 jobs:
-  start:
+  app:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36]
+        api: [28, 34, 36]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.14.3 }
+        with: { gradle-version: 9.8.2 }
+      - run: npm ci && VITE_SUPABASE_URL= npm run build && npm i --no-save playwright && sudo apt-get install -yq imagemagick >/dev/null
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: |
-          cd android && gradle -q assembleRelease
-          cd app/build/outputs/apk/release
+          cd native && npm ci && gradle -q assembleCheck assembleRelease
           BT=$ANDROID_HOME/build-tools/36.0.0
-          keytool -genkeypair -keystore /tmp/t.jks -alias t -keyalg RSA -keysize 2048 -dname CN=t -storepass testtest
-          $BT/zipalign -f -P 16 4 app-release-unsigned.apk /tmp/a.apk && $BT/apksigner sign --ks /tmp/t.jks --ks-pass pass:testtest /tmp/a.apk
+          cp app/build/outputs/apk/check/app-check.apk /tmp/check.apk
+          $BT/zipalign -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/a.apk && $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android /tmp/a.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: npx vite preview --port 5190 --strictPort >/dev/null 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          script: bash android/start-test.sh /tmp/a.apk
+          script: node native/test.cjs /tmp/check.apk /tmp/a.apk

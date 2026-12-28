@@ -18,6 +18,7 @@ import { famNow } from "../data/scope";
 import { canPush, usePush } from "../sync/push";
 import { PushPane } from "./PushPane";
 import { VERSION, hasDesk, why } from "../lib/diag";
+import { saveFile } from "../lib/native";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { author, theme, setTheme, color, setColor, home, nav, setNav } = usePrefs();
@@ -93,12 +94,9 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   }
 
   async function doExport() {
-    const blob = await exportJSON();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `handdang-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try {
+      if (await saveFile(await exportJSON(), `handdang-${new Date().toISOString().slice(0, 10)}.json`)) toast("다운로드 폴더에 저장했어요");
+    } catch (x) { toast(why(x)); }
   }
 
   const saved = !hasSupabase ? "이 폰에만" : savedLabel(sync.phase, sync.pending, sync.lastSync);

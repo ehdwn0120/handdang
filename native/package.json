@@ -1,0 +1,6 @@
+{
+  "name": "handdang-native",
+  "private": true,
+  "description": "한땅한땅 앱 껍데기. 화면은 웹에서 불러옴",
+  "dependencies": { "@capacitor/android": "9.2.1" }
+}

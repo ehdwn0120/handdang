@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">한땅한땅</string>
+    <style name="Launch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#CFE8F8</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+    <!-- Capacitor가 이 이름을 찾음 -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <style name="AppTheme.NoActionBar"><item name="android:windowBackground">@color/bg</item></style>
+    <color name="bg">#F2F4F6</color>
+</resources>

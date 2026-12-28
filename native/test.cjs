@@ -1,0 +1,85 @@
+// 가상 폰에서 앱을 눌러 봄: node native/test.cjs <시험용 apk> <스토어용 apk>. 웹은 localhost:5190 에 떠 있어야 함
+const { _android } = require("playwright");
+const { execFileSync, execSync } = require("child_process");
+const P = "com.handdang.app", A = P + "/.MainActivity", wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const adb = (...a) => { try { return execFileSync("adb", a, { encoding: "utf8", maxBuffer: 5e7 }); } catch (e) { return String(e.stdout) + e.stderr; } };
+const sh = (c) => adb("shell", c);
+let bad = 0;
+const ok = (n, c, x) => { if (!c) bad++; console.log(c ? "OK  " : "FAIL", n, c ? "" : JSON.stringify(x ?? "")); };
+const shot = (n) => { execSync(`adb exec-out screencap -p > /tmp/${n}.png && convert /tmp/${n}.png -resize 320x -quality 60 /tmp/${n}.jpg`); console.log(`IMG:${n}:${execSync(`base64 -w0 /tmp/${n}.jpg`)}:IMG`); };
+const top = () => sh("dumpsys activity activities").split("\n").filter((l) => /ResumedActivity/.test(l)).join(" ");
+const until = async (f, n = 20) => { for (let i = 0; i < n; i++) { if (await f()) return true; await wait(500); } return false; };
+const home = async () => { sh(`am start -n ${A}`); await until(() => top().includes(P)); await wait(500); };
+
+(async () => {
+  adb("reverse", "tcp:5190", "tcp:5190");
+  console.log(adb("install", "-r", process.argv[2])); adb("logcat", "-c");
+  sh(`am start -W -n ${A}`);
+  const [dev] = await _android.devices();
+  const p = await (await dev.webView({ pkg: P }, { timeout: 60000 })).page();
+  p.setDefaultTimeout(15000);
+  await until(() => p.evaluate(() => !!document.querySelector("#root")?.children.length).catch(() => false), 60);
+  console.log("웹 화면 부품", await p.evaluate(() => navigator.userAgent)); await wait(5000); shot("first");
+  ok("앱으로 알아봄", await p.evaluate(() => window.Capacitor?.isNativePlatform() && !!window.Capacitor.nativePromise));
+  ok("설치 안내 없음", !(await p.evaluate(() => /홈 화면에|설치하/.test(document.body.innerText))));
+  const box = await p.evaluate(() => { const e = document.createElement("div"); e.style.cssText = "position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)"; document.body.append(e); const c = getComputedStyle(e), r = [c.paddingTop, c.paddingBottom, innerHeight, screen.height]; e.remove(); return r; });
+  console.log("화면 여백", JSON.stringify(box));
+
+  await p.evaluate(() => { localStorage.setItem("handdang-tutorial", "1"); location.hash = "#/r/KR-44"; }); await wait(1500);
+  sh("input keyevent 4"); await wait(1500);
+  ok("뒤로 버튼은 앞 화면으로", (await p.evaluate(() => location.hash)) !== "#/r/KR-44" && top().includes(P), [await p.evaluate(() => location.hash), top()]);
+
+  await p.evaluate(() => { navigator.share({ text: "우리 가족 지도", url: "https://ehdwn0120.github.io/handdang/" }).then(() => { window.t1 = 1; }, (e) => { window.t1 = String(e); }); });
+  ok("글 공유 창", await until(() => /Chooser|Resolver/.test(top())), top()); await wait(1500); shot("share"); sh("input keyevent 4"); await wait(800);
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPj/HwAEAAH/iZk9HQAAAABJRU5ErkJggg==";
+  await home();
+  await p.evaluate((b) => { const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], "땅.png", { type: "image/png" }); navigator.share({ files: [f] }).then(() => { window.t2 = 1; }, (e) => { window.t2 = String(e); }); }, png);
+  ok("사진 공유 창", await until(() => /Chooser|Resolver/.test(top())), [top(), await p.evaluate(() => window.t2)]); sh("input keyevent 4"); await wait(800);
+  await home();
+  const save = (type, name) => p.evaluate(([type, name, b]) => window.Capacitor.nativePromise("Phone", "save", { type, name, data: b }).then((r) => JSON.stringify(r), String), [type, name, png]);
+  ok("사진첩 저장", /saved":true/.test(await save("image/png", "handdang-test.png")) && /handdang-test/.test(sh("ls /sdcard/Pictures/한땅한땅")), sh("ls -R /sdcard/Pictures"));
+  // 앱 화면에서 직접: 설정 → 파일로 내보내기
+  await p.evaluate(() => { location.hash = "#/r/KR?tab=settings"; }); await wait(1500); shot("settings");
+  ok("파일 저장", /saved":true/.test(await save("application/json", "handdang-test.json")) && /handdang-test/.test(sh("ls /sdcard/Download/한땅한땅")), sh("ls -R /sdcard/Download"));
+
+  const open = async (n, url, re) => { await home(); await p.evaluate((u) => { const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }, url); ok(n, await until(() => { const t = top(); return !t.includes(P) && re.test(t); }), top()); sh("input keyevent 3"); await wait(700); };
+  await open("전화 걸기", "tel:0212345678", /dial|contacts|phone/i);
+  await open("다른 누리집은 브라우저로", "https://example.com/", /chrome|browser|webview|Resolver/i);
+  await open("앱이 없으면 대신 열 주소로", "intent://x#Intent;scheme=nmap;package=com.none.app;S.browser_fallback_url=https%3A%2F%2Fexample.com;end", /chrome|browser|webview|Resolver/i);
+  await home();
+  ok("화면은 그대로", (await p.evaluate(() => location.origin)) === "http://localhost:5190");
+
+  // 전체 화면 (유튜브와 같은 길)
+  await p.evaluate(() => { const b = document.createElement("button"); b.id = "fs"; b.textContent = "전체"; b.style.cssText = "position:fixed;inset:200px 50px auto;height:120px;z-index:99999"; b.onclick = () => b.requestFullscreen(); document.body.append(b); });
+  await p.locator("#fs").click(); await wait(2000);
+  ok("전체 화면", await p.evaluate(() => !!document.fullscreenElement)); sh("input keyevent 4"); await wait(1500);
+  ok("뒤로 누르면 전체 화면만 닫힘", (await p.evaluate(() => !document.fullscreenElement)) && top().includes(P)); await p.evaluate(() => document.querySelector("#fs").remove());
+
+  // 위치: 처음에는 묻고, 허락하면 씀
+  await p.evaluate(() => { window.g = ""; navigator.geolocation.getCurrentPosition((x) => { window.g = "ok " + x.coords.latitude; }, (e) => { window.g = "err " + e.code + e.message; }, { timeout: 25000 }); });
+  ok("위치 허락 창", await until(() => /permission/i.test(top())), top()); await wait(1200); shot("where");
+  sh(`pm grant ${P} android.permission.ACCESS_COARSE_LOCATION`); sh(`pm grant ${P} android.permission.ACCESS_FINE_LOCATION`); sh("input keyevent 4"); await wait(800); await home(); adb("emu", "geo", "fix", "127.0", "37.5");
+  await p.evaluate(() => { window.g = ""; navigator.geolocation.getCurrentPosition((x) => { window.g = "ok " + x.coords.latitude; }, (e) => { window.g = "err " + e.code + e.message; }, { timeout: 25000 }); });
+  for (let i = 0; i < 12 && !(await p.evaluate(() => window.g)); i++) { adb("emu", "geo", "fix", "127.0", "37.5"); await wait(2000); }
+  ok("허락 뒤 지금 위치", /^ok 37/.test(await p.evaluate(() => window.g)), await p.evaluate(() => window.g));
+
+  // 사진 고르기
+  await home(); await p.evaluate(() => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.multiple = true; i.id = "pick"; i.style.cssText = "position:fixed;inset:200px 50px auto;height:120px;z-index:99999"; document.body.append(i); });
+  const at = await p.locator("#pick").boundingBox(), dpr = await p.evaluate(() => devicePixelRatio), off = await p.evaluate(() => screen.height - innerHeight);
+  sh(`input tap ${Math.round((at.x + at.width / 4) * dpr)} ${Math.round((at.y + at.height / 2 + Math.min(off, 24)) * dpr)}`);
+  ok("사진 고르는 창", await until(() => !top().includes(P)), top()); sh("input keyevent 4"); await wait(1000);
+
+  // 초대 주소로 열기 (켜져 있을 때, 꺼져 있을 때)
+  await home(); sh(`am start -n ${A} -a android.intent.action.VIEW -d "http://localhost:5190/?team=hot"`);
+  ok("켜져 있을 때 받은 주소", await until(() => p.evaluate(() => location.search === "?team=hot" || performance.getEntriesByType("navigation")[0].name.includes("team=hot")).catch(() => false)));
+  ok("멈춤 없음", !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
+  await dev.close();
+
+  // 인터넷도 저장된 화면도 없을 때
+  sh(`pm clear ${P}`); adb("reverse", "--remove-all"); sh(`am start -W -n ${A}`); await wait(6000); shot("offline");
+
+  // 스토어용: 실제 주소로 켜지는지
+  adb("uninstall", P); console.log(adb("install", "-r", process.argv[3])); sh(`am start -W -n ${A}`); await wait(25000); shot("store");
+  ok("스토어용도 켜짐", top().includes(P), top()); ok("스토어용 멈춤 없음", !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
+  console.log("끝. 실패", bad); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e); shot("error"); console.log(top(), adb("logcat", "-d", "-b", "crash").slice(0, 3000)); process.exit(1); });

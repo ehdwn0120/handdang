@@ -1,0 +1,20 @@
+{
+  "appId": "com.handdang.app",
+  "appName": "한땅한땅",
+  "webDir": "www",
+  "backgroundColor": "#cfe8f8",
+  "server": {
+    "url": "http://localhost:5190",
+    "appStartPath": "/",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "webContentsDebuggingEnabled": true,
+    "loggingBehavior": "debug"
+  },
+  "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
