@@ -163,15 +163,24 @@ button.cat-say:active img { transform: scale(.92) rotate(-4deg); }
 .arc-push { cursor: pointer; }
 .arc-lever { transition: transform .18s; }
 .arc-lever.on { transform: translateY(26px); }
-.arc-btn { transition: transform .12s; }
-.arc-btn.on, .arc-push:active .arc-btn { transform: translateY(5px); }
+/* 게임기의 큰 단추: 가만히 있으면 들썩이며 빛나고, 누르면 쑥 들어감 */
+.arc-go { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.arc-go .arc-t { fill: #fff; }
+.arc-cap { transition: transform .09s; animation: arc-bob 2.2s ease-in-out infinite; }
+.arc-glow { transform-box: fill-box; transform-origin: center; animation: arc-glow 2.2s ease-out infinite; }
+.arc-go:active .arc-cap, .arc-go.on .arc-cap { animation: none; transform: translateY(20px); }
+.arc-go.off .arc-cap { animation: none; transform: translateY(14px); filter: grayscale(1); opacity: .6; }
+.arc-go.on .arc-glow, .arc-go.off .arc-glow { animation: none; opacity: 0; }
+.arc-go:focus-visible .arc-rim { stroke: var(--fact); stroke-width: 7; }
+@keyframes arc-bob { 0%, 55%, 100% { transform: none; } 65% { transform: translateY(8px); } 75% { transform: translateY(-3px); } 84% { transform: translateY(4px); } 92% { transform: none; } }
+@keyframes arc-glow { 0%, 60% { transform: none; opacity: 0; } 70% { opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
 .spin-foot > :first-child { min-height: 76px; align-items: center; }
-.spin-hit { display: flex; justify-content: center; gap: 14px; }
-.spin-hit svg { flex: none; width: 72px; height: 72px; }
+.spin-hit { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.spin-hit svg { flex: none; width: 52px; height: 52px; }
+.spin-foot .spin-hit .btn { flex: none; width: auto; margin-left: auto; padding: 0 18px; }
 .spin-hit path { fill: var(--pick-line); stroke: #fff; stroke-width: 14; stroke-linejoin: round; paint-order: stroke; }
-.spin-foot h2 { text-align: left; font-size: 34px; line-height: 1.15; animation: cq-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; word-break: keep-all; }
-.spin-foot h2 small { display: block; font-size: 16px; color: var(--ink-2); }
-.spin-acts { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+.spin-foot h2 { text-align: left; font-size: 24px; line-height: 1.15; animation: cq-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; word-break: keep-all; }
+.spin-foot h2 small { display: block; font-size: 13px; color: var(--ink-2); }
 .spin-foot .btn { min-height: 56px; border-radius: 16px; font-size: 18px; width: 100%; }
 
 /* 지도 위 고양이 고르기 */
