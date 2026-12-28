@@ -103,7 +103,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
   const saved = !hasSupabase ? "이 폰에만" : savedLabel(sync.phase, sync.pending, sync.lastSync);
   return (
-    <main className="page paper under-tabs">
+    <main className="page under-tabs">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>설정</h1></div>
 
@@ -121,7 +121,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               <div><h2>{label}</h2><p className="muted">{names.length ? `${names.map((n) => n.name).join(", ")} · ${names.length}명` : "불러오는 중…"}</p></div>
             </div>
             <div className="set-btns">
-              {me.role === "owner" && <button className="btn btn-primary" onClick={() => go({ pop: "team" })}>이 팀에 초대</button>}
+              {me.role === "owner" && <button className="btn btn-soft" onClick={() => go({ pop: "team" })}>이 팀에 초대</button>}
               <button className="btn" onClick={() => go({ pop: "set-team" })}>팀 관리</button>
             </div>
           </section>

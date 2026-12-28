@@ -259,7 +259,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const daysDiffer = photoDays && (photoDays[0] !== draft.startDate || (photoDays[1] !== photoDays[0] ? photoDays[1] : null) !== draft.endDate);
 
   return (
-    <div className="page paper form-page" hidden={hidden} aria-label="기록 추가">
+    <div className="page form-page" hidden={hidden} aria-label="기록 추가">
       <div className="page-inner">
         <PageBar title={isPlan ? (draft.id ? "계획 수정" : "가고 싶은 곳") : draft.id ? "기록 수정" : "새 기록"} />
 

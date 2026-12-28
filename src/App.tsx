@@ -217,13 +217,15 @@ function Main() {
       t.places.filter((p) => p.lat != null && p.poi && p.regionPath.includes(region)).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name, tripId: t.id })));
   }, [all, region]);
 
+  const chosen = useMemo(() => (draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []), [draft]);
+
   return (
     <div className={`app${pillRow ? " many" : ""}`}>
       <MapView
         region={region}
         visits={visits}
         pick={picking}
-        selected={draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []}
+        selected={chosen}
         bottomInset={bottomInset}
         topInset={(picking ? 60 : hud ? 130 : 66) + (pillRow && !picking ? 52 : 0)}
         theme={theme}

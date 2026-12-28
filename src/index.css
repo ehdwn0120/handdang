@@ -1,3 +1,7 @@
+/* 화면 규칙 (scale 검사가 지킴)
+   글자: 13 보조 · 15 본문 · 16 입력과 이름 · 18 제목과 버튼 · 24 화면 제목 · 34 큰 숫자. 사진 출처와 달력 공휴일은 11, 지도 위 글씨(map.css)는 따로
+   모서리: 12 입력과 작은 그림 · 18 버튼 · 24 카드와 시트 · 99 알약
+   빨강: 쓰기와 저장 같은 가장 중요한 버튼, 깃발, 지금 메뉴, 경고에만 */
 :root, [data-color="mint"] {
   /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트(또는 고른 색) · 누르는 것과 깃발만 코랄 · 숫자와 기록은 진한 민트(--fact) */
   --paper: #fbfdfd;
@@ -17,7 +21,6 @@
   --foam: #effaf6;
   --sky: #cfe8f6;
   --on-primary: #fff;
-  --link: #c94436;
   --fact: #1d7561;
   --fact-soft: #dcf4ec;
   --seal: #c94436;
@@ -37,6 +40,8 @@
   --map-far: #e2eff4; /* 지금 보는 곳 바깥 땅 */
   --map-far-v: #cdebe3;
   --shadow: 0 3px 0 rgba(43, 58, 74, .07), 0 10px 22px -12px rgba(43, 58, 74, .28);
+  --well: var(--paper-2); /* 버튼과 입력 칸의 바탕. 회색 바탕 위에서는 흰색이 됨 */
+  --ground: var(--paper-2); /* 화면 바탕. 카드보다 늘 한 단계 가라앉음 */
   --serif: Jua, Pretendard, sans-serif; /* 제목·버튼·숫자에만 */
   --sans: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -45,6 +50,7 @@
   color-scheme: light;
 }
 
+[data-theme="dark"] { --ground: var(--paper); }
 :root[data-theme="dark"], [data-theme="dark"] [data-color="mint"] {
   --paper: #17171c;
   --paper-2: #26262d;
@@ -57,7 +63,6 @@
   --primary-deep: #ff9a8d;
   --primary-soft: #42282a;
   --on-primary: #fff;
-  --link: #ff9a8d;
   --fact: #7fe0c3;
   --fact-soft: #213e37;
   --seal: #ff6b5e;
@@ -107,7 +112,7 @@ body {
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [role="dialog"]:focus { outline: none; }
-:focus-visible { outline: 2.5px solid var(--primary); outline-offset: 2px; }
+:focus-visible { outline: 2.5px solid var(--fact); outline-offset: 2px; }
 h1, h2, h3, h4 { margin: 0; }
 h1, h2, .btn-primary { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
 p { margin: 0; }
@@ -120,41 +125,46 @@ p { margin: 0; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 48px; padding: 0 18px; border-radius: 18px;
-  border: 0; background: var(--paper-2); font-weight: 600; font-size: 15px;
+  min-height: 48px; padding: 6px 18px; line-height: 1.25; word-break: keep-all; border-radius: 18px;
+  border: 0; background: var(--well); font-weight: 600; font-size: 15px;
   transition: transform .12s ease, background-color .2s ease;
 }
 .btn:active { transform: scale(.97); }
 /* 꾹 눌리는 젤리 버튼 */
 .btn-primary { background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: 400; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .16); }
 .btn-primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .16); }
-.btn-sm { min-height: 44px; padding: 0 12px; font-size: 14px; border-radius: 13px; }
+.btn-sm { min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: 12px; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
+.btn-soft { background: var(--fact-soft); color: var(--fact); }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 0; background: transparent; }
 
 .card {
   background: var(--card); border: 0; border-radius: 24px; box-shadow: var(--shadow);
 }
 
+/* 회색 바탕 위의 흰 면: 그 안의 버튼과 칸은 다시 회색 */
+.card, .talk, .route-box, .course, .when, .dp-bar, .poi-card, .ps, .dp, .fit, .dlg { --well: var(--paper-2); }
+.page .card, .page .talk, .set-pane .card { box-shadow: none; }
+
 .chip {
   display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px;
-  border-radius: 999px; border: 0; background: var(--paper-2); font-size: 14px;
+  border-radius: 99px; border: 0; background: var(--well); font-size: 15px;
 }
 .who {
-  font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); white-space: nowrap;
+  font-size: 13px; padding: 1px 8px; border-radius: 99px; background: var(--well); color: var(--ink-2); white-space: nowrap;
 }
 
 .field { display: grid; gap: 6px; }
-.field > span { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.field > span { font-size: 15px; font-weight: 600; }
 .input {
   width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px;
-  border: 1.5px solid transparent; background: var(--paper-2); font-size: 16px; /* iOS 확대 방지 */
+  border: 1.5px solid transparent; background: var(--well); font-size: 16px; /* iOS 확대 방지 */
 }
 textarea.input { min-height: 84px; resize: vertical; }
-.input:focus { outline: none; border-color: var(--primary); background: var(--card); }
+.input:focus { outline: none; border-color: var(--fact); background: var(--card); }
 
 /* 사진 썸네일 (예전 폴라로이드 자리) */
-.polaroid { border-radius: 14px; overflow: hidden; background: var(--paper-2); flex: none; transform: none !important; }
+.polaroid { border-radius: 12px; overflow: hidden; background: var(--well); flex: none; transform: none !important; }
 .land-thumb { display: grid; place-items: center; background: var(--map-water); }
 .land-thumb svg { width: 88%; height: 88%; }
 .land-thumb path { fill: var(--v1); stroke: #fff; stroke-width: 16; stroke-linejoin: round; paint-order: stroke; }
@@ -164,7 +174,7 @@ textarea.input { min-height: 84px; resize: vertical; }
 
 /* 방문 배지 (파란 알약) */
 .stamp {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px;
   background: var(--fact-soft); color: var(--fact); font-weight: 700; font-size: 13px; white-space: nowrap;
 }
 
@@ -172,10 +182,10 @@ textarea.input { min-height: 84px; resize: vertical; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-.maplibregl-ctrl-attrib { font-size: 10px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--ink-2); }
+.maplibregl-ctrl-attrib { font-size: 11px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--ink-2); }
 .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
-.link-btn { border: 0; background: none; color: var(--link); font: inherit; font-size: 14px; font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.link-btn { border: 0; background: none; color: var(--fact); font: inherit; font-size: 15px; font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .hint { font-size: 13px; color: var(--fact); }
 
 .place-chips .chip { min-height: 44px; }
-.field > span small { font-size: 12px; }
+.field > span small { font-size: 13px; }

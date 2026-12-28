@@ -22,8 +22,11 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
   const videos = trip.media.filter((m) => m.kind === "youtube" && m.youtubeId);
   const blogs = trip.media.filter((m) => m.kind === "blog" && m.url);
   const photos = trip.media.filter((m) => m.kind === "photo");
+  // 사진이 먼저. 사진도 영상도 없으면 다녀온 곳 지도가 맨 위에
+  const mapFirst = !photos.length && !videos.length;
+  const miniMap = <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />;
   return (
-    <article className="page paper" aria-label={trip.title}>
+    <article className="page" aria-label={trip.title}>
       <div className="page-inner">
         <PageBar right={
           <div style={{ display: "flex" }}>
@@ -68,7 +71,25 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
           >다녀왔어요 · 지도에 칠하기</button>
         )}
 
-        <Talk trip={trip} />
+        {mapFirst && <div style={{ marginTop: 16 }}>{miniMap}</div>}
+        <div className={`ph-grid${photos.length ? "" : " ph-none"}`} style={{ marginTop: photos.length ? 16 : 8 }}>
+          <PhotoStrip
+            hero
+            ids={photos.map((p) => p.id)}
+            onOpen={(i) => go({ pop: `photo:${i}` })}
+            onRemove={editPhotos ? async (id) => { if (await ask({ title: "이 사진을 지울까요?", ok: "지우기", danger: true })) void removePhoto(id); } : undefined}
+          />
+          <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : undefined} />
+        </div>
+        {photos.length > 0 && <div className="ph-foot">사진 {photos.length}장<button className="link-btn" onClick={() => setEditPhotos((x) => !x)}>{editPhotos ? "완료" : "정리"}</button></div>}
+        {pop?.startsWith("photo:") && photos[+pop.slice(6)] && <Lightbox ids={photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
+
+        {trip.memo && (
+          <>
+            <div className="section-label">메모</div>
+            <p className="memo">{trip.memo}</p>
+          </>
+        )}
 
         {videos.length > 0 && (
           <>
@@ -93,31 +114,10 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
           </>
         )}
 
-        <div className="section-label" style={{ display: "flex", alignItems: "center" }}>
-          사진 {photos.length > 0 && photos.length}
-          {photos.length > 0 && (
-            <button className="link-btn" style={{ marginLeft: "auto" }} onClick={() => setEditPhotos((x) => !x)}>{editPhotos ? "완료" : "정리"}</button>
-          )}
-        </div>
-        <div className="ph-grid">
-          <PhotoStrip
-            ids={photos.map((p) => p.id)}
-            onOpen={(i) => go({ pop: `photo:${i}` })}
-            onRemove={editPhotos ? async (id) => { if (await ask({ title: "이 사진을 지울까요?", ok: "지우기", danger: true })) void removePhoto(id); } : undefined}
-          />
-          <PhotoPick onAdd={(ps) => addPhotos(trip.id, ps)} label={photos.length ? "더 넣기" : undefined} />
-        </div>
-        {pop?.startsWith("photo:") && photos[+pop.slice(6)] && <Lightbox ids={photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
-
-        {trip.memo && (
-          <>
-            <div className="section-label">메모</div>
-            <p className="memo">{trip.memo}</p>
-          </>
-        )}
+        <Talk trip={trip} />
 
         <div className="section-label">{trip.status === "draft" ? "가 볼 곳" : "다녀온 곳"} {trip.places.length}</div>
-        <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />
+        {!mapFirst && miniMap}
         {trip.places.filter((p) => p.poi).map((p) => (
           <div key={p.id} className="poi-card">
             <div className="poi-card-top">

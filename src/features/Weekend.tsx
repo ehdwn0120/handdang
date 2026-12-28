@@ -94,7 +94,7 @@ export default function Weekend({ trips }: { trips: TripFull[] }) {
   }, [pool, i, onKey, month]);
 
   return (
-    <main className="page paper rec-page" aria-label="안 가 본 곳 추천">
+    <main className="page rec-page" aria-label="안 가 본 곳 추천">
       <div className="page-inner">
         <PageBar title="안 가 본 곳 추천" />
         <Modes />

@@ -2,26 +2,26 @@
 .search { position: relative; }
 .search > svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ink-2); }
 .search .input { padding-left: 40px; }
-.results { list-style: none; margin: 0; padding: 4px; border: 0; border-radius: 14px; background: var(--card); max-height: 280px; overflow: auto; box-shadow: var(--shadow); }
-.results button { width: 100%; min-height: 46px; display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 10px; font-size: 15px; }
-.results button:active, .results button:hover { background: var(--paper-2); }
+.results { list-style: none; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--card); max-height: 280px; overflow: auto; box-shadow: var(--shadow); }
+.results button { width: 100%; min-height: 46px; display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 12px; font-size: 15px; }
+.results button:active, .results button:hover { background: var(--well); }
 .results .muted { font-size: 13px; }
 .chip-sel { background: var(--fact-soft); padding-right: 4px; }
-.chip-sel small.muted, .chip-sel small { color: var(--fact); font-size: 12px; }
+.chip-sel small.muted, .chip-sel small { color: var(--fact); font-size: 13px; }
 .chip-sel button { width: 44px; height: 44px; margin: -6px -4px -6px -8px; display: grid; place-items: center; border: 0; background: none; border-radius: 50%; color: var(--ink-2); }
 .yt-row { display: grid; grid-template-columns: 88px 1fr 44px; gap: 8px; align-items: center; }
-.yt-row img { width: 88px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; }
+.yt-row img { width: 88px; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; }
 .form-save {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; padding: 12px 18px calc(var(--safe-bottom) + 12px);
-  background: linear-gradient(transparent, var(--paper) 30%); display: flex; flex-wrap: wrap; justify-content: center;
+  background: linear-gradient(transparent, var(--ground) 30%); display: flex; flex-wrap: wrap; justify-content: center;
 }
 .form-save:has(.team-note) { padding-top: 26px; }
-.results-head { font-size: 12px; font-weight: 700; letter-spacing: 1px; color: var(--ink-2); padding: 8px 10px 2px; }
-.poi-hit > svg { flex: none; color: var(--link); }
+.results-head { font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--ink-2); padding: 8px 10px 2px; }
+.poi-hit > svg { flex: none; color: var(--fact); }
 .poi-hit b { display: block; font-size: 15px; }
-.poi-cap { display: block; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.poi-src { margin-left: auto; flex: none; font-size: 12px; color: var(--ink-2); background: var(--paper-2); border-radius: 6px; padding: 1px 6px; }
+.poi-cap { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poi-src { margin-left: auto; flex: none; font-size: 13px; color: var(--ink-2); background: var(--well); border-radius: 99px; padding: 1px 6px; }
 .poi-ours { background: var(--fact-soft); color: var(--fact); font-weight: 700; }
 .gu-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.gu-pick button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: var(--paper-2); color: var(--ink); font-size: 14px; font-weight: 700; }
-.gu-pick button[aria-pressed="true"] { background: var(--fact); color: var(--paper); }
+.gu-pick button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 24px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
+.gu-pick button[aria-pressed="true"] { background: var(--fact); color: var(--paper-2); }

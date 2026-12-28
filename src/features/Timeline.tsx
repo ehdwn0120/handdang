@@ -15,7 +15,7 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
   const month = new Date().getMonth();
   const recapYear = month === 11 || month === 0 ? String(new Date().getFullYear() - (month === 0 ? 1 : 0)) : null;
   return (
-    <main className="page paper under-tabs">
+    <main className="page under-tabs">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>기록</h1></div>
         <CatSay who="nyang">{done ? `지금까지 ${done}번 다녀왔어! 또 어디 갈까?` : "첫 깃발은 내가 꽂을래!"}</CatSay>

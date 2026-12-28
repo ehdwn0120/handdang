@@ -37,7 +37,7 @@ export default function HomeSearch() {
   }
 
   return (
-    <main className="page paper home-page">
+    <main className="page home-page">
       <div className="page-inner">
         <PageBar />
         <h1 className="page-title">집이 어디예요?</h1>

@@ -1,5 +1,5 @@
 // 입체 점토 지도: 색 없는 3D 그림(art/map.py로 만듦)에 다녀온 만큼 색을 입혀 지도 위에 덮음
-export type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray };
+export type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray; seams?: ReturnType<typeof seams>; look?: string /* 마지막으로 입힌 색 */ };
 const cache = new Map<string, Promise<Clay | null>>();
 
 /** 이 지역의 점토 지도. 없거나 못 불러오면 null (그러면 평면 지도 그대로) */
@@ -32,6 +32,7 @@ const TOP = 240; // 그림에서 땅 윗면의 밝기
 
 /** color(code) = 땅 색, base = 흰 받침 색, mine(code) = 우리 땅 (붙어 있으면 사이의 흰 선도 칠해 하나로 이음), unit(code) = 한 덩어리로 보일 땅 (한 시의 구들) */
 export function tint(c: Clay, color: (code: string) => string, base: string, mine: (code: string) => boolean = () => false, unit: (code: string) => string = (code) => code) {
+  c.look = undefined;
   const land = c.codes.map((code) => rgb(color(code)));
   const table = [rgb(base).map((v) => Uint8ClampedArray.from({ length: 256 }, (_, i) => (v * i) / 255)),
     ...land.map((col) => col.map((v, k) => Uint8ClampedArray.from({ length: 256 }, (_, i) => v * (i / TOP) ** WARM[k])))];
@@ -43,26 +44,38 @@ export function tint(c: Clay, color: (code: string) => string, base: string, min
   }
   const own = [false, ...c.codes.map(mine)], one = ["", ...c.codes.map(unit)];
   if (own.filter(Boolean).length > 1 || new Set(one).size < one.length) {
-    const w = c.art.width, h = c.art.height, max = Math.round(w / 40), at = (i: number) => c.ids[i * 4];
-    const sew = (start: number, step: number, n: number) => {
-      let from = -1; // 마지막으로 본 땅의 자리
-      for (let k = 0; k < n; k++) {
-        const i = start + k * step, id = at(i);
-        if (!id) { if (a[i * 4 + 3] < 250) from = -1; continue; } // 바다를 건너서는 잇지 않음
-        const gap = from < 0 ? 0 : k - from - 1, prev = from < 0 ? 0 : at(start + from * step);
-        if (gap > 0 && gap <= max && prev !== id && ((own[prev] && own[id]) || one[prev] === one[id])) {
-          for (let g = from + 1; g < k; g++) {
-            const j = (start + g * step) * 4, t = table[g - from <= gap / 2 ? prev : id];
-            for (let z = 0; z < 3; z++) o[j + z] = t[z][225];
-          }
-        }
-        from = k;
-      }
-    };
-    for (let y = 0; y < h; y++) sew(y * w, 1, w);
-    for (let x = 0; x < w; x++) sew(x, w, h);
+    const { at, near, far } = c.seams ??= seams(c);
+    for (let k = 0; k < at.length; k++) {
+      const x = near[k], y = far[k];
+      if (!((own[x] && own[y]) || one[x] === one[y])) continue;
+      const j = at[k] * 4, t = table[x];
+      for (let z = 0; z < 3; z++) o[j + z] = t[z][225];
+    }
   }
   c.canvas.getContext("2d")!.putImageData(out, 0, 0);
+}
+
+/** 붙은 두 땅 사이의 흰 선 자리와 그 양쪽 땅. 색과 상관없어서 그림마다 한 번만 찾음 */
+function seams(c: Clay) {
+  const w = c.art.width, h = c.art.height, a = c.art.data, max = Math.round(w / 40), at: number[] = [], near: number[] = [], far: number[] = [];
+  const sew = (start: number, step: number, n: number) => {
+    let from = -1; // 마지막으로 본 땅의 자리
+    for (let k = 0; k < n; k++) {
+      const i = start + k * step, id = c.ids[i * 4];
+      if (!id) { if (a[i * 4 + 3] < 250) from = -1; continue; } // 바다를 건너서는 잇지 않음
+      const gap = from < 0 ? 0 : k - from - 1, prev = from < 0 ? 0 : c.ids[(start + from * step) * 4];
+      if (gap > 0 && gap <= max && prev !== id) {
+        for (let g = from + 1; g < k; g++) {
+          const left = g - from <= gap / 2;
+          at.push(start + g * step); near.push(left ? prev : id); far.push(left ? id : prev);
+        }
+      }
+      from = k;
+    }
+  };
+  for (let y = 0; y < h; y++) sew(y * w, 1, w);
+  for (let x = 0; x < w; x++) sew(x, w, h);
+  return { at: Uint32Array.from(at), near: Uint8Array.from(near), far: Uint8Array.from(far) };
 }
 
 const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));

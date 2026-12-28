@@ -72,6 +72,10 @@ export function pathOf(code: string): string[] {
 /** 지도에서 들어가는 순서. 구는 시를 거침: 경기도 → 수원시 → 팔달구 (기록에는 pathOf 그대로 적음) */
 export const mapPath = (code: string) => pathOf(code).flatMap((c) => (cityOfGu[c] ? [cityOfGu[c], c] : [c]));
 /** 시 이름이 이미 보이는 자리의 구 이름: 수원시팔달구 → 팔달구 */
+/** 시·도 단추 순서: 수도권, 강원, 충청, 경상, 전라, 제주 */
+const SIDO = "11 41 28 51 36 30 43 44 27 47 26 31 48 52 12 50".split(" ");
+export const sidos = () => childrenOf("KR").sort((a, b) => SIDO.indexOf(a.code.slice(3)) - SIDO.indexOf(b.code.slice(3)));
+
 export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length) : n; };
 
 // 제주만 시군구(제주시·서귀포시) 대신 여행 구역 4개로 들어감: 제주 → 동쪽 → 성산읍 (scripts/build-jeju.mjs)

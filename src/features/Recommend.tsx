@@ -1,7 +1,7 @@
 // 가고 싶은 곳 → 추천 (축제 · 꼭 가 볼 곳 · 식당 · 카페). 담은 곳으로 계획 만들기
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { childLayerUrl, childrenOf, cityOf, getRegion, isWhole, partsOf, pathOf, shortSido, type Region } from "../geo/regions";
+import { childLayerUrl, childrenOf, cityOf, getRegion, isWhole, partsOf, pathOf, shortSido, type Region, sidos } from "../geo/regions";
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
@@ -282,7 +282,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   };
 
   return (
-    <main ref={page} className={`page paper rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
+    <main ref={page} className={`page rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${r.name} 추천`}>
       <div className="page-inner">
         <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ pop: "area" })} aria-label="지역 바꾸기"><b>어디 갈까?</b><span>{placeLabel(r.code)} ▾</span></button>} />
         <Modes />
@@ -392,13 +392,13 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const { picks } = useCart();
   if (pop === "spin") return <Roulette trips={trips} />;
   if (/^(weekend|dates|who|sky|want)$/.test(pop ?? "")) return <Weekend trips={trips} />; // 나머지는 그 화면의 네 칸에서 연 것
-  const list = childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
+  const list = sidos();
   const sub = sido ? [...new Set(childrenOf(sido).filter((x) => childLayerUrl(x.code)).map((x) => x.code).sort().map(cityOf))].map((c) => getRegion(c)!) : []; // 구로 나뉜 시는 단추 하나로
   const pick = (c: string) => go({ region: c }, { replace: over });
   const tapSido = (c: string) => (childrenOf(c).length <= 2 ? pick(c) : go({ pop: `area:${c}` }));
   const sName = sido ? shortSido(getRegion(sido)?.name ?? "") : "";
   return (
-    <main className={`page paper rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈까?">
+    <main className={`page rec-page${over ? " rec-pick-over" : ""}`} aria-label="어디 갈까?">
       <div className="page-inner">
         <PageBar title={<div className="rec-title"><b>어디 갈까?</b>{sido && <span>{sName}</span>}</div>} />
         {!sido ? (

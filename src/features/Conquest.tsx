@@ -4,13 +4,14 @@ import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { go, useRoute } from "../lib/router";
-import { chainOf, daysLeft, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
+import { chainOf, daysLeft, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest, type Quest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
 import { useMe } from "../sync/sync";
 import { drawCert, drawLand } from "./brag";
 import { useShare } from "./Share";
 import { Pane, Row, Seg } from "../ui/Pane";
 import { CATS, GIFTS, catNow, catSrc } from "../lib/cats";
+import { Chevron } from "../ui/bits";
 import { StampArt } from "../ui/StampArt";
 import { Flags } from "./Hud";
 import { GIFT_OPEN } from "./Nudge";
@@ -36,13 +37,13 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
   const share = useShare();
   const pop = useRoute().pop;
   const { title, setTitle, cat: picked } = usePrefs(), cat = catNow(picked);
-  const open = q.open.slice(0, 3), poses = posesFor(open);
+  const open = q.open.slice(0, 3), poses = posesFor(open), brief = posesFor([wq, mq, ...open.slice(0, 1)]);
   const ts = titles(q.best, q.done), mine = ts.filter((t) => t.got >= t.need), rest = ts.filter((t) => t.got < t.need), now = titleNow(ts, title);
   const gifts = GIFTS.filter((g) => q.best.length >= g[0]).length;
   const step = rest.find((t) => /^n\d/.test(t.id));
   const names = chain.lands.slice(0, 12).map(sggName).join(" · ") + (chain.lands.length > 12 ? ` 외 ${chain.lands.length - 12}곳` : "");
   return (
-    <main className="page paper under-tabs" aria-label="우리 땅">
+    <main className="page under-tabs" aria-label="우리 땅">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>우리 땅</h1></div>
         <section className="card conq-hero">
@@ -63,35 +64,16 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
             {abroad.length > 8 && !all && <button className="btn flags-all" onClick={() => setAll(true)}>모두 보기</button>}
           </section>
         )}
-        <section className="card play-card month-card" aria-label="이번 주 퀘스트">
-          <h2 className="month-h">이번 주 퀘스트<small>{wq.got < wq.need ? weekLeft() : "성공!"}</small></h2>
-          <div className="quest">
-            <img src={posesFor([wq])[0]} alt="" width={76} height={76} />
-            <b>{wq.title}</b><small>{wq.got}/{wq.need}</small>
-            <Bar got={wq.got} total={wq.need} />
-          </div>
-          {wq.got < wq.need ? <button className="btn week-go" onClick={() => go(wq.kind === "old" ? { tab: "map", edit: "new" } : wq.kind === "plan" ? { tab: "map", edit: "plan" } : { tab: "timeline" })}>하러 가기</button>
-            : <p className="muted month-who">{wq.who.length ? `${wq.who.join(", ")} 님 덕분에 깼어요. ` : ""}월요일에 새로 와요.</p>}
-        </section>
-        <section className="card play-card month-card" aria-label="이달의 퀘스트">
-          <h2 className="month-h">{mq.month}월의 가족 퀘스트<small>{mq.got < mq.need ? daysLeft() : "성공!"}</small></h2>
-          <div className="quest">
-            <img src={posesFor([mq])[0]} alt="" width={76} height={76} />
-            <b>{mq.title}</b><small>{mq.got}/{mq.need}</small>
-            <Bar got={mq.got} total={mq.need} />
-          </div>
-          <p className="muted month-who">{mq.got >= mq.need ? "다 같이 해냈어요! 도장을 받았어요." : mq.who.length ? `${mq.who.join(", ")} 님이 보탰어요` : "가족 누가 해도 함께 채워져요"}</p>
-        </section>
-        <section className="card play-card">
-          <h2>퀘스트</h2>
-          {open.map((x, i) => (
-            <div key={x.id} className="quest">
-              <img src={poses[i]} alt="" width={76} height={76} />
+        <button className="card play-card quests" onClick={() => go({ pop: "land-quest" })}>
+          <span className="quests-h">퀘스트<small>모두 보기<Chevron /></small></span>
+          {([[wq, "이번 주", weekLeft()], [mq, "이번 달", daysLeft()], ...(open[0] ? [[open[0], "곧 깨요", ""]] : [])] as [Quest, string, string][]).map(([x, when, left], i) => (
+            <span key={when} className="quest">
+              <img src={brief[i]} alt="" width={52} height={52} />
               <b>{x.title}</b><small>{x.got}/{x.need}</small>
-              <Bar got={x.got} total={x.need} />
-            </div>
+              <em>{[when, x.got < x.need ? left : "성공!"].filter(Boolean).join(" · ")}</em>
+            </span>
           ))}
-        </section>
+        </button>
         <section className="card set-card">
           <Row label="지역별 정복" value={stats.sido ? `시·도 ${stats.sido}곳 시작` : "아직 없어요"} onClick={() => go({ pop: "land-area" })} />
           <Row label="예전에 다녀온 곳" value="한꺼번에 칠하기" onClick={() => go({ pop: "old" })} />
@@ -101,6 +83,39 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
           <Row label="지도 위 고양이" sub={`선물 고양이 ${gifts}/${GIFTS.length}`} value={<img className="cat-now" src={catSrc(cat)} alt={catName(cat)} />} onClick={() => go({ pop: "land-cat" })} />
         </section>
 
+        {pop === "land-quest" && (
+          <Pane title="퀘스트">
+            <section className="card play-card month-card" aria-label="이번 주 퀘스트">
+              <h2 className="month-h">이번 주 퀘스트<small>{wq.got < wq.need ? weekLeft() : "성공!"}</small></h2>
+              <div className="quest">
+                <img src={posesFor([wq])[0]} alt="" width={76} height={76} />
+                <b>{wq.title}</b><small>{wq.got}/{wq.need}</small>
+                <Bar got={wq.got} total={wq.need} />
+              </div>
+              {wq.got < wq.need ? <button className="btn week-go" onClick={() => go(wq.kind === "old" ? { tab: "map", edit: "new" } : wq.kind === "plan" ? { tab: "map", edit: "plan" } : { tab: "timeline" })}>하러 가기</button>
+                : <p className="muted month-who">{wq.who.length ? `${wq.who.join(", ")} 님 덕분에 깼어요. ` : ""}월요일에 새로 와요.</p>}
+            </section>
+            <section className="card play-card month-card" aria-label="이달의 퀘스트">
+              <h2 className="month-h">{mq.month}월의 가족 퀘스트<small>{mq.got < mq.need ? daysLeft() : "성공!"}</small></h2>
+              <div className="quest">
+                <img src={posesFor([mq])[0]} alt="" width={76} height={76} />
+                <b>{mq.title}</b><small>{mq.got}/{mq.need}</small>
+                <Bar got={mq.got} total={mq.need} />
+              </div>
+              <p className="muted month-who">{mq.got >= mq.need ? "다 같이 해냈어요! 도장을 받았어요." : mq.who.length ? `${mq.who.join(", ")} 님이 보탰어요` : "가족 누가 해도 함께 채워져요"}</p>
+            </section>
+            <section className="card play-card">
+              <h2>곧 깰 수 있어요</h2>
+              {open.map((x, i) => (
+                <div key={x.id} className="quest">
+                  <img src={poses[i]} alt="" width={76} height={76} />
+                  <b>{x.title}</b><small>{x.got}/{x.need}</small>
+                  <Bar got={x.got} total={x.need} />
+                </div>
+              ))}
+            </section>
+          </Pane>
+        )}
         {pop === "land-area" && (
           <Pane title="지역별 정복">
             {rows.map((r) => (

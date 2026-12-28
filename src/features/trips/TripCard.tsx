@@ -1,6 +1,6 @@
 import type { TripFull } from "../../data/repo";
 import { pawsOf } from "../../lib/marks";
-import { fmtRange } from "../../lib/store";
+import { fmtRange, usePrefs } from "../../lib/store";
 import { go } from "../../lib/router";
 import { ytThumb } from "../../lib/youtube";
 import { PhotoThumb } from "../photos/Photos";
@@ -21,6 +21,7 @@ function dday(d: string | null) {
 }
 
 export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }) {
+  const me = usePrefs((s) => s.author);
   const yt = trip.media.filter((m) => m.kind === "youtube").length;
   const bl = trip.media.filter((m) => m.kind === "blog").length;
   const photos = trip.media.filter((m) => m.kind === "photo");
@@ -33,7 +34,7 @@ export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }
       </div>
       <div className="trip-card-body">
         <h3>
-          {trip.title} {trip.status === "draft" && <span className="who plan-chip">{dday(trip.startDate)}</span>} {trip.author && <span className="who">{trip.author}</span>}
+          {trip.title} {trip.status === "draft" && <span className="who plan-chip">{dday(trip.startDate)}</span>} {trip.author && trip.author !== me && <span className="who">{trip.author}</span>}
         </h3>
         <p className="muted">{fmtRange(trip.startDate, trip.endDate)}{places && ` · ${places}`}</p>
         {(yt > 0 || bl > 0 || photos.length > 0 || trip.marks.length > 0) && (

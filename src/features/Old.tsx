@@ -1,7 +1,7 @@
 // 예전에 다녀온 곳을 한꺼번에 칠하기: 시·도를 고르고, 다녀온 시·군·구를 톡톡. 날짜 없는 기록 하나에 모음
 import { useEffect, useMemo, useRef, useState } from "react";
 import { computeVisits, oldTrip, paintOld, type TripFull } from "../data/repo";
-import { childrenOf, cityOf, getRegion, partsOf, shortSido } from "../geo/regions";
+import { childrenOf, cityOf, getRegion, partsOf, shortSido, sidos } from "../geo/regions";
 import { toast } from "../lib/Dialog";
 import { back, go, useRoute } from "../lib/router";
 import { usePrefs, useStamps } from "../lib/store";
@@ -56,7 +56,7 @@ export default function Old({ trips }: { trips: TripFull[] }) {
     go({ pop: null, tab: "map", region: "KR" }, { replace: true });
     if (add.length) useStamps.getState().push(add); else toast("고쳤어요");
   };
-  const list = sido ? landsOf(sido) : childrenOf("KR").sort((a, b) => a.code.localeCompare(b.code));
+  const list = sido ? landsOf(sido) : sidos();
   const lands = (l: string[]) => new Set(l.map(cityOf)).size;
   const n = (s: string) => lands([...on].filter((c) => c.startsWith(s)));
   return (

@@ -1,9 +1,14 @@
 .ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .ph-cell { position: relative; aspect-ratio: 1; }
-.ph-open { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 10px; overflow: hidden;
+.ph-cell.hero { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
+.ph-cell.hero .ph-open { border-radius: 24px; }
+.ph-none { grid-template-columns: 1fr; }
+.ph-none .ph-add { aspect-ratio: auto; border-radius: 18px; }
+.ph-foot { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 13px; color: var(--ink-2); }
+.ph-open { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 12px; overflow: hidden;
   box-shadow: 0 1px 0 rgba(0,0,0,.06), 0 2px 8px rgba(0,20,50,.08); }
-.ph-open:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.ph-img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--paper-2); }
+.ph-open:focus-visible { outline: 2px solid var(--fact); outline-offset: 2px; }
+.ph-img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--well); }
 .ph-empty { animation: ph-pulse 1.4s ease-in-out infinite; }
 .ph-missing { animation: none; background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--ink) 8%, transparent) 6px 7px); }
 @keyframes ph-pulse { 50% { opacity: .55; } }
@@ -11,7 +16,7 @@
 .ph-x { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%; border: 0; display: grid; place-items: center;
   background: var(--ink); color: var(--card); cursor: pointer; }
 .ph-x::after { content: ""; position: absolute; inset: -9px; } /* 44px 터치 영역 */
-.ph-add { aspect-ratio: 1; border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 10px; background: transparent;
+.ph-add { aspect-ratio: 1; border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 12px; background: transparent;
   color: var(--ink-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: inherit; font-size: 13px; cursor: pointer; min-height: 88px; }
 .ph-add:disabled { cursor: progress; }
 .ph-err { grid-column: 1 / -1; }

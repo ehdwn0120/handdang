@@ -240,7 +240,8 @@ export default function MapView(p: Props) {
   useEffect(() => {
     ready.current?.then(() => flagColorsReady).then(() => { paint(); refreshLabels(); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.visits, p.selected, p.pick, p.theme, p.plans, p.cat, look]);
+  }, [p.visits, p.selected, p.pick, p.theme, p.plans, look]);
+  useEffect(() => { if (labels.current.length) refreshLabels(); }, [p.cat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     ready.current?.then(() => {
@@ -330,8 +331,12 @@ export default function MapView(p: Props) {
 
     // 입체 지도가 있는 단계: 점토 그림에 색을 입혀 덮고, 아래 평면 지도는 누르는 자리로만 씀
     const art = clay.current;
-    if (art) {
-      tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"), (c) => visits.has(unit(c)) && !picked.includes(c), unit);
+    // 색이 그대로면 다시 칠하지 않음 (메뉴를 누를 때마다 온 지도를 칠하느라 멈칫했음)
+    const mine = (c: string) => visits.has(unit(c)) && !picked.includes(c);
+    const look = art ? css("--clay-base") + art.codes.map((c) => (shade(c) || css("--map-land")) + +mine(c)).join() : "";
+    if (art && !(m.getLayer("clay") && art.look === look)) {
+      if (art.look !== look) tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"), mine, unit);
+      art.look = look;
       if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
       m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
       m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");

@@ -54,8 +54,8 @@ export function PhotoPick({ onAdd, label = "사진 넣기" }: { onAdd: (p: Draft
 }
 
 /** 썸네일: 이 기기에 있으면 바로, 없으면 서버에서 받아 저장 */
-export function PhotoThumb({ id, alt = "" }: { id: string; alt?: string }) {
-  const blob = useLiveQuery(() => db.blobs.get(id).then((b) => b?.thumb ?? null), [id]);
+export function PhotoThumb({ id, alt = "", big }: { id: string; alt?: string; big?: boolean }) {
+  const blob = useLiveQuery(() => db.blobs.get(id).then((b) => (big && b?.full) || (b?.thumb ?? null)), [id, big]);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -68,6 +68,15 @@ export function PhotoThumb({ id, alt = "" }: { id: string; alt?: string }) {
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [blob, id, failed]);
+  // 크게 보일 때 원본이 이 기기에 없으면, 작은 그림을 먼저 보이고 서버 원본으로 바꿈
+  const [sharp, setSharp] = useState<string | null>(null);
+  useEffect(() => {
+    if (!big || !hasSupabase) return;
+    let off = false;
+    void db.blobs.get(id).then((b) => (b?.full ? null : fullUrl(id))).then((u) => { if (u) { const i = new Image(); i.onload = () => { if (!off) setSharp(u); }; i.src = u; } }).catch(() => {});
+    return () => { off = true; };
+  }, [big, id]);
+  if (sharp) return <img className="ph-img" src={sharp} alt={alt} decoding="async" />;
   if (!url) return <span className={"ph-img ph-empty" + (failed ? " ph-missing" : "")} aria-label={failed ? "아직 안 올라온 사진" : "불러오는 중"} />;
   return <img className="ph-img" src={url} alt={alt} loading="lazy" decoding="async" />;
 }
@@ -126,13 +135,13 @@ export function Lightbox({ ids, index, onClose }: { ids: string[]; index: number
 }
 
 /** 사진 줄 (폼에서 빼기 버튼 포함) */
-export function PhotoStrip({ ids, onRemove, onOpen }: { ids: string[]; onRemove?: (id: string) => void; onOpen?: (i: number) => void }) {
+export function PhotoStrip({ ids, onRemove, onOpen, hero }: { ids: string[]; hero?: boolean; onRemove?: (id: string) => void; onOpen?: (i: number) => void }) {
   return (
     <>
       {ids.map((id, i) => (
-        <div key={id} className="ph-cell">
+        <div key={id} className={`ph-cell${hero && !i ? " hero" : ""}`}>
           <button type="button" className="ph-open" onClick={() => onOpen?.(i)} aria-label={`사진 ${i + 1} 크게 보기`}>
-            <PhotoThumb id={id} />
+            <PhotoThumb id={id} big={hero && !i} />
           </button>
           {onRemove && <button type="button" className="ph-x" aria-label="사진 빼기" onClick={() => onRemove(id)}><X size={14} /></button>}
         </div>

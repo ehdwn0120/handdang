@@ -16,7 +16,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
   const { make, busy, sheet } = useShare();
   const max = Math.max(1, ...r.months);
   return (
-    <main className="page paper recap-page" aria-label={`${year}년 결산`}>
+    <main className="page recap-page" aria-label={`${year}년 결산`}>
       <div className="page-inner">
         <PageBar title={
           <span className="recap-years">
