@@ -1,18 +1,19 @@
 // 정복 현황: 전국 시군구 N곳 중 M곳 + 시도별 막대
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { go, useRoute } from "../lib/router";
-import { chainOf, daysLeft, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
+import { chainOf, daysLeft, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
 import { useMe } from "../sync/sync";
 import { drawCert, drawLand } from "./brag";
 import { useShare } from "./Share";
 import { Pane, Row, Seg } from "../ui/Pane";
-import { CATS, catNow, catSrc } from "../lib/cats";
+import { CATS, GIFTS, catNow, catSrc } from "../lib/cats";
 import { StampArt } from "../ui/StampArt";
 import { Flags } from "./Hud";
+import { GIFT_OPEN } from "./Nudge";
 import "./extras.css";
 
 export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; stats: { sido: number; trips: number }; abroad: { code: string; n: number }[] }) {
@@ -30,12 +31,14 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
   const adj = useAdj();
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
   const mq = useMemo(() => monthQuest(trips, today().slice(0, 7)), [trips]);
+  const wq = useMemo(() => weekQuest(trips), [trips]);
   const team = useMe((s) => s.me?.team) || "우리 가족";
   const share = useShare();
   const pop = useRoute().pop;
   const { title, setTitle, cat: picked } = usePrefs(), cat = catNow(picked);
   const open = q.open.slice(0, 3), poses = posesFor(open);
   const ts = titles(q.best, q.done), mine = ts.filter((t) => t.got >= t.need), rest = ts.filter((t) => t.got < t.need), now = titleNow(ts, title);
+  const gifts = GIFTS.filter((g) => q.best.length >= g[0]).length;
   const step = rest.find((t) => /^n\d/.test(t.id));
   const names = chain.lands.slice(0, 12).map(sggName).join(" · ") + (chain.lands.length > 12 ? ` 외 ${chain.lands.length - 12}곳` : "");
   return (
@@ -60,6 +63,16 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
             {abroad.length > 8 && !all && <button className="btn flags-all" onClick={() => setAll(true)}>모두 보기</button>}
           </section>
         )}
+        <section className="card play-card month-card" aria-label="이번 주 퀘스트">
+          <h2 className="month-h">이번 주 퀘스트<small>{wq.got < wq.need ? weekLeft() : "성공!"}</small></h2>
+          <div className="quest">
+            <img src={posesFor([wq])[0]} alt="" width={76} height={76} />
+            <b>{wq.title}</b><small>{wq.got}/{wq.need}</small>
+            <Bar got={wq.got} total={wq.need} />
+          </div>
+          {wq.got < wq.need ? <button className="btn week-go" onClick={() => go(wq.kind === "old" ? { tab: "map", edit: "new" } : wq.kind === "plan" ? { tab: "map", edit: "plan" } : { tab: "timeline" })}>하러 가기</button>
+            : <p className="muted month-who">{wq.who.length ? `${wq.who.join(", ")} 님 덕분에 깼어요. ` : ""}월요일에 새로 와요.</p>}
+        </section>
         <section className="card play-card month-card" aria-label="이달의 퀘스트">
           <h2 className="month-h">{mq.month}월의 가족 퀘스트<small>{mq.got < mq.need ? daysLeft() : "성공!"}</small></h2>
           <div className="quest">
@@ -85,7 +98,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
           <Row label="모은 도장" value={`${q.best.length}개`} onClick={() => go({ pop: "land-stamp" })} />
           <Row label="칭호" value={now?.name ?? "아직 없어요"} onClick={() => go({ pop: "land-title" })} />
           {adj && <Row label="땅 잇기" value={chain.lands.length > 1 ? `${chain.lands.length}곳 연결` : "아직 없어요"} onClick={() => go({ pop: "land-chain" })} />}
-          <Row label="지도 위 고양이" value={<img className="cat-now" src={catSrc(cat)} alt={catName(cat)} />} onClick={() => go({ pop: "land-cat" })} />
+          <Row label="지도 위 고양이" sub={`선물 고양이 ${gifts}/${GIFTS.length}`} value={<img className="cat-now" src={catSrc(cat)} alt={catName(cat)} />} onClick={() => go({ pop: "land-cat" })} />
         </section>
 
         {pop === "land-area" && (
@@ -122,7 +135,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
             {rest.length > 0 && <><h3 className="set-line">숨은 칭호 {rest.length}개</h3><ul className="title-rest">{rest.map((t) => <li key={t.id}><b>???</b><span>{t.hint}</span>{t.need > 1 && <small>{t.got}/{t.need}</small>}</li>)}</ul></>}
           </Pane>
         )}
-        {pop === "land-cat" && <CatPick cat={cat} />}
+        {pop === "land-cat" && <CatPick cat={cat} stamps={q.best.length} />}
         {pop === "land-chain" && (
           <Pane title="땅 잇기">
             <p className="chain-n">{chain.lands.length > 1 ? <>가장 큰 우리 땅 <b>{chain.lands.length}곳 연결</b></> : "아직 이어진 땅이 없어요."}</p>
@@ -136,17 +149,24 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
   );
 }
 
-const catName = (id: string) => Object.keys(CATS).find((n) => CATS[n].includes(id))!;
-function CatPick({ cat }: { cat: string }) {
-  const [who, setWho] = useState(catName(cat));
+const GIFT = "선물";
+const catName = (id: string) => Object.keys(CATS).find((n) => CATS[n].includes(id)) ?? GIFT;
+function CatPick({ cat, stamps }: { cat: string; stamps: number }) {
+  const [who, setWho] = useState(() => (sessionStorage.getItem(GIFT_OPEN) ? GIFT : catName(cat)));
+  useEffect(() => sessionStorage.removeItem(GIFT_OPEN), []);
+  const next = GIFTS.find((g) => g[0] > stamps);
   return (
     <Pane title="지도 위 고양이">
       <div className="cat-show" aria-hidden="true"><img key={cat} src={catSrc(cat)} alt="" /></div>
-      <Seg value={who} onPick={setWho} items={Object.keys(CATS).map((n) => [n, n])} />
+      <Seg value={who} onPick={setWho} items={[...Object.keys(CATS), GIFT].map((n) => [n, n])} />
       <div className="cat-pick" role="group" aria-label={who}>
-        {CATS[who].map((id, i) => <button key={id} aria-pressed={id === cat} aria-label={`${who} ${i + 1}`} onClick={() => usePrefs.getState().setCat(id)}><img src={catSrc(id)} alt="" /></button>)}
+        {who === GIFT ? GIFTS.map(([need, id, name]) => (
+          <button key={id} disabled={stamps < need} aria-pressed={id === cat} aria-label={stamps < need ? `${name}, 도장 ${need}개 모으면 열려요` : name} onClick={() => usePrefs.getState().setCat(id)}>
+            <img src={catSrc(id)} alt="" />{stamps < need && <small>도장 {need}개</small>}
+          </button>
+        )) : CATS[who].map((id, i) => <button key={id} aria-pressed={id === cat} aria-label={`${who} ${i + 1}`} onClick={() => usePrefs.getState().setCat(id)}><img src={catSrc(id)} alt="" /></button>)}
       </div>
-      <p className="muted set-note cat-note">이 폰에서만 바뀌어요</p>
+      <p className="muted set-note cat-note">{who === GIFT && next ? `도장 ${next[0] - stamps}개를 더 모으면 ${next[2]}!` : "이 폰에서만 바뀌어요"}</p>
     </Pane>
   );
 }

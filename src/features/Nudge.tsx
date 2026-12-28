@@ -1,7 +1,9 @@
 // 지도 위 작은 카드: 날짜 지난 계획 → "다녀오셨어요?" / 없으면 N년 전 오늘
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { deleteTrip, markVisited, type TripFull } from "../data/repo";
+import { GIFTS, catSrc } from "../lib/cats";
+import { quests, useAdj } from "../lib/play";
 import { isMine } from "../lib/marks";
 import { duePlans, memoryOf } from "../lib/stats";
 import { fmtRange, today } from "../lib/store";
@@ -15,13 +17,16 @@ import { turnOn } from "./PushPane";
 import "./extras.css";
 
 const KEY = "handdang-nudge";
-type Seen = { memory?: string; team?: boolean; talk?: number; plans?: Record<string, string> };
+/** 선물 카드를 눌러 고양이 고르기로 갈 때, 선물 칸부터 열리게 */
+export const GIFT_OPEN = "handdang-gift-open";
+type Seen = { gift?: number; memory?: string; team?: boolean; talk?: number; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
 export default function Nudge({ trips }: { trips: TripFull[] }) {
   const [seen, setSeen] = useState(load);
   const save = (s: Seen) => { localStorage.setItem(KEY, JSON.stringify(s)); setSeen(s); };
   const t = today();
+  const adj = useAdj(), stamps = useMemo(() => (adj ? quests(trips).best.length : 0), [trips, adj]);
   const team = useTeamNews(), push = usePush();
 
   if (team.joined.length) return (
@@ -87,6 +92,21 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
           </div>
         </button>
         <button className="icon-btn nudge-x" aria-label="소식 닫기" onClick={ok}><X size={18} /></button>
+      </div>
+    );
+  }
+
+  // 도장이 모여 새로 열린 선물 고양이
+  const open = GIFTS.filter((g) => stamps >= g[0]);
+  if (open.length > (seen.gift ?? 0)) {
+    const n = open.length - (seen.gift ?? 0), [, id, name] = open.at(-1)!, ok = () => save({ ...seen, gift: open.length });
+    return (
+      <div className="nudge card" role="region" aria-label="선물 고양이">
+        <button className="nudge-open" onClick={() => { ok(); sessionStorage.setItem(GIFT_OPEN, "1"); go({ tab: "land", pop: "land-cat" }); }}>
+          <div className="nudge-cover nudge-cat"><img src={catSrc(id)} alt="" /></div>
+          <div className="nudge-body"><h4>{n > 1 ? `선물 고양이 ${n}마리가 왔어!` : `선물이야! ${name}`}</h4><p className="nudge-cap">도장 {stamps}개 모은 선물 · 골라 보기</p></div>
+        </button>
+        <button className="icon-btn nudge-x" aria-label="선물 카드 닫기" onClick={ok}><X size={18} /></button>
       </div>
     );
   }

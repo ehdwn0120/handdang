@@ -86,6 +86,7 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
   steps("season", new Set(real.filter((t) => t.startDate).map((t) => Math.floor((Number(t.startDate!.slice(5, 7)) % 12) / 3))).size, [4], () => "봄·여름·가을·겨울 여행 모으기", "계절");
   more(real, steps);
   steps("mon", [...new Set(real.map((t) => t.startDate?.slice(0, 7)).filter((m) => !!m))].filter((m) => { const q = monthQuest(real, m!, fv); return q.got >= q.need; }).length, [1, 3, 6, 12], (n) => `이달의 퀘스트 ${n}번`, "번");
+  steps("week", Array.from({ length: Math.max(0, weekNo() + 1) }, (_, i) => weekQuest(trips, i)).filter((q) => q.got >= q.need).length, [1, 5, 15, 30], (n) => `주간 퀘스트 ${n}번 깨기`, "번");
   // 해마다 새로 시작하는 퀘스트
   const now = new Date().getFullYear(), years = new Set([now, ...[...fv.values()].filter((d) => !!d).map((d) => Number(d!.slice(0, 4)))]);
   for (const y of years) steps(`y${y}`, [...fv.values()].filter((d) => d?.startsWith(String(y))).length, [1, 3, 5, 10, 20], (n) => `${y}년 새 땅 ${n}곳`);
@@ -96,7 +97,7 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
   const done = list.filter((q) => q.got >= q.need);
   // 조금만 더 하면 되는 것부터. 지난해 퀘스트는 이룰 수 없으니 뺌
   const left = (q: Quest) => q.need - q.got + (q.got ? 0 : 2); // 이미 시작한 것이 먼저
-  const open = list.filter((q) => q.got < q.need && !q.id.startsWith("mon-") && (!/^y\d/.test(q.id) || q.id.startsWith(`y${now}`)))
+  const open = list.filter((q) => q.got < q.need && !/^(mon|week)-/.test(q.id) && (!/^y\d/.test(q.id) || q.id.startsWith(`y${now}`)))
     .sort((a, b) => left(a) - left(b) || b.got / b.need - a.got / a.need);
   // 도장의 귀한 정도: 완전 정복, 그다음 높은 단계, 같은 단계면 해외가 먼저
   const rank = (q: Quest) => (q.region ? 100 : done.filter((d) => stampKey(d) === stampKey(q)).length) + (/^w(?!inter)/.test(q.id) ? 0.5 : 0);
@@ -150,6 +151,27 @@ export function monthQuest(trips: TripFull[], ym: string, fv = firstVisits(trips
   }
   return { id: `mon${kind}-${need}`, title, got: Math.min(got.size, need), need, unit, month, who: [...who] };
 }
+// 주마다 하나, 집에서 1~2분이면 되는 퀘스트. 월요일에 바뀌고, 못 깨도 잃는 것은 없음
+const WEEK0 = new Date(2026, 11, 28); // 처음 시작한 월요일
+const WEEK: [kind: string, need: number, title: string, unit: string][] = [
+  ["talk", 1, "기록에 한마디 남기기", "번"], ["old", 1, "한 달 넘은 여행 하나 적어 두기", "번"], ["plan", 1, "다음에 갈 여행 계획 하나 만들기", "번"], ["paw", 3, "기록 3개에 발도장 찍기", "개"],
+];
+const monday = (i: number) => new Date(WEEK0.getFullYear(), WEEK0.getMonth(), WEEK0.getDate() + i * 7).getTime();
+/** 처음 시작한 주부터 몇째 주인지 */
+export const weekNo = (at = Date.now()) => { let i = Math.floor((at - monday(0)) / 6048e5) + 1; while (monday(i) > at) i--; return i; };
+export type WeekQuest = Quest & { kind: string; who: string[] };
+export function weekQuest(trips: TripFull[], i = weekNo()): WeekQuest {
+  const [kind, need, title, unit] = WEEK[((i % 4) + 4) % 4], from = monday(i), to = monday(i + 1);
+  const hit = (x: { createdAt: number }) => x.createdAt >= from && x.createdAt < to;
+  const marks = (k: string) => trips.flatMap((t) => t.marks.filter((m) => m.kind === k && hit(m)));
+  // 여행한 날과 적은 날의 사이 (날짜가 없으면 셀 수 없음)
+  const ago = (t: TripFull) => (t.startDate ? (t.createdAt - Date.parse(`${t.startDate}T00:00`)) / 864e5 : NaN);
+  const mine: { target: string; author: string }[] = kind === "talk" ? marks("say") : kind === "paw" ? marks("paw")
+    : trips.filter((t) => hit(t) && (kind === "old" ? t.status === "confirmed" && ago(t) > 30 : t.status === "draft" || ago(t) < 0)).map((t) => ({ target: t.id, author: t.author }));
+  return { id: `week${kind}-${need}`, kind, title, got: Math.min(new Set(mine.map((m) => m.target)).size, need), need, unit, who: [...new Set(mine.map((m) => m.author).filter(Boolean))] };
+}
+/** 이번 주가 며칠 남았는지 */
+export const weekLeft = () => { const n = 6 - ((new Date().getDay() + 6) % 7); return n ? `${n}일 남음` : "오늘까지"; };
 /** 이달이 며칠 남았는지 */
 export function daysLeft() {
   const d = new Date(), n = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate();
@@ -230,6 +252,7 @@ const POSE: Record<string, string> = {
   wland: "plane", wcity: "hike", wtrip: "plane", wmany: "tumble", wagain: "boxed", wfar: "crash",
   food: "n-pounce", cafe: "c-roll", market: "tumble", spa: "c-sleep", mount: "hike", museum: "c-sit",
   day: "n-walk", stay: "c-sleep", winter: "boxed", month: "c-stretch", newyear: "party", photo: "photo", story: "n-sit", family: "pair", mon: "party",
+  weektalk: "n-sit", weekold: "photo", weekplan: "plane", weekpaw: "c-walk",
 };
 /** 퀘스트마다 어울리는 고양이 동작. 함께 보이는 것끼리는 겹치지 않게 */
 export function posesFor(qs: Quest[]): string[] {

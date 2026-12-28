@@ -16,6 +16,7 @@ import RecapPage from "./features/Recap";
 import Old from "./features/Old";
 import Conquest from "./features/Conquest";
 import { abroadOf, firstVisits } from "./lib/stats";
+import { weekNo, weekQuest } from "./lib/play";
 import Nudge from "./features/Nudge";
 import { TeamInvite } from "./features/Team";
 import { TeamPick, TeamPill } from "./features/Teams";
@@ -33,7 +34,7 @@ import { hasSupabase, supabase } from "./sync/supabase";
 import { SCOPE } from "./data/scope";
 import { clearAll, isOwner, markLoggedOut, saveMyName, startSync, stopSync, syncNow, unsentAll, useSync, useTeams } from "./sync/sync";
 import { listenOpen, loadPush, useWanted } from "./sync/push";
-import { ask } from "./lib/Dialog";
+import { ask, toast } from "./lib/Dialog";
 import "./app.css";
 
 export default function App() {
@@ -129,6 +130,13 @@ function Main() {
     useWanted.setState({ trip: null });
     go({ tab: "map", rec: false, recap: null, home: false, edit: null, trip: wanted });
   }, [wanted, trips]);
+  // 이번 주 퀘스트를 깬 순간 알려 줌 (열 때 이미 깨져 있던 것은 빼고)
+  const week = useMemo(() => { const q = weekQuest(all); return trips ? `${weekNo()}:${q.got >= q.need}` : ""; }, [trips]);
+  const wasWeek = useRef("");
+  useEffect(() => {
+    if (wasWeek.current === week.replace("true", "false") && week.endsWith("true")) toast("이번 주 퀘스트 성공!");
+    wasWeek.current = week;
+  }, [week]);
   // '앞으로' 가서 이미 끝난 여러 곳 고르기나 지운 기록에 닿으면 빈 화면 대신 바탕 화면으로
   const gone = !!trips && !!route.trip && !trips.some((t) => t.id === route.trip);
   useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);

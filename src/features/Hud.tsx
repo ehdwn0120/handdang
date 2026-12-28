@@ -4,7 +4,7 @@ import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { abroadOf, firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
-import { daysLeft, monthQuest, posesFor, quests, titleNow, titles, useAdj } from "../lib/play";
+import { daysLeft, monthQuest, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
 import "./game.css";
 
@@ -56,8 +56,8 @@ export const Flags = ({ list }: { list: { code: string; n: number }[] }) => list
 /** 조금만 더 하면 되는 퀘스트 하나. 누르면 전부 보기 */
 export function Goal({ trips }: { trips: TripFull[] }) {
   const adj = useAdj();
-  // 이달의 퀘스트를 깰 때까지는 그것부터
-  const q = useMemo(() => { const m = monthQuest(trips, today().slice(0, 7)); return m.got < m.need ? m : quests(trips).open[0]; }, [trips, adj]);
+  // 이번 주, 이달 퀘스트를 깰 때까지는 그것부터
+  const q = useMemo(() => { const w = weekQuest(trips), m = monthQuest(trips, today().slice(0, 7)); return w.got < w.need ? w : m.got < m.need ? m : quests(trips).open[0]; }, [trips, adj]);
   const month = q && "month" in q ? q.month : 0;
   const left = q ? q.need - q.got : 0;
   return (
@@ -65,7 +65,7 @@ export function Goal({ trips }: { trips: TripFull[] }) {
       <img src={q ? posesFor([q])[0] : "./art/pose/c-sleep.webp"} alt="" width={54} height={54} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
-        <small>{q ? month ? `${q.got}/${q.need} · ${daysLeft()} · ${month}월 퀘스트` : `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
+        <small>{q ? "kind" in q ? `${q.got}/${q.need} · ${weekLeft()} · 이번 주 퀘스트` : month ? `${q.got}/${q.need} · ${daysLeft()} · ${month}월 퀘스트` : `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
       </span>
     </button>
   );
