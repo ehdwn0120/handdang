@@ -221,7 +221,7 @@ function more(real: TripFull[], steps: Steps) {
 
   steps("photo", real.reduce((n, t) => n + t.media.filter((m) => m.kind === "photo").length, 0), [10, 50, 100, 500], (n) => `사진 ${n}장 모으기`, "장");
   steps("story", real.filter((t) => t.memo.trim().length >= 200).length, [1, 5, 20], (n) => `긴 이야기 ${n}편 쓰기 (200자 넘게)`, "편");
-  steps("family", new Set(real.map((t) => t.author).filter(Boolean)).size, [2], () => "가족 둘이 같이 기록하기", "명");
+  steps("family", new Set(real.map((t) => t.author).filter(Boolean)).size, [2], () => "둘이 같이 기록하기", "명");
 }
 
 export type Title = { id: string; name: string; hint: string; got: number; need: number };

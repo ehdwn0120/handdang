@@ -1,5 +1,5 @@
 // 지도 아래 작은 카드 (알릴 것이 없으면 children = 퀘스트): 날짜 지난 계획 → "다녀오셨어요?" / 없으면 N년 전 오늘
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { deleteTrip, markVisited, type TripFull } from "../data/repo";
 import { GIFTS, catSrc } from "../lib/cats";
@@ -7,8 +7,9 @@ import { quests, useAdj } from "../lib/play";
 import { isMine } from "../lib/marks";
 import { duePlans, memoryOf } from "../lib/stats";
 import { fmtRange, today } from "../lib/store";
-import { go } from "../lib/router";
+import { back, go, useRoute } from "../lib/router";
 import { X } from "../ui/bits";
+import { Pane } from "../ui/Pane";
 import { PhotoThumb } from "./photos/Photos";
 import { TripCover } from "./trips/TripCard";
 import { useTeamNews } from "./Team";
@@ -23,12 +24,37 @@ export const GIFT_OPEN = "handdang-gift-open";
 type Seen = { gift?: number; memories?: string[]; team?: boolean; talk?: number; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
-export default function Nudge({ trips, children }: { trips: TripFull[]; children: ReactNode }) {
+const FIRST = "handdang-first"; // 이 폰에서 처음 연 날. 첫날에는 알림을 묻지 않음
+if (!localStorage.getItem(FIRST)) localStorage.setItem(FIRST, today());
+let asked = false; // 답하지 않고 닫았으면 다음에 열 때 다시
+
+/** 새 기록 알림을 켤지 한 번 물어보는 창 */
+function AskPush() {
+  const push = usePush(), many = useTeamNews().many, pop = useRoute().pop;
+  const due = push.ready && !push.asked && many && canPush() && (isApp || Notification.permission !== "denied") && localStorage.getItem(FIRST) !== today();
+  useEffect(() => { if (due && !asked && !pop) { asked = true; go({ pop: "ask-push" }); } }, [due, pop]);
+  if (!due || pop !== "ask-push") return null;
+  return (
+    <Pane label="새 기록 알림" className="ask-push">
+      <img src="./art/pose/n-sit.webp" alt="" width={120} height={120} />
+      <h2>팀원이 기록을 남기면<br />알려 줄까?</h2>
+      <p>설정에서 언제든 끌 수 있어</p>
+      <div className="dlg-btns">
+        <button className="btn btn-primary" onClick={() => { void turnOn(); back(); }}>응, 알려 줘</button>
+        <button className="btn" onClick={() => { pushNo(); back(); }}>괜찮아</button>
+      </div>
+    </Pane>
+  );
+}
+
+export default function Nudge(p: { trips: TripFull[]; children: ReactNode }) { return <><AskPush /><NudgeCard {...p} /></>; }
+
+function NudgeCard({ trips, children }: { trips: TripFull[]; children: ReactNode }) {
   const [seen, setSeen] = useState(load);
   const save = (s: Seen) => { localStorage.setItem(KEY, JSON.stringify(s)); setSeen(s); };
   const t = today();
   const adj = useAdj(), stamps = useMemo(() => (adj ? quests(trips).best.length : 0), [trips, adj]);
-  const team = useTeamNews(), push = usePush();
+  const team = useTeamNews();
 
   if (team.joined.length) return (
     <div className="nudge card" role="region" aria-label="새 팀원">
@@ -39,21 +65,6 @@ export default function Nudge({ trips, children }: { trips: TripFull[]; children
         <div className="nudge-btns">
           <button className="btn btn-primary btn-sm" onClick={team.ok}>반가워요</button>
           {team.owner && <button className="btn btn-sm nudge-no" onClick={() => { team.ok(); go({ tab: "settings" }); }}>모르는 사람이에요</button>}
-        </div>
-      </div>
-    </div>
-  );
-
-  // 새 기록 알림은 한 번만 물어봄
-  if (push.ready && !push.asked && team.many && canPush() && (isApp || Notification.permission !== "denied")) return (
-    <div className="nudge card" role="region" aria-label="새 기록 알림">
-      <div className="nudge-cover nudge-cat"><img src="./art/pose/n-sit.webp" alt="" /></div>
-      <div className="nudge-body">
-        <h4>가족이 기록을 남기면 알려 줄까?</h4>
-        <p className="nudge-cap">설정에서 언제든 끌 수 있어</p>
-        <div className="nudge-btns">
-          <button className="btn btn-primary btn-sm" onClick={() => void turnOn()}>응, 알려 줘</button>
-          <button className="btn btn-sm" onClick={pushNo}>괜찮아</button>
         </div>
       </div>
     </div>
@@ -82,9 +93,9 @@ export default function Nudge({ trips, children }: { trips: TripFull[]; children
   const since = seen.talk ?? Date.now() - 3 * 864e5;
   const news = trips.flatMap((trip) => trip.marks.filter((m) => !isMine(m) && m.createdAt > since).map((m) => ({ trip, m }))).sort((a, b) => b.m.createdAt - a.m.createdAt);
   if (news[0]) {
-    const { trip, m } = news[0], ok = () => save({ ...seen, talk: m.createdAt }), who = m.author || "가족";
+    const { trip, m } = news[0], ok = () => save({ ...seen, talk: m.createdAt }), who = m.author || "팀원";
     return (
-      <div className="nudge card" role="region" aria-label="가족 소식">
+      <div className="nudge card" role="region" aria-label="팀 소식">
         <button className="nudge-open" onClick={() => { ok(); go({ trip: trip.id }); }}>
           <Cover trip={trip} />
           <div className="nudge-body">

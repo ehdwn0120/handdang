@@ -146,7 +146,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {pop === "set-me" && (
           <Pane title="내 이름">
-            <p className="muted set-note">{many ? `${label}에서만 쓰는 이름이에요. 기록에 작게 표시돼요.` : "가족에게 보이고 기록에 작게 표시돼요."}</p>
+            <p className="muted set-note">{many ? `${label}에서만 쓰는 이름이에요. 기록에 작게 표시돼요.` : "팀원에게 보이고 기록에 작게 표시돼요."}</p>
             <form className="set-form" onSubmit={async (e) => {
               e.preventDefault();
               try { await saveMyName(name); back(); toast("이름을 바꿨어요. 내가 쓴 기록에도 함께 바뀌어요."); } catch (x) { toast(why(x)); }
@@ -176,7 +176,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             {names.map((n) => (
               <div className="set-row" key={n.id}>
                 <span className="set-l">{n.name}{n.id === session?.user.id && <em>나</em>}</span>
-                {n.owner ? <span className="set-v">가족장</span> : me.role === "owner" && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
+                {n.owner ? <span className="set-v">팀장</span> : me.role === "owner" && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
               </div>
             ))}
             {(many || me.admin || me.open_signup) && <>{many ? <h3 className="set-line">내 팀</h3> : <hr />}<TeamList onSame={back} /></>}
@@ -238,7 +238,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             {usage?.left != null && (
               <details className="set-admin">
                 <summary>관리자 메뉴<Chevron /></summary>
-                {usage.all != null && <div className="set-row"><span className="set-l">전체 가족 사진</span><span className="set-v">{fmtBytes(usage.all)} / 10GB</span></div>}
+                {usage.all != null && <div className="set-row"><span className="set-l">전체 팀 사진</span><span className="set-v">{fmtBytes(usage.all)} / 10GB</span></div>}
                 {usage.supa != null && <div className="set-row"><span className="set-l">옛 저장소에 남은 파일</span><span className="set-v">{fmtBytes(usage.supa)}</span></div>}
                 {usage.left > 0 && <Row label="옛 사진 옮기기" value={`${usage.left}장`} onClick={() => void migrate()} disabled={mig?.endsWith("…")} />}
                 <Row label="사진 빠짐없는지 확인" sub={mig ?? undefined} onClick={() => void verify()} disabled={mig?.endsWith("…")} />
@@ -308,7 +308,7 @@ const FAMILY_LIMIT = 1024 * 1024 * 1024; // 가족마다 사진 1GB (넘으면 �
 
 async function share(url: string) {
   const text = "한땅한땅에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
-  if (navigator.share) { await navigator.share({ title: "가족 지도 초대", text, url }).catch(() => {}); return; }
+  if (navigator.share) { await navigator.share({ title: "한땅한땅 팀 초대", text, url }).catch(() => {}); return; }
   await navigator.clipboard?.writeText(url).catch(() => {});
   toast("링크를 복사했어요. 카톡에 붙여 넣으세요.");
 }

@@ -104,7 +104,7 @@ async function drawRecap(r: Recap): Promise<Blob> {
   // 머리
   x.fillStyle = C.blue; x.font = F(700, 30); x.fillText("한땅한땅", P, 112);
   x.fillStyle = C.ink; x.font = F(800, 116); x.fillText(`${r.year}년`, P - 4, 250);
-  x.fillStyle = C.ink2; x.font = F(600, 44); x.fillText("우리 가족 여행 결산", P, 318);
+  x.fillStyle = C.ink2; x.font = F(600, 44); x.fillText("우리 팀 여행 결산", P, 318);
   // 숫자 네 칸
   const tiles: [number, string, string][] = [
     [r.trips.length, "번", "여행"], [r.days, "일", "길 위에서 보낸 날"],
@@ -160,6 +160,6 @@ async function drawRecap(r: Recap): Promise<Blob> {
   }
 
   x.fillStyle = C.ink2; x.font = F(500, 24); x.textAlign = "center";
-  x.fillText("우리 가족만 보는 여행 지도", W / 2, H - 40);
+  x.fillText("우리 팀만 보는 여행 지도", W / 2, H - 40);
   return toPng(cv);
 }

@@ -461,7 +461,7 @@ export default function MapView(p: Props) {
   }
 
   // 냥이: 지금 단계에서 가장 최근에 간 지역 위에
-  const catMarker = useRef<maplibregl.Marker | null>(null);
+  const catMarker = useRef<maplibregl.Marker | null>(null), catWas = useRef<string | null>(null);
   function placeCat() {
     catMarker.current?.remove();
     catMarker.current = null;
@@ -469,7 +469,8 @@ export default function MapView(p: Props) {
     const at = labelData.current.find((d) => path.includes(d.code));
     if (!at || active.current.length === 1) return;
     const d = document.createElement("div");
-    d.className = "map-cat";
+    d.className = catWas.current === props.current.cat ? "map-cat" : "map-cat hop";
+    catWas.current = props.current.cat ?? null;
     d.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
     catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);

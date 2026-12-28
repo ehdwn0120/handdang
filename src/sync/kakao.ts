@@ -6,7 +6,7 @@ import { supabase } from "./supabase";
 /** 카카오와 Supabase 설정이 끝난 뒤에 켬 (.env.production) */
 export const KAKAO_LOGIN = import.meta.env.VITE_KAKAO_LOGIN === "on";
 const GONE = "handdang-kakao"; // { link, at }: 로그인하러 갔는지, 지금 계정에 연결하러 갔는지
-const NOT_YET = "아직 연결되지 않은 카카오 계정이에요. 이메일로 쓰고 있었다면 이메일로 들어온 뒤 설정에서 카카오를 연결해 주세요. 처음이면 가족에게 받은 초대 링크로 열어 주세요.";
+const NOT_YET = "아직 연결되지 않은 카카오 계정이에요. 이메일로 쓰고 있었다면 이메일로 들어온 뒤 설정에서 카카오를 연결해 주세요. 처음이면 팀원에게 받은 초대 링크로 열어 주세요.";
 
 type Back = { link: boolean; access: string; refresh: string; error: string };
 /** 앱이 그려지기 전에 표를 꺼내고 주소에서 지움 */

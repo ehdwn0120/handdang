@@ -33,7 +33,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
   const { chain, q } = useMemo(() => ({ chain: chainOf(new Set(firstVisits(trips).keys())), q: quests(trips) }), [trips, adj]);
   const mq = useMemo(() => monthQuest(trips, today().slice(0, 7)), [trips]);
   const wq = useMemo(() => weekQuest(trips), [trips]);
-  const team = useMe((s) => s.me?.team) || "우리 가족";
+  const team = useMe((s) => s.me?.team) || "우리 팀";
   const share = useShare();
   const pop = useRoute().pop;
   const { title, setTitle, cat: picked } = usePrefs(), cat = catNow(picked);
@@ -97,13 +97,13 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
                 : <p className="muted month-who">{wq.who.length ? `${wq.who.join(", ")} 님 덕분에 깼어요. ` : ""}월요일에 새로 와요.</p>}
             </section>
             <section className="card play-card month-card" aria-label="이달의 퀘스트">
-              <h2 className="month-h">{mq.month}월의 가족 퀘스트<small>{mq.got < mq.need ? daysLeft() : "성공!"}</small></h2>
+              <h2 className="month-h">{mq.month}월의 팀 퀘스트<small>{mq.got < mq.need ? daysLeft() : "성공!"}</small></h2>
               <div className="quest">
                 <img src={posesFor([mq])[0]} alt="" width={76} height={76} />
                 <b>{mq.title}</b><small>{mq.got}/{mq.need}</small>
                 <Bar got={mq.got} total={mq.need} />
               </div>
-              <p className="muted month-who">{mq.got >= mq.need ? "다 같이 해냈어요! 도장을 받았어요." : mq.who.length ? `${mq.who.join(", ")} 님이 보탰어요` : "가족 누가 해도 함께 채워져요"}</p>
+              <p className="muted month-who">{mq.got >= mq.need ? "다 같이 해냈어요! 도장을 받았어요." : mq.who.length ? `${mq.who.join(", ")} 님이 보탰어요` : "팀원 누가 해도 함께 채워져요"}</p>
             </section>
             <section className="card play-card">
               <h2>곧 깰 수 있어요</h2>

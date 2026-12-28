@@ -13,13 +13,13 @@ export default function Talk({ trip }: { trip: TripFull }) {
     <section className="talk" aria-label="발도장과 댓글">
       <div className="talk-paw">
         <button className="paw-btn" aria-pressed={on} onClick={() => void togglePaw(trip.id)}><Paw size={22} />{on ? "찍었어요" : "발도장 찍기"}</button>
-        <span>{paws.length ? paws.map((m) => m.author || "가족").join(", ") : "아직 아무도 안 찍었어요"}</span>
+        <span>{paws.length ? paws.map((m) => m.author || "팀원").join(", ") : "아직 아무도 안 찍었어요"}</span>
       </div>
       {says.length > 0 && (
         <ul>
           {says.map((m) => (
             <li key={m.id}>
-              <p><b>{m.author || "가족"}</b>{m.body}</p>
+              <p><b>{m.author || "팀원"}</b>{m.body}</p>
               {isMine(m) && <button className="icon-btn" aria-label={`'${m.body}' 지우기`} onClick={async () => { if (await ask({ title: "이 댓글을 지울까요?", ok: "지우기", danger: true })) void unmark(m.id); }}><X size={16} /></button>}
             </li>
           ))}

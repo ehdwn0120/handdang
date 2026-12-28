@@ -3,7 +3,7 @@ self.addEventListener("push", (e) => {
   let m = {};
   try { m = e.data.json(); } catch { /* 글이 깨졌으면 기본 글로. 아이폰은 받고도 안 보여 주면 알림을 끊음 */ }
   e.waitUntil(self.registration.showNotification(m.title || "한땅한땅", {
-    body: m.body || "가족이 새 기록을 남겼어요", tag: m.tag || "team", lang: "ko",
+    body: m.body || "팀원이 새 기록을 남겼어요", tag: m.tag || "team", lang: "ko",
     icon: "icons/icon-192.png", badge: "icons/badge.png", data: m.url || "",
   }));
 });

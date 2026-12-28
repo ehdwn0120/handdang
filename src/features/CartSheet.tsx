@@ -20,7 +20,7 @@ export default function CartSheet({ code, trip }: { code: string; trip: Set<stri
   const mine = picks.filter((p) => trip.has(p.code)), rest = picks.filter((p) => !trip.has(p.code));
   const remove = (p: Pick) => { setUndo({ before: picks, text: `${p.hit.name}${objJosa(p.hit.name)} 뺐어요` }); set(picks.filter((x) => x !== p)); };
   const clear = async () => {
-    if (picks.some((p) => p.by !== myId()) && !(await ask({ title: "모두 비울까요?", message: "다른 가족이 담은 곳도 함께 비워져요.", ok: "비우기", danger: true }))) return;
+    if (picks.some((p) => p.by !== myId()) && !(await ask({ title: "모두 비울까요?", message: "다른 팀원이 담은 곳도 함께 비워져요.", ok: "비우기", danger: true }))) return;
     setUndo({ before: picks, text: "모두 비웠어요" }); set([]); };
 
   const groups = (list: Pick[]) => [...new Set(list.map((p) => p.code))].sort((a, b) => Number(b === code) - Number(a === code)).map((c) => {
@@ -58,7 +58,7 @@ function Row({ p, paws, onRemove }: { p: Pick; paws: Mark[]; onRemove: () => voi
     <li>
       <Thumb hit={h} img={p.img} kind={p.kind} />
       <span className="cart-name"><b>{h.name}</b><small>{[h.poi.category.split(" > ").at(-1) || h.poi.address, p.author && `${p.author} 담음`].filter(Boolean).join(" · ")}</small></span>
-      <button className="cart-paw" aria-pressed={on} aria-label={`${h.name}, 여기 가자 ${all.length}명${all.length ? `: ${all.map((m) => m.author || "가족").join(", ")}` : ""}`} onClick={() => p.id && void togglePaw(p.id)}><Paw size={18} />{all.length || "가자"}</button>
+      <button className="cart-paw" aria-pressed={on} aria-label={`${h.name}, 여기 가자 ${all.length}명${all.length ? `: ${all.map((m) => m.author || "팀원").join(", ")}` : ""}`} onClick={() => p.id && void togglePaw(p.id)}><Paw size={18} />{all.length || "가자"}</button>
       <button className="icon-btn" onClick={onRemove} aria-label={`${h.name} 빼기`}><X size={18} /></button>
     </li>
   );

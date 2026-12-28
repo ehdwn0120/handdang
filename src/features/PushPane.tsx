@@ -18,7 +18,7 @@ export function PushPane() {
   const run = (p: Promise<unknown>) => { setBusy(true); void p.catch((x) => toast(why(x))).finally(() => setBusy(false)); };
   return (
     <Pane title="새 기록 알림">
-      <p className="muted set-note">가족이 새 여행을 남기면 알려 줘요.<br />알림에는 이름과 지역만 보여요.</p>
+      <p className="muted set-note">팀원이 새 여행을 남기면 알려 줘요.<br />알림에는 이름과 지역만 보여요.</p>
       <div className="set-row set-seg" aria-busy={busy}><Seg value={on ? "on" : "off"} onPick={(v) => !busy && (v === "on") !== on && run(v === "on" ? turnOn() : pushOff())} items={ONOFF} /></div>
       {on && teams.length > 1 && teams.map((t) => (
         <div key={t.id} className="set-row push-team" role="group" aria-label={teamLabel(t.team, t.by)}>

@@ -14,6 +14,9 @@ async function allowed() {
   return (await navigator.permissions?.query({ name: "geolocation" }).catch(() => null))?.state === "granted";
 }
 
+/** 위치를 못 쓰게 해 둠 */
+export const refusedHere = () => !!denied;
+
 /** again: 버튼을 직접 눌렀을 때는 앞서 거절했어도 다시 확인 */
 export function getHere(again = false): Promise<Here | null> {
   if (!("geolocation" in navigator)) return Promise.resolve(null);

@@ -102,7 +102,7 @@ async function run(me: string, q: Record<string, unknown>): Promise<Response> {
     const old = await must(db.from("push_devices").select("endpoint").eq("user_id", me).order("created_at", { ascending: false }).range(MAX_DEVICES, MAX_DEVICES + 50));
     if (old!.length) await must(db.from("push_devices").delete().in("endpoint", old!.map((x) => x.endpoint)));
     // 처음 켠 폰에는 잘 오는지 바로 보이게 한 번
-    const sent = q.hello ? await send([d], { title: "한땅한땅", body: "알림을 켰어! 가족이 기록을 남기면 알려 줄게.", tag: "hello", url: "" }) : 0;
+    const sent = q.hello ? await send([d], { title: "한땅한땅", body: "알림을 켰어! 팀원이 기록을 남기면 알려 줄게.", tag: "hello", url: "" }) : 0;
     return json({ ok: true, sent });
   }
 
@@ -142,7 +142,7 @@ async function run(me: string, q: Record<string, unknown>): Promise<Response> {
     const name = String(fam?.name ?? "").trim(), place = String(q.place ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
     return json({ sent: await send(devices, {
       title: name ? (name.endsWith("팀") ? name : `${name} 팀`) : "한땅한땅",
-      body: `${mine.display_name || "가족"} 님이 ${place ? `${place} ` : "새 "}여행을 남겼어요 🐾`,
+      body: `${mine.display_name || "팀원"} 님이 ${place ? `${place} ` : "새 "}여행을 남겼어요 🐾`,
       tag: trip.id, url: `?team=${trip.family_id}&open=${trip.id}`,
     }) });
   }

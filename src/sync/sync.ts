@@ -206,7 +206,7 @@ async function joinMore(code: string) {
   try {
     const i = await inviteInfo(code);
     if (!i?.ok) { dropInvite(); toast("초대 링크가 끝났어요. 새 링크를 보내 달라고 해 주세요"); return; }
-    if (i.new) { dropInvite(); toast("새 가족을 만드는 링크예요. 이미 팀이 있어서 쓰지 않았어요"); return; }
+    if (i.new) { dropInvite(); toast("새 팀을 만드는 링크예요. 이미 팀이 있어서 쓰지 않았어요"); return; }
     if (i.mine) { dropInvite(); toast("이미 들어와 있는 팀이에요"); return; }
     const yes = await ask({ title: `${teamLabel(i.team, i.by)}에 들어갈까요?`, message: "지금 팀은 그대로 있어요. 지도 맨 위에서 골라 볼 수 있어요.", ok: "들어가기" });
     if (!yes) return dropInvite();
@@ -248,7 +248,7 @@ async function checkMember() {
   setFam(me.family_id);
   checkedAt = Date.now();
   useMe.setState({ me });
-  if (!me.family_id) throw new Error("아직 들어간 팀이 없어요. 가족에게 받은 초대 링크를 열어 주세요.");
+  if (!me.family_id) throw new Error("아직 들어간 팀이 없어요. 팀원에게 받은 초대 링크를 열어 주세요.");
   // 새 휴대폰: 서버에 정해 둔 내 이름을 그대로 씀
   if (me.name && (!usePrefs.getState().author || useTeams.getState().teams.length > 1)) usePrefs.getState().setAuthor(me.name);
 }

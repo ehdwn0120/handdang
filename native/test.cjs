@@ -76,6 +76,9 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   for (let i = 0; i < 12 && !(await p.evaluate(() => window.g)); i++) { at(); await wait(2000); }
   ok("허락 뒤 지금 위치", /^ok 37/.test(await p.evaluate(() => window.g)), await p.evaluate(() => window.g));
 
+  const known = await p.evaluate(() => window.Capacitor.nativePromise("Phone", "place", {}).then((r) => JSON.stringify(r), String));
+  ok("폰이 이미 아는 위치", /"lat":37/.test(known), known);
+
   // 사진 고르기
   await home(); await p.evaluate(() => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.multiple = true; i.id = "pick"; i.style.cssText = "position:fixed;inset:200px 50px auto;height:120px;z-index:99999"; document.body.append(i); });
   await tap("#pick");

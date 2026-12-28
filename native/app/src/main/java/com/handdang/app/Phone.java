@@ -6,6 +6,8 @@ import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.location.Location;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -72,6 +74,21 @@ public class Phone extends Plugin {
         File f = new File(dir, new File(name).getName());
         try (OutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(data, Base64.DEFAULT)); }
         return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".files", f);
+    }
+
+    /** 폰이 이미 알고 있는 마지막 위치 (하루 안의 것만). 허락이 없거나 모르면 빈손으로 */
+    @PluginMethod
+    public void place(PluginCall call) {
+        LocationManager m = getContext().getSystemService(LocationManager.class);
+        Location best = null;
+        try {
+            for (String p : m.getProviders(true)) {
+                Location l = m.getLastKnownLocation(p);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            }
+        } catch (SecurityException e) { /* 위치 허락이 없음 */ }
+        if (best == null || System.currentTimeMillis() - best.getTime() > 86400000L) call.resolve();
+        else call.resolve(new com.getcapacitor.JSObject().put("lat", best.getLatitude()).put("lng", best.getLongitude()));
     }
 
     /** 알림 번호표. ask 면 허락 창을 띄움 (안드로이드 13부터 있음). 허락이 없으면 빈손으로 */

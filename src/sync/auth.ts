@@ -41,7 +41,7 @@ export async function passwordLogin(email: string, password: string) {
 function authMessage(msg: string, status?: number): string {
   const m = msg.toLowerCase();
   if (m.includes("signups not allowed") || m.includes("user not found") || m.includes("not allowed for otp"))
-    return "등록된 이메일이 아니에요. 처음이면 가족에게 받은 초대 링크로 열어 주세요.";
+    return "등록된 이메일이 아니에요. 처음이면 팀원에게 받은 초대 링크로 열어 주세요.";
   if (status === 429 || m.includes("rate limit") || m.includes("security purposes"))
     return "코드를 너무 자주 요청했어요. 잠시 뒤(1분쯤) 다시 해 주세요.";
   if (m.includes("login credentials")) return "비밀번호가 맞지 않아요. (Wrong password)";

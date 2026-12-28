@@ -25,7 +25,8 @@ import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton } from "./features/Help";
 import Conquered from "./features/Conquered";
-import { getHere, inKorea } from "./lib/here";
+import { getHere, inKorea, refusedHere, type Here } from "./lib/here";
+import { lastPlace } from "./lib/native";
 import { locate } from "./geo/locate";
 import { AbroadGauge, Goal, LandGauge, Flags } from "./features/Hud";
 import Login from "./features/Login";
@@ -38,6 +39,7 @@ import { listenOpen, loadPush, useWanted } from "./sync/push";
 import { ask, toast } from "./lib/Dialog";
 import "./app.css";
 
+const HERE = "handdang-here";
 export default function App() {
   useTheme();
   const [ready, setReady] = useState(false);
@@ -202,15 +204,25 @@ function Main() {
   // 계획(가고 싶은 곳)의 지역과 모든 상위 지역 → 지도에 연한 살구색
   const planCodes = useMemo(() => [...new Set(all.filter((t) => t.status === "draft").flatMap((t) => t.places.flatMap((p) => p.regionPath)))], [all]);
 
-  // 냥이는 지금 있는 곳에. 위치를 모르면 가장 최근에 간 곳에 (위치는 이 폰에서만 쓰고 저장하지 않음)
-  const [hereCode, setHereCode] = useState<string | null>(null);
+  // 냥이는 지금 있는 곳에. 틀린 곳에 서 있지 않게, 찾기 전에는 지난번에 있던 지역에 세우고 처음이면 세우지 않음.
+  // 끝내 못 찾았을 때만 가장 최근에 간 곳에 (지역 이름만 이 폰에 기억)
+  const [hereCode, setHereCode] = useState(() => localStorage.getItem(HERE)), [lost, setLost] = useState(false);
   const ready = !!trips;
   useEffect(() => {
     if (!ready) return;
-    const find = async () => {
-      const h = document.hidden ? null : await getHere();
+    const stand = async (h: Here | null) => {
       const code = h && (await locate(h.lng, h.lat, inKorea(h) ? "KR" : null).catch(() => null));
-      if (code) setHereCode(code);
+      if (code) { setHereCode(code); localStorage.setItem(HERE, code); }
+      return !!code;
+    };
+    const find = async () => {
+      if (document.hidden) return;
+      let now = false; // 더 정확한 위치가 먼저 오면 그대로
+      void lastPlace().then((h) => { if (h && !now) void stand(h); });
+      now = await getHere().then((h) => { now = !!h; return stand(h); });
+      if (now) return;
+      if (refusedHere()) { localStorage.removeItem(HERE); setHereCode(null); }
+      setLost(true);
     };
     void find();
     document.addEventListener("visibilitychange", find);
@@ -245,7 +257,7 @@ function Main() {
         pins={picking ? [] : pins}
         plans={planCodes}
         home={home}
-        cat={picking ? null : hereCode ?? lastCode}
+        cat={picking ? null : hereCode ?? (lost ? lastCode : null)}
         onPin={(id) => go({ trip: id })}
       />
 
@@ -372,7 +384,7 @@ function WhoAmI() {
   const save = () => { if (name.trim()) saveMyName(name).catch((e) => setErr(why(e))); };
   return (
     <form className="who-ask card" role="dialog" aria-label="이름 정하기" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <p><b>가족에게 보일 이름을 정해 주세요</b> <span className="muted">기록에 작게 표시돼요</span></p>
+      <p><b>팀원에게 보일 이름을 정해 주세요</b> <span className="muted">기록에 작게 표시돼요</span></p>
       <div style={{ display: "flex", gap: 8, width: "100%" }}>
         <input className="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 아빠, 엄마" />
         <button className="btn btn-sm btn-primary" disabled={!name.trim()}>저장</button>
