@@ -403,7 +403,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
         <PageBar title={<div className="rec-title"><b>어디 갈까?</b>{sido && <span>{sName}</span>}</div>} />
         {!sido ? (
           <>
-            <CatSay who="nabi">못 고르겠어? 그럼 내가 골라 줄게.</CatSay>
+            <CatSay who="nabi" say="못 고르겠어? 하… 내가 골라 줄게." />
             {!over && (
               <div className="where-go">
                 <button className="btn" onClick={() => go({ pop: "weekend" })}>코스 추천받기</button>
@@ -418,7 +418,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
           </>
         ) : (
           <>
-            <CatSay who="nabi">{sName}에서 어디로 갈래?</CatSay>
+            <CatSay who="nabi" say={`${sName}? 나쁘지 않네. 어디로 갈래?`} />
             <button className="btn btn-primary sido-all" onClick={() => pick(sido)}>{sName} 전체</button>
             <div className="sido-grid">
               {sub.map((x) => <button key={x.code} className="btn" onClick={() => pick(x.code)}>{shortSgg(x.name)}{fv.has(x.code) && <i className="been-dot" role="img" aria-label="가 봤어요" />}</button>)}

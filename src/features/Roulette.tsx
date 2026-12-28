@@ -82,7 +82,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
       <Arcade slots={slots} turn={turn} hit={state === "done" ? hit : null} busy={state === "spin"} onSpin={() => void spin()} />
       <div className="spin-foot" aria-live={state === "spin" ? "off" : "polite"}>
         {r ? <div className="spin-hit">{shape && <svg viewBox="-12 -12 324 324" aria-hidden="true"><path d={shape} /></svg>}<h2><small>{sidoName(r.code)}</small>{r.name}</h2></div>
-          : <CatSay who="nabi">{state === "spin" ? "어디가 걸리려나…" : pool.length ? "돌려 봐. 내가 하나 골라 줄게." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."}</CatSay>}
+          : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : pool.length ? "돌려 봐. 고르는 건 내가 하지, 뭐." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
         {r ? (
           <div className="spin-acts">
             <button className="btn" onClick={() => void spin()}>다시</button>

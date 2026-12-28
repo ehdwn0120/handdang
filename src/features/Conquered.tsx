@@ -100,7 +100,7 @@ export default function Conquered({ id, codes, trips }: { id: number; codes: str
         {phase === "win" && <img src={`./art/${pose}.webp`} alt="신난 고양이" />}
       </div>
       <div className="cq-foot">
-        <div className="cq-say"><img src="./art/nabif.webp" alt="나비" width={54} height={54} /><p>{phase === "paint" ? "손가락으로 문질러서 칠해 봐. 꼼꼼하게!" : say}</p></div>
+        <div className="cat-say"><img src="./art/nabif.webp" alt="나비" width={54} height={54} /><p key={phase}>{phase === "paint" ? "손가락으로 문질러서 칠해 봐. 꼼꼼하게." : say}</p></div>
         {plus && (plus.chain > 1 || plus.stamps.length > 0) && (
           <div className="cq-plus">
             {plus.chain > 1 && <span>우리 땅 {plus.chain}곳 연결!</span>}

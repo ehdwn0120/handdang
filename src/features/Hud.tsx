@@ -1,5 +1,5 @@
 // 지도 위 게임판: 우리 땅 게이지(위) + 다음 퀘스트(아래)
-import { useMemo, type ReactNode } from "react";
+import { useState, useMemo } from "react";
 import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { abroadOf, firstVisits, landPct, totalSgg } from "../lib/stats";
@@ -71,7 +71,19 @@ export function Goal({ trips }: { trips: TripFull[] }) {
   );
 }
 
-/** 고양이 한마디. 한 화면에 한 마리만 */
-export function CatSay({ who, children }: { who: "nyang" | "nabi"; children: ReactNode }) {
-  return <div className="cat-say"><img src={`./art/${who}f.webp`} alt="" width={56} height={56} /><p>{children}</p></div>;
+// 누르면 하는 말. 냥이는 신나고 들뜬 아이, 나비는 시크하지만 챙겨 주는 아이
+const POKE = {
+  nyang: ["으하하, 간지러워!", "짐 다 쌌어? 난 간식만 챙겼어!", "깃발은 내가 들 거야! 절대 안 뺏겨!", "바다 갈까? 산 갈까? 둘 다 갈까?!", "사진 찍을 땐 나도 꼭 불러!", "나비는 맨날 자. 우리 먼저 가자!"],
+  nabi: ["야, 간지러워.", "왜. 할 말 있어?", "지도는 다 외웠어. 대충.", "창가 자리는 내 거야.", "냥이 말은 반만 믿어.", "한 번만 더 누르면… 뭐, 봐줄게."],
+};
+
+/** 고양이 한마디. 한 화면에 한 마리만. 누르면 다른 말을 하고, 할 말이 바뀌면 그 말부터 */
+export function CatSay({ who, say }: { who: "nyang" | "nabi"; say: string }) {
+  const [poke, setPoke] = useState({ say, n: 0 });
+  const n = poke.say === say ? poke.n : 0, text = n ? POKE[who][(n - 1) % 6] : say;
+  return (
+    <button className="cat-say" onClick={() => setPoke({ say, n: n + 1 })}>
+      <img src={`./art/${who}f.webp`} alt={who === "nabi" ? "나비" : "냥이"} width={56} height={56} /><p key={text} aria-live="polite">{text}</p>
+    </button>
+  );
 }
