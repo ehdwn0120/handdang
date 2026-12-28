@@ -35,7 +35,9 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   const hash = () => p.evaluate(() => location.hash);
   await p.evaluate(() => { localStorage.setItem("handdang-tutorial", "1"); }); const start = await hash();
   await tap(".tabs button:nth-child(3)"); await wait(1500); const there = await hash();
+  console.log("창", sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"));
   sh("input keyevent 4"); await wait(1500);
+  console.log("뒤로 기록", sh("logcat -d -s handdang"), await p.evaluate(() => history.length));
   ok("뒤로 버튼은 앞 화면으로", there !== start && (await hash()) === start && top().includes(P), [start, there, await hash(), top()]);
   sh("input keyevent 4"); await wait(1500); ok("첫 화면에서 뒤로는 나가기", !top().includes(P), top()); await home(); ok("다시 열면 하던 그대로", (await hash()) === start);
 
@@ -63,14 +65,18 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   await p.evaluate(() => { const b = document.createElement("button"); b.id = "fs"; b.textContent = "전체"; b.style.cssText = "position:fixed;inset:200px 50px auto;height:120px;z-index:99999"; b.onclick = () => b.requestFullscreen(); document.body.append(b); });
   await tap("#fs"); await wait(2000);
   ok("전체 화면", await p.evaluate(() => !!document.fullscreenElement)); sh("input keyevent 4"); await wait(1500);
+  console.log("뒤로 기록", sh("logcat -d -s handdang"), sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"), top(), await p.evaluate(() => String(document.fullscreenElement)));
   ok("뒤로 누르면 전체 화면만 닫힘", (await p.evaluate(() => !document.fullscreenElement)) && top().includes(P)); await p.evaluate(() => document.querySelector("#fs").remove());
 
   // 위치: 처음에는 묻고, 허락하면 씀
   await p.evaluate(() => { window.g = ""; navigator.geolocation.getCurrentPosition((x) => { window.g = "ok " + x.coords.latitude; }, (e) => { window.g = "err " + e.code + e.message; }, { timeout: 25000 }); });
   ok("위치 허락 창", await until(() => /permission/i.test(top())), top()); await wait(1200); shot("where");
-  sh(`pm grant ${P} android.permission.ACCESS_COARSE_LOCATION`); sh(`pm grant ${P} android.permission.ACCESS_FINE_LOCATION`); sh("input keyevent 4"); await wait(800); await home(); adb("emu", "geo", "fix", "127.0", "37.5");
-  await p.evaluate(() => { window.g = ""; navigator.geolocation.getCurrentPosition((x) => { window.g = "ok " + x.coords.latitude; }, (e) => { window.g = "err " + e.code + e.message; }, { timeout: 25000 }); });
-  for (let i = 0; i < 12 && !(await p.evaluate(() => window.g)); i++) { adb("emu", "geo", "fix", "127.0", "37.5"); await wait(2000); }
+  sh(`pm grant ${P} android.permission.ACCESS_COARSE_LOCATION`); sh(`pm grant ${P} android.permission.ACCESS_FINE_LOCATION`); sh("input keyevent 4"); await wait(800); await home();
+  // 가상 폰에는 와이파이 위치가 없어서 시험용 위치를 넣어 줌
+  const at = () => { for (const g of ["gps", "network"]) sh(`cmd location providers set-test-provider-location ${g} --location 37.5,127.0 --accuracy 20`); };
+  sh("cmd location set-location-enabled true; appops set com.android.shell android:mock_location allow"); for (const g of ["gps", "network"]) console.log("위치 준비", g, sh(`cmd location providers add-test-provider ${g}; cmd location providers set-test-provider-enabled ${g} true`)); at();
+  await p.evaluate(() => { window.g = ""; navigator.geolocation.getCurrentPosition((x) => { window.g = "ok " + x.coords.latitude; }, (e) => { window.g = "err " + e.code + e.message; }, { timeout: 25000, enableHighAccuracy: true }); });
+  for (let i = 0; i < 12 && !(await p.evaluate(() => window.g)); i++) { at(); await wait(2000); }
   ok("허락 뒤 지금 위치", /^ok 37/.test(await p.evaluate(() => window.g)), await p.evaluate(() => window.g));
 
   // 사진 고르기
