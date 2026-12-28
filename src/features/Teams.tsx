@@ -2,10 +2,10 @@
 import { why } from "../lib/diag";
 import { useEffect, useState } from "react";
 import { toast } from "../lib/Dialog";
-import { go } from "../lib/router";
+import { go, useRoute } from "../lib/router";
 import { famNow } from "../data/scope";
 import { loadTeams, newTeam, switchTeam, teamLabel, unsentIn, useMe, useTeams, type Team } from "../sync/sync";
-import { Chevron } from "../ui/bits";
+import { Check, Chevron } from "../ui/bits";
 import { Pane } from "../ui/Pane";
 import { TeamFace } from "./TeamPic";
 import "./extras.css";
@@ -24,12 +24,14 @@ export function TeamPill() {
   );
 }
 
-export const TeamPick = ({ onClose }: { onClose: () => void }) => (
-  <Pane title="어느 팀 지도를 볼까요?" label="팀 고르기" className="team-sheet" onClose={onClose}><TeamList onSame={onClose} /></Pane>
-);
+/** 지도 위에서는 볼 팀을, 새 기록을 쓰는 중에는 남길 팀을 고름. 쓰던 내용은 들고 감 */
+export function TeamPick({ onClose }: { onClose: () => void }) {
+  const write = useRoute().edit === "new";
+  return <Pane title={write ? "어느 팀에 남길까요?" : "어느 팀 지도를 볼까요?"} label="팀 고르기" className="team-sheet" onClose={onClose}><TeamList onSame={onClose} write={write} /></Pane>;
+}
 
 /** 내 팀들(둘 이상일 때)과 새 팀 만들기. 지도 위 창과 설정의 팀 관리에서 함께 씀 */
-export function TeamList({ onSame }: { onSame: () => void }) {
+export function TeamList({ onSame, write = false }: { onSame: () => void; write?: boolean }) {
   const teams = useTeams((s) => s.teams), me = useMe((s) => s.me);
   const [left, setLeft] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false), [name, setName] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function TeamList({ onSame }: { onSame: () => void }) {
   const pick = async (t: Team) => {
     if (t.id === famNow()) return onSame();
     setBusy(true);
-    await switchTeam(t.id).catch((x) => { setBusy(false); toast(why(x)); });
+    await switchTeam(t.id, write).catch((x) => { setBusy(false); toast(why(x)); });
   };
   const make = async () => {
     setBusy(true);
@@ -54,11 +56,11 @@ export function TeamList({ onSame }: { onSame: () => void }) {
           <button key={t.id} className={`team-row${on ? " on" : ""}`} aria-current={on || undefined} disabled={busy} onClick={() => void pick(t)}>
             <TeamFace pic={t.pic} fallback={`pose/${POSE[i % POSE.length]}`} size={56} />
             <span><b>{labelOf(t)}</b><small>{t.members}명 · 기록 {t.trips}개{left[t.id] ? ` · 안 올라간 것 ${left[t.id]}개` : ""}</small></span>
-            {on ? <em>보는 중</em> : t.news > 0 ? <em className="news">새 기록 {t.news}</em> : <em className="see">지도 보기</em>}
+            {write ? on && <em className="see"><Check size={22} /></em> : on ? <em>보는 중</em> : t.news > 0 ? <em className="news">새 기록 {t.news}</em> : <em className="see">지도 보기</em>}
           </button>
         );
       })}
-      {(me?.admin || me?.open_signup) && teams.length < 5 && (name === null
+      {!write && (me?.admin || me?.open_signup) && teams.length < 5 && (name === null
         ? <button className="team-new" disabled={busy} onClick={() => setName("")}>+ 새 팀 만들기</button>
         : (
           <form className="team-form" onSubmit={(e) => { e.preventDefault(); void make(); }}>
@@ -71,26 +73,17 @@ export function TeamList({ onSame }: { onSame: () => void }) {
   );
 }
 
-/** 새 기록: 어느 팀에 남길지. 다른 팀을 고르면 쓰던 내용을 들고 그 팀으로 감 */
+/** 새 기록: 어느 팀에 남길지. 팀이 몇이든 한 줄 */
 export function TeamField() {
-  const teams = useTeams((s) => s.teams), [busy, setBusy] = useState(false);
-  if (teams.length < 2) return null;
+  const teams = useTeams((s) => s.teams), i = teams.findIndex((t) => t.id === famNow()), t = teams[i];
+  if (teams.length < 2 || !t) return null;
   return (
-    <div className="field" role="group" aria-label="어느 팀에 남길까요?">
+    <div className="field">
       <span>어느 팀에 남길까요?</span>
-      <div className="team-seg">
-        {teams.map((t) => (
-          <button key={t.id} type="button" aria-pressed={t.id === famNow()} disabled={busy} onClick={() => {
-            if (t.id === famNow()) return;
-            setBusy(true);
-            void switchTeam(t.id, true).catch((x) => { setBusy(false); toast(why(x)); });
-          }}>{labelOf(t)}</button>
-        ))}
-      </div>
+      <button type="button" className="team-one" aria-label={`${labelOf(t)} ${t.members}명에게 보여요. 팀 바꾸기`} onClick={() => go({ pop: "teams" })}>
+        <TeamFace pic={t.pic} fallback={`pose/${POSE[i % POSE.length]}`} size={40} />
+        <b>{labelOf(t)}</b><small>{t.members}명</small><em>바꾸기</em>
+      </button>
     </div>
   );
-}
-export function TeamNote() {
-  const teams = useTeams((s) => s.teams), t = teams.find((x) => x.id === famNow());
-  return teams.length > 1 && t ? <p className="team-note"><b>{labelOf(t)}</b> {t.members}명에게 보여요</p> : null;
 }

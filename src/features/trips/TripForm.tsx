@@ -15,7 +15,7 @@ import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
 import { getRegion, guName, isWhole, levelLabel, loadCities, partsOf, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
 import { Check, PageBar, Layers, Pin, Search, X } from "../../ui/bits";
-import { TeamField, TeamNote } from "../Teams";
+import { TeamField } from "../Teams";
 import "./form.css";
 
 type Props = { editId: string; trips: TripFull[]; hidden: boolean; initialRegion: string | null };
@@ -408,7 +408,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         {/* 사진 */}
         <div className="field" style={{ marginTop: 18 }}>
           <span>사진 {draft.photos.length > 0 && `· ${draft.photos.length}장`}</span>
-          <div className="ph-grid">
+          <div className={`ph-grid${draft.photos.length ? "" : " ph-none ph-row"}`}>
             <PhotoStrip
               ids={draft.photos.map((p) => p.id)}
               onOpen={(i) => go({ pop: `photo:${i}` })}
@@ -501,7 +501,6 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       </div>
 
       <div className="form-save">
-        <TeamNote />
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving || placeCount === 0} onClick={save}>
           {placeCount === 0 ? (isPlan ? "가 볼 곳을 하나 이상 골라 주세요" : "다녀온 곳을 하나 이상 골라 주세요") : isPlan ? "계획 저장" : "저장하고 지도에 칠하기"}
         </button>

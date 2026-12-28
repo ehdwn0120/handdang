@@ -162,11 +162,17 @@ export async function switchTeam(id: string, carry = false) {
 const SAY = "handdang-say"; // 새로 연 뒤에 보여 줄 말
 /** 앱을 새로 열면서 그 팀으로 */
 function openTeam(id: string | null) {
-  // 기록을 쓰던 중이면 그 화면 그대로, 아니면 그 팀의 첫 지도부터
-  history.replaceState(history.state, "", sessionStorage.getItem(DRAFT) ? format({ ...currentRoute(), pop: null }) : "#/r/KR");
   if (id) localStorage.setItem(NOW, id); else localStorage.removeItem(NOW);
   usePrefs.getState().setAuthor(useTeams.getState().teams.find((t) => t.id === id)?.name ?? "");
-  location.reload();
+  const open = () => {
+    // 기록을 쓰던 중이면 그 화면 그대로, 아니면 그 팀의 첫 지도부터
+    history.replaceState(history.state, "", sessionStorage.getItem(DRAFT) ? format({ ...currentRoute(), pop: null }) : "#/r/KR");
+    location.reload();
+  };
+  if (!currentRoute().pop || !history.state?.i) return open();
+  // 팀 고르는 창을 뒤로 가서 닫고 엶. 안 그러면 뒤로 버튼이 한 번 헛돎
+  window.addEventListener("popstate", open, { once: true });
+  history.back();
 }
 /** 다른 팀 저장함에 아직 안 올라간 것 */
 export async function unsentIn(id: string) {

@@ -4,6 +4,7 @@
 .ph-cell.hero .ph-open { border-radius: 20px; }
 .ph-none { grid-template-columns: 1fr; }
 .ph-none .ph-add { aspect-ratio: auto; border-radius: 16px; }
+.ph-row .ph-add { flex-direction: row; min-height: 58px; gap: 6px; font-size: 15px; }
 .ph-foot { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 13px; color: var(--ink-2); }
 .ph-open { all: unset; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 12px; overflow: hidden;
   box-shadow: 0 1px 0 rgba(0,0,0,.06), 0 2px 8px rgba(0,20,50,.08); }
