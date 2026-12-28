@@ -15,9 +15,9 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   adb("reverse", "tcp:5190", "tcp:5190");
   console.log(adb("install", "-r", process.argv[2])); adb("logcat", "-c");
   sh(`am start -W -n ${A}`); shot("splash");
-  const ver = +(/Current WebView package[^,]*, ([0-9]+)/.exec(sh("dumpsys webviewupdate"))?.[1] ?? 0); console.log("웹뷰", ver);
+  const ver = +(/Current WebView package.*?([0-9]+)\.[0-9]+\./.exec(sh("dumpsys webviewupdate"))?.[1] ?? 0); console.log("웹뷰", ver);
   if (ver < 111) { // 화면 부품이 오래된 폰: 멈추지 않고 업데이트 안내
-    await wait(8000); shot("old"); ok("멈춤 없음", top().includes(P) && !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
+    await wait(8000); shot("old"); ok("멈춤 없음", top().includes(P) && !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), top() + adb("logcat", "-d", "-b", "crash").slice(0, 3000));
     console.log("끝. 실패", bad); process.exit(bad ? 1 : 0);
   }
   const [dev] = await _android.devices();
