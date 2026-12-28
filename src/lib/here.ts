@@ -1,24 +1,36 @@
+import { isApp } from "./native";
+
 /** 내 위치 (검색 '내 근처'용). 한 번 거절하면 다시 묻지 않음 */
 export type Here = { lat: number; lng: number };
 let cached: { at: number; pos: Here } | null = null;
-let denied = false;
+let denied = 0; // 거절당한 때
 let pending: Promise<Here | null> | null = null;
+
+const ask = (o: PositionOptions) => new Promise<GeolocationPosition>((y, n) => navigator.geolocation.getCurrentPosition(y, n, { maximumAge: 10 * 60_000, ...o }));
+const refused = (e: unknown) => (e as GeolocationPositionError).code === 1;
+/** 거절한 뒤에 폰 설정에서 켰을 수 있음. 앱은 상태를 물어볼 길이 없어 1분 뒤부터 다시 확인 (안드로이드는 두 번 거절하면 창을 띄우지 않음) */
+async function allowed() {
+  if (isApp) return Date.now() - denied > 60_000;
+  return (await navigator.permissions?.query({ name: "geolocation" }).catch(() => null))?.state === "granted";
+}
 
 /** again: 버튼을 직접 눌렀을 때는 앞서 거절했어도 다시 확인 */
 export function getHere(again = false): Promise<Here | null> {
-  if ((denied && !again) || !("geolocation" in navigator)) return Promise.resolve(null);
+  if (!("geolocation" in navigator)) return Promise.resolve(null);
   if (cached && Date.now() - cached.at < 10 * 60_000) return Promise.resolve(cached.pos);
-  if (pending) return pending;
-  pending = new Promise<Here | null>((res) => {
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        cached = { at: Date.now(), pos: { lat: p.coords.latitude, lng: p.coords.longitude } };
-        res(cached.pos);
-      },
-      (e) => { if (e.code === e.PERMISSION_DENIED) denied = true; res(null); },
-      { enableHighAccuracy: false, timeout: 6000, maximumAge: 10 * 60_000 },
-    );
-  }).finally(() => { pending = null; });
+  pending ??= (async () => {
+    if (denied && !again && !(await allowed())) return null;
+    try {
+      // 와이파이·기지국으로 먼저 찾고, 안 되면 GPS로 한 번 더 (건물 안에서는 오래 걸림)
+      const p = await ask({ timeout: 10_000 }).catch((e) => { if (refused(e)) throw e; return ask({ enableHighAccuracy: true, timeout: 20_000 }); });
+      denied = 0;
+      cached = { at: Date.now(), pos: { lat: p.coords.latitude, lng: p.coords.longitude } };
+      return cached.pos;
+    } catch (e) {
+      if (refused(e)) denied = Date.now();
+      return null;
+    }
+  })().finally(() => { pending = null; });
   return pending;
 }
 
