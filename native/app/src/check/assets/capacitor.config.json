@@ -10,7 +10,8 @@
   },
   "android": {
     "webContentsDebuggingEnabled": true,
-    "loggingBehavior": "debug"
+    "loggingBehavior": "debug",
+    "minWebViewVersion": 111
   },
   "plugins": {
     "SystemBars": {

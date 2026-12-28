@@ -14,7 +14,12 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
 (async () => {
   adb("reverse", "tcp:5190", "tcp:5190");
   console.log(adb("install", "-r", process.argv[2])); adb("logcat", "-c");
-  sh(`am start -W -n ${A}`);
+  sh(`am start -W -n ${A}`); shot("splash");
+  const ver = +(/Current WebView package[^,]*, ([0-9]+)/.exec(sh("dumpsys webviewupdate"))?.[1] ?? 0); console.log("웹뷰", ver);
+  if (ver < 111) { // 화면 부품이 오래된 폰: 멈추지 않고 업데이트 안내
+    await wait(8000); shot("old"); ok("멈춤 없음", top().includes(P) && !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
+    console.log("끝. 실패", bad); process.exit(bad ? 1 : 0);
+  }
   const [dev] = await _android.devices();
   const p = await (await dev.webView({ pkg: P }, { timeout: 60000 })).page();
   p.setDefaultTimeout(15000);
@@ -24,10 +29,15 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   ok("설치 안내 없음", !(await p.evaluate(() => /홈 화면에|설치하/.test(document.body.innerText))));
   const box = await p.evaluate(() => { const e = document.createElement("div"); e.style.cssText = "position:fixed;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)"; document.body.append(e); const c = getComputedStyle(e), r = [c.paddingTop, c.paddingBottom, innerHeight, screen.height]; e.remove(); return r; });
   console.log("화면 여백", JSON.stringify(box));
+  // 진짜 손가락처럼 누름. 옛 웹뷰에서는 화면이 시계 줄 아래에서 시작함
+  const tap = async (sel) => { const [x, y, d] = await p.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, devicePixelRatio]; }, sel); sh(`input tap ${Math.round(x * d)} ${Math.round((y + (box[0] === "0px" ? 24 : 0)) * d)}`); };
 
-  await p.evaluate(() => { localStorage.setItem("handdang-tutorial", "1"); location.hash = "#/r/KR-44"; }); await wait(1500);
+  const hash = () => p.evaluate(() => location.hash);
+  await p.evaluate(() => { localStorage.setItem("handdang-tutorial", "1"); }); const start = await hash();
+  await tap(".tabs button:nth-child(3)"); await wait(1500); const there = await hash();
   sh("input keyevent 4"); await wait(1500);
-  ok("뒤로 버튼은 앞 화면으로", (await p.evaluate(() => location.hash)) !== "#/r/KR-44" && top().includes(P), [await p.evaluate(() => location.hash), top()]);
+  ok("뒤로 버튼은 앞 화면으로", there !== start && (await hash()) === start && top().includes(P), [start, there, await hash(), top()]);
+  sh("input keyevent 4"); await wait(1500); ok("첫 화면에서 뒤로는 나가기", !top().includes(P), top()); await home(); ok("다시 열면 하던 그대로", (await hash()) === start);
 
   await p.evaluate(() => { navigator.share({ text: "우리 가족 지도", url: "https://ehdwn0120.github.io/handdang/" }).then(() => { window.t1 = 1; }, (e) => { window.t1 = String(e); }); });
   ok("글 공유 창", await until(() => /Chooser|Resolver/.test(top())), top()); await wait(1500); shot("share"); sh("input keyevent 4"); await wait(800);
@@ -51,7 +61,7 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
 
   // 전체 화면 (유튜브와 같은 길)
   await p.evaluate(() => { const b = document.createElement("button"); b.id = "fs"; b.textContent = "전체"; b.style.cssText = "position:fixed;inset:200px 50px auto;height:120px;z-index:99999"; b.onclick = () => b.requestFullscreen(); document.body.append(b); });
-  await p.locator("#fs").click(); await wait(2000);
+  await tap("#fs"); await wait(2000);
   ok("전체 화면", await p.evaluate(() => !!document.fullscreenElement)); sh("input keyevent 4"); await wait(1500);
   ok("뒤로 누르면 전체 화면만 닫힘", (await p.evaluate(() => !document.fullscreenElement)) && top().includes(P)); await p.evaluate(() => document.querySelector("#fs").remove());
 
@@ -65,8 +75,7 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
 
   // 사진 고르기
   await home(); await p.evaluate(() => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.multiple = true; i.id = "pick"; i.style.cssText = "position:fixed;inset:200px 50px auto;height:120px;z-index:99999"; document.body.append(i); });
-  const at = await p.locator("#pick").boundingBox(), dpr = await p.evaluate(() => devicePixelRatio), off = await p.evaluate(() => screen.height - innerHeight);
-  sh(`input tap ${Math.round((at.x + at.width / 4) * dpr)} ${Math.round((at.y + at.height / 2 + Math.min(off, 24)) * dpr)}`);
+  await tap("#pick");
   ok("사진 고르는 창", await until(() => !top().includes(P)), top()); sh("input keyevent 4"); await wait(1000);
 
   // 초대 주소로 열기 (켜져 있을 때, 꺼져 있을 때)

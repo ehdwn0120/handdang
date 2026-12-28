@@ -8,6 +8,14 @@
     "appStartPath": "/handdang/",
     "errorPath": "offline.html"
   },
-  "android": { "webContentsDebuggingEnabled": false, "loggingBehavior": "debug" },
-  "plugins": { "SystemBars": { "initialViewportFitValueHint": "cover" } }
+  "android": {
+    "webContentsDebuggingEnabled": false,
+    "loggingBehavior": "debug",
+    "minWebViewVersion": 111
+  },
+  "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }
