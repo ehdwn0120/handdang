@@ -61,7 +61,7 @@ export default function MiniMap({ codes, pins = [] }: { codes: string[]; pins?: 
         const [x, y] = proj(p.lng, p.lat).split(",").map(Number);
         return (
           <g key={i} transform={`translate(${x} ${y})`}>
-            <path d="M0 0 C-7 -10 -11 -14 -11 -20 A11 11 0 1 1 11 -20 C11 -14 7 -10 0 0Z" fill="var(--primary)" stroke="#fff" strokeWidth="2.5" />
+            <path d="M0 0 C-7 -10 -11 -14 -11 -20 A11 11 0 1 1 11 -20 C11 -14 7 -10 0 0Z" fill="var(--flag)" stroke="#fff" strokeWidth="2.5" />
             <circle cy="-20" r="4" fill="#fff" />
           </g>
         );

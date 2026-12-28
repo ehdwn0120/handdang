@@ -29,7 +29,7 @@
 
 .fab {
   margin-left: auto;
-  flex: none; align-self: center; width: 66px; height: 66px; padding: 0; border-radius: 24px;
+  flex: none; align-self: center; width: 62px; height: 62px; min-height: 0; padding: 0; border-radius: 20px;
   flex-direction: column; gap: 0; font-size: 15px;
 }
 
@@ -39,7 +39,7 @@
   display: flex; justify-content: space-around;
 }
 .tabs button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--ink-2); min-height: 56px; }
-.tabs button.on { color: var(--primary-deep); font-weight: 700; }
+.tabs button.on { color: var(--fact); font-weight: 700; }
 
 .empty {
   position: absolute; left: 16px; right: 16px; bottom: calc(var(--tabbar-h) + 18px); z-index: 12;
@@ -86,7 +86,7 @@
 .sync-error { background: #f04452; }
 @keyframes ph-pulse { 50% { opacity: .4; } }
 
-.sync-alert { width: 100%; text-align: left; border: 0; border-radius: 18px; padding: 13px 16px; margin-top: 12px; background: color-mix(in srgb, var(--seal) 10%, var(--card)); color: var(--ink); font-size: 15px; line-height: 1.5; }
+.sync-alert { width: 100%; text-align: left; border: 0; border-radius: 16px; padding: 13px 16px; margin-top: 12px; background: color-mix(in srgb, var(--seal) 10%, var(--card)); color: var(--ink); font-size: 15px; line-height: 1.5; }
 .sync-alert b { color: var(--seal); }
 .about a { color: inherit; }
 .crash { position: fixed; inset: 0; background: var(--paper); display: flex; flex-direction: column; justify-content: center; gap: 10px; max-width: 420px; margin: 0 auto; padding: 24px; }
@@ -98,7 +98,7 @@
 /* 설정: 모든 줄이 같은 모양 — 왼쪽 이름, 오른쪽 값·화살표 */
 .set-card { padding: 16px 20px 8px; margin-top: 12px; }
 .set-card h3 { font-size: 15px; font-weight: 600; color: var(--ink-2); margin-bottom: 2px; }
-.set-row { width: 100%; min-height: 56px; padding: 9px 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; text-align: left; }
+.set-row { width: 100%; min-height: 60px; padding: 9px 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; text-align: left; }
 .set-row:disabled { opacity: .55; }
 .set-row > svg, .set-admin summary > svg { flex: none; color: var(--ink-2); opacity: .6; margin: 0 -3px 0 -6px; transition: transform .2s; }
 .set-row[aria-expanded="true"] > svg, .set-admin[open] summary > svg { transform: rotate(90deg); }
@@ -112,7 +112,7 @@
 .set-row.danger .set-l { color: var(--seal); }
 .set-row.danger .set-l small { color: var(--ink-2); }
 .set-form { display: grid; gap: 8px; padding: 2px 0 12px; font-size: 15px; }
-.set-form .btn { min-height: 50px; }
+.set-form .btn { min-height: 56px; }
 .set-seg .set-l { flex: none; }
 .set-pick { flex: 1; max-width: 212px; margin-left: auto; display: flex; padding: 3px; border-radius: 12px; background: var(--well); }
 .set-pick button { flex: 1; min-height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; white-space: nowrap; }
@@ -131,12 +131,11 @@
 /* 집 주소 찾기 */
 .home-page .page-title { margin: 4px 4px 0; }
 .home-sub { margin: 4px 4px 16px; font-size: 15px; }
-.home-page .input { min-height: 54px; }
 .home-here { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 4px; border: 0; background: none; color: var(--fact); font-size: 15px; font-weight: 600; }
 .home-hits { list-style: none; margin: 0; padding: 0; }
 .home-hits button { width: 100%; min-height: 60px; padding: 11px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; display: grid; gap: 2px; align-content: center; }
 .home-hits b { font-size: 16px; font-weight: 600; }
 .home-hits span, .home-now span { font-size: 15px; color: var(--ink-2); }
 .home-none { padding: 12px 4px; font-size: 15px; word-break: keep-all; }
-.home-now { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; padding: 14px 16px; border-radius: 18px; background: var(--well); }
+.home-now { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; padding: 14px 16px; border-radius: 16px; background: var(--well); }
 .home-now b { display: block; font-size: 16px; font-weight: 600; margin-top: 2px; }

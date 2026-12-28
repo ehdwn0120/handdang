@@ -1,48 +1,50 @@
 /* 화면 규칙 (scale 검사가 지킴)
    글자: 13 보조 · 15 본문 · 16 입력과 이름 · 18 제목과 버튼 · 24 화면 제목 · 34 큰 숫자. 사진 출처와 달력 공휴일은 11, 지도 위 글씨(map.css)는 따로
-   모서리: 12 입력과 작은 그림 · 18 버튼 · 24 카드와 시트 · 99 알약
-   빨강: 쓰기와 저장 같은 가장 중요한 버튼, 깃발, 지금 메뉴, 경고에만 */
+   모서리: 12 입력과 작은 그림 · 16 버튼 · 20 카드와 시트 · 99 알약
+   크기: 입력 56 · 큰 버튼 56 · 보통 버튼 54 · 목록 한 줄 60
+   색: 바탕은 회색, 중요한 색은 고른 색 하나(--primary, --fact). 빨강은 깃발과 경고에만 */
 :root, [data-color="mint"] {
-  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트(또는 고른 색) · 누르는 것과 깃발만 코랄 · 숫자와 기록은 진한 민트(--fact) */
-  --paper: #fbfdfd;
-  --paper-2: #edf4f5;
+  /* 색마다 할 일은 하나: 바다 하늘색 · 안 간 땅 우유색 · 간 땅 민트(또는 고른 색) · 누르는 것도 민트 하나 · 코랄은 깃발만 · 숫자와 기록은 진한 민트(--fact) */
+  --paper: #ffffff;
+  --paper-2: #f2f4f6;
   --card: #ffffff;
-  --sunken: #f4f9f9;
-  --ink: #2b3a4a;
-  --ink-2: #66707d;
-  --line: #dfe9ea;
-  --primary: #c94436;
-  --primary-deep: #b23a2e;
-  --primary-soft: #ffece8;
+  --ink: #191f28;
+  --ink-2: #5f6b7a;
+  --line: #e5e8eb;
+  --primary: #0e8068;
   --land: #7fd9bd;
   /* 밝기와 상관없이 늘 같은 색: 진한 글씨 · 연한 바탕 · 아주 연한 바탕 · 바다 */
-  --deep: #1d7561;
-  --mist: #dcf4ec;
+  --deep: #0e7560;
+  --mist: #e3f6f0;
   --foam: #effaf6;
-  --sky: #cfe8f6;
+  --sky: #e3f1fa;
   --on-primary: #fff;
-  --fact: #1d7561;
-  --fact-soft: #dcf4ec;
-  --seal: #c94436;
+  --fact: #0e7560;
+  --fact-soft: #e3f6f0;
+  --seal: #c94436; /* 경고 */
+  --flag: #e0564a; /* 깃발과 핀 */
   --pick: #ffcdc0; /* 지도에서 고른 곳 */
   --pick-line: #f0917e;
-  --plan: #ffe9e2; /* 계획한 곳 */
+  --plan: #fdebd3; /* 계획한 곳 */
   --v0: #d6f2e8; /* 군까지만 기록한 곳의 동네 */
   --v1: #86dcc0;
   --v2: #56c6a6;
   --v3: #2fa98c;
   --v4: #1b8a78;
-  --map-water: #cfe8f6;
-  --map-land: #eff4f4;
+  --map-water: #dcebf5;
+  --map-land: #f7f8fa;
   --map-line: #ffffff;
   --map-shade: #a9cde2;
   --clay-base: #ffffff;
-  --map-far: #e2eff4; /* 지금 보는 곳 바깥 땅 */
+  --map-far: #eceff3; /* 지금 보는 곳 바깥 땅 */
   --map-far-v: #cdebe3;
-  --shadow: 0 3px 0 rgba(43, 58, 74, .07), 0 10px 22px -12px rgba(43, 58, 74, .28);
+  --shadow: 0 1px 3px rgba(0, 23, 51, .05), 0 6px 16px -6px rgba(0, 23, 51, .12);
   --well: var(--paper-2); /* 버튼과 입력 칸의 바탕. 회색 바탕 위에서는 흰색이 됨 */
   --ground: var(--paper-2); /* 화면 바탕. 카드보다 늘 한 단계 가라앉음 */
-  --serif: Jua, Pretendard, sans-serif; /* 제목·버튼·숫자에만 */
+  --serif: Jua, Pretendard, sans-serif; /* 제목·버튼·숫자 */
+  --serif-w: 400;
+  --label: 400 14px; /* 지도 위 이름. 굵은 글씨로 바꾸면 13px이어야 서울이 안 가려짐 */
+  --fun: Jua, Pretendard, sans-serif; /* 축하, 룰렛, 첫 화면 이름 */
   --sans: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -55,20 +57,17 @@
   --paper: #17171c;
   --paper-2: #26262d;
   --card: #202027;
-  --sunken: #1e1e24;
   --ink: #f2f4f6;
   --ink-2: #9ea6b2;
   --line: #2f2f38;
-  --primary: #cb4738;
-  --primary-deep: #ff9a8d;
-  --primary-soft: #42282a;
+  --primary: #0e8068;
   --on-primary: #fff;
   --fact: #7fe0c3;
   --fact-soft: #213e37;
   --seal: #ff6b5e;
   --pick: #a06a5d;
   --pick-line: #d98a78;
-  --plan: #5c4440;
+  --plan: #5e4c33;
   --v0: #2b423d;
   --v1: #2f7a66;
   --v2: #3a9a80;
@@ -85,15 +84,15 @@
   color-scheme: dark;
 }
 
-/* 고르는 색: 간 땅·숫자·바탕만 바뀌고, 바다와 누르는 색은 그대로. 민트의 밝기를 두고 색만 돌린 값 */
-[data-color="pink"] { --land: #fea8bb; --deep: #934b5d; --mist: #ffe7eb; --foam: #fff4f6; --fact: #934b5d; --fact-soft: #ffe7eb; --v0: #ffe2e7; --v1: #feaec0; --v2: #f18ba4; --v3: #d26f88; --v4: #ac5a6f; --map-far-v: #fadae0; --paper: #fefcfc; --paper-2: #f7f0f2; --sunken: #fbf6f7; --line: #eee4e6; --pick: #cdd2fb; --pick-line: #8d97e3; --plan: #e6e8fc; }
-[data-theme="dark"][data-color="pink"], [data-theme="dark"] [data-color="pink"] { --fact: #feb1c2; --fact-soft: #4a2e35; --v0: #4c353a; --v1: #965364; --v2: #be697e; --v3: #e5819a; --v4: #ffa8bc; --map-far-v: #452d32; --paper: #1c1617; --paper-2: #2d2426; --sunken: #241d1e; --line: #372d2f; --pick: #6168a6; --pick-line: #9aa4ee; --plan: #3f4362; }
-[data-color="lavender"] { --land: #ceb6fd; --deep: #6d5891; --mist: #f0eaff; --foam: #f8f5ff; --fact: #6d5891; --fact-soft: #f0eaff; --v0: #eee6fe; --v1: #d1baff; --v2: #ba9def; --v3: #9e81d1; --v4: #8169ab; --map-far-v: #e6dff8; --paper: #fdfcfe; --paper-2: #f3f1f7; --sunken: #f8f7fb; --line: #e8e5ed; }
-[data-theme="dark"][data-color="lavender"], [data-theme="dark"] [data-color="lavender"] { --fact: #d3bdfe; --fact-soft: #3b3349; --v0: #3f394b; --v1: #725f95; --v2: #9078bc; --v3: #b093e3; --v4: #cfb6ff; --map-far-v: #373144; --paper: #18171c; --paper-2: #28252c; --sunken: #1f1e23; --line: #312e37; }
-[data-color="forest"] { --land: #a4d494; --deep: #4a713c; --mist: #e5f3e0; --foam: #f3f9f1; --fact: #4a713c; --fact-soft: #e5f3e0; --v0: #e0f0db; --v1: #a9d899; --v2: #89c176; --v3: #6da45a; --v4: #588648; --map-far-v: #d8e9d3; --paper: #fcfdfc; --paper-2: #f0f4ef; --sunken: #f6f9f5; --line: #e3e9e2; }
-[data-theme="dark"][data-color="forest"], [data-theme="dark"] [data-color="forest"] { --fact: #a8db97; --fact-soft: #2e3d29; --v0: #354131; --v1: #527745; --v2: #679657; --v3: #7fb66c; --v4: #a0d78e; --map-far-v: #2c3928; --paper: #151914; --paper-2: #242822; --sunken: #1c201b; --line: #2c322a; }
-[data-color="cocoa"] { --land: #eab998; --deep: #825b40; --mist: #f9eae1; --foam: #fcf5f1; --fact: #825b40; --fact-soft: #f9eae1; --v0: #f8e7dc; --v1: #edbd9d; --v2: #d9a17b; --v3: #bc855f; --v4: #996c4d; --map-far-v: #f1dfd4; --paper: #fefcfb; --paper-2: #f7f1ee; --sunken: #fbf7f5; --line: #ede5e0; --pick: #cdd2fb; --pick-line: #8d97e3; --plan: #e6e8fc; }
-[data-theme="dark"][data-color="cocoa"], [data-theme="dark"] [data-color="cocoa"] { --fact: #f2be9b; --fact-soft: #43342a; --v0: #463a32; --v1: #876249; --v2: #aa7b5b; --v3: #ce9771; --v4: #efb893; --map-far-v: #3f3229; --paper: #1b1613; --paper-2: #2c2521; --sunken: #231d1a; --line: #372e28; --pick: #6168a6; --pick-line: #9aa4ee; --plan: #3f4362; }
+/* 고르는 색: 간 땅·숫자·누르는 버튼이 바뀌고, 회색 바탕과 바다와 깃발은 그대로. 민트의 밝기를 두고 색만 돌린 값 */
+[data-color="pink"] { --primary: #b84a68; --land: #fea8bb; --deep: #934b5d; --mist: #ffe7eb; --foam: #fff4f6; --fact: #934b5d; --fact-soft: #ffe7eb; --v0: #ffe2e7; --v1: #feaec0; --v2: #f18ba4; --v3: #d26f88; --v4: #ac5a6f; --map-far-v: #fadae0; --pick: #cdd2fb; --pick-line: #8d97e3; --plan: #e6e8fc; }
+[data-theme="dark"][data-color="pink"], [data-theme="dark"] [data-color="pink"] { --primary: #b84a68; --fact: #feb1c2; --fact-soft: #4a2e35; --v0: #4c353a; --v1: #965364; --v2: #be697e; --v3: #e5819a; --v4: #ffa8bc; --map-far-v: #452d32; --pick: #6168a6; --pick-line: #9aa4ee; --plan: #3f4362; }
+[data-color="lavender"] { --primary: #7652b8; --land: #ceb6fd; --deep: #6d5891; --mist: #f0eaff; --foam: #f8f5ff; --fact: #6d5891; --fact-soft: #f0eaff; --v0: #eee6fe; --v1: #d1baff; --v2: #ba9def; --v3: #9e81d1; --v4: #8169ab; --map-far-v: #e6dff8; }
+[data-theme="dark"][data-color="lavender"], [data-theme="dark"] [data-color="lavender"] { --primary: #7652b8; --fact: #d3bdfe; --fact-soft: #3b3349; --v0: #3f394b; --v1: #725f95; --v2: #9078bc; --v3: #b093e3; --v4: #cfb6ff; --map-far-v: #373144; }
+[data-color="forest"] { --primary: #3f7a36; --land: #a4d494; --deep: #4a713c; --mist: #e5f3e0; --foam: #f3f9f1; --fact: #4a713c; --fact-soft: #e5f3e0; --v0: #e0f0db; --v1: #a9d899; --v2: #89c176; --v3: #6da45a; --v4: #588648; --map-far-v: #d8e9d3; }
+[data-theme="dark"][data-color="forest"], [data-theme="dark"] [data-color="forest"] { --primary: #3f7a36; --fact: #a8db97; --fact-soft: #2e3d29; --v0: #354131; --v1: #527745; --v2: #679657; --v3: #7fb66c; --v4: #a0d78e; --map-far-v: #2c3928; }
+[data-color="cocoa"] { --primary: #9a5f35; --land: #eab998; --deep: #825b40; --mist: #f9eae1; --foam: #fcf5f1; --fact: #825b40; --fact-soft: #f9eae1; --v0: #f8e7dc; --v1: #edbd9d; --v2: #d9a17b; --v3: #bc855f; --v4: #996c4d; --map-far-v: #f1dfd4; --pick: #cdd2fb; --pick-line: #8d97e3; --plan: #e6e8fc; }
+[data-theme="dark"][data-color="cocoa"], [data-theme="dark"] [data-color="cocoa"] { --primary: #9a5f35; --fact: #f2be9b; --fact-soft: #43342a; --v0: #463a32; --v1: #876249; --v2: #aa7b5b; --v3: #ce9771; --v4: #efb893; --map-far-v: #3f3229; --pick: #6168a6; --pick-line: #9aa4ee; --plan: #3f4362; }
 
 * { box-sizing: border-box; }
 html, body, #root {
@@ -114,32 +113,32 @@ button { cursor: pointer; }
 [role="dialog"]:focus { outline: none; }
 :focus-visible { outline: 2.5px solid var(--fact); outline-offset: 2px; }
 h1, h2, h3, h4 { margin: 0; }
-h1, h2, .btn-primary { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+h1, h2, .btn-primary { font-family: var(--serif); font-weight: var(--serif-w); letter-spacing: 0; }
 p { margin: 0; }
 
 /* 바탕 (예전 격자 무늬 없앰) */
 .paper { background-color: var(--paper); }
 
-.serif { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
+/* 기쁜 순간과 첫 화면은 늘 동글동글한 글씨 */
+.cq, .spin, .gate { --serif: var(--fun); --serif-w: 400; }
+.serif { font-family: var(--serif); font-weight: var(--serif-w); letter-spacing: 0; }
 .muted { color: var(--ink-2); }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 48px; padding: 6px 18px; line-height: 1.25; word-break: keep-all; border-radius: 18px;
+  min-height: 54px; padding: 6px 18px; line-height: 1.25; word-break: keep-all; border-radius: 16px;
   border: 0; background: var(--well); font-weight: 600; font-size: 15px;
   transition: transform .12s ease, background-color .2s ease;
 }
 .btn:active { transform: scale(.97); }
-/* 꾹 눌리는 젤리 버튼 */
-.btn-primary { background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: 400; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .16); }
-.btn-primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgba(0, 0, 0, .16); }
+.btn-primary { background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: var(--serif-w); min-height: 56px; }
 .btn-sm { min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: 12px; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .btn-soft { background: var(--fact-soft); color: var(--fact); }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 0; background: transparent; }
 
 .card {
-  background: var(--card); border: 0; border-radius: 24px; box-shadow: var(--shadow);
+  background: var(--card); border: 0; border-radius: 20px; box-shadow: var(--shadow);
 }
 
 /* 회색 바탕 위의 흰 면: 그 안의 버튼과 칸은 다시 회색 */
@@ -157,7 +156,7 @@ p { margin: 0; }
 .field { display: grid; gap: 6px; }
 .field > span { font-size: 15px; font-weight: 600; }
 .input {
-  width: 100%; min-height: 46px; padding: 10px 14px; border-radius: 12px;
+  width: 100%; min-height: 56px; padding: 14px 16px; border-radius: 12px;
   border: 1.5px solid transparent; background: var(--well); font-size: 16px; /* iOS 확대 방지 */
 }
 textarea.input { min-height: 84px; resize: vertical; }

@@ -13,7 +13,7 @@ import Paint from "./Paint";
 import "./game.css";
 
 const SGG = /^KR-\d{5}$/;
-const COLORS = ["var(--land)", "var(--primary)", "#fff", "#9fcbe6"];
+const COLORS = ["var(--land)", "var(--flag)", "#fff", "#9fcbe6"];
 
 let recent: number[] = []; // 방금 칠한 시각들
 

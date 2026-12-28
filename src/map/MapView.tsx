@@ -565,7 +565,7 @@ export default function MapView(p: Props) {
         const b = document.createElement("button");
         b.className = "map-pin";
         b.setAttribute("aria-label", pin.name);
-        b.innerHTML = `<svg width="30" height="38" viewBox="-12 -34 24 36" aria-hidden="true"><path d="M0 0 C-7 -10 -11 -14 -11 -22 A11 11 0 1 1 11 -22 C11 -14 7 -10 0 0Z" fill="var(--primary)" stroke="#fff" stroke-width="2"/><circle cy="-22" r="4" fill="#fff"/></svg><span>${pin.name.replace(/[<>&]/g, "")}</span>`;
+        b.innerHTML = `<svg width="30" height="38" viewBox="-12 -34 24 36" aria-hidden="true"><path d="M0 0 C-7 -10 -11 -14 -11 -22 A11 11 0 1 1 11 -22 C11 -14 7 -10 0 0Z" fill="var(--flag)" stroke="#fff" stroke-width="2"/><circle cy="-22" r="4" fill="#fff"/></svg><span>${pin.name.replace(/[<>&]/g, "")}</span>`;
         b.addEventListener("click", (e) => { e.stopPropagation(); props.current.onPin?.(pin.tripId); });
         return new maplibregl.Marker({ element: b, anchor: "bottom" }).setLngLat([pin.lng, pin.lat]).addTo(map.current!);
       });
