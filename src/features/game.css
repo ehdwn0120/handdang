@@ -44,11 +44,12 @@
 .flags-all { width: 100%; margin-top: 14px; }
 .crumb-up button { gap: 3px; }
 .crumb-up b { color: var(--fact); }
-.map-cat { width: 62px; height: 62px; pointer-events: none; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
-/* 지금 있는 곳을 찾으면 폴짝 (transform은 지도가 씀) */
-.map-cat.hop { transform-origin: 50% 100%; animation: cat-hop .5s cubic-bezier(.3, 1.5, .5, 1); }
-@keyframes cat-hop { from { scale: .2; opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .map-cat.hop { animation: none; } }
+.map-cat { width: 62px; height: 62px; pointer-events: none; }
+.map-cat i { display: block; height: 100%; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
+/* 지금 있는 곳을 찾으면 폴짝 */
+.map-cat.hop i { transform-origin: 50% 100%; animation: cat-hop .5s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes cat-hop { from { transform: scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .map-cat.hop i { animation: none; } }
 
 /* 정복한 순간 */
 .cq { position: fixed; inset: 0; z-index: 95; overflow: hidden; background: var(--sky); color: #2b3a4a; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; justify-items: center; padding: calc(var(--safe-top) + 6vh) 20px calc(var(--safe-bottom) + 22px); animation: fade-in .2s; }

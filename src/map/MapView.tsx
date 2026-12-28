@@ -468,10 +468,10 @@ export default function MapView(p: Props) {
     const path = props.current.cat ? mapPath(props.current.cat) : [];
     const at = labelData.current.find((d) => path.includes(d.code));
     if (!at || active.current.length === 1) return;
-    const d = document.createElement("div");
+    const d = document.createElement("div"), pic = d.appendChild(document.createElement("i")); // 바깥 상자는 지도가 옮기므로 움직임은 안쪽 그림에
     d.className = catWas.current === props.current.cat ? "map-cat" : "map-cat hop";
     catWas.current = props.current.cat ?? null;
-    d.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
+    pic.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
     catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);
   }
