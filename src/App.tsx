@@ -264,12 +264,10 @@ function Main() {
         <WhoAmI />
       )}
 
-      {author && !empty && route.tab === "map" && atHome && !formOpen && !route.trip && !picking && !route.rec && <Nudge trips={all} />}
-
-      {/* 아래: 다음 목표 + 기록 */}
+      {/* 아래: 소식이나 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock">
-          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : <Goal trips={all} />}
+          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={all}><Goal trips={all} /></Nudge> : <Goal trips={all} />}
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />쓰기</button>
         </div>
       )}

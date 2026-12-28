@@ -161,6 +161,8 @@ const monday = (i: number) => new Date(WEEK0.getFullYear(), WEEK0.getMonth(), WE
 export const weekNo = (at = Date.now()) => { let i = Math.floor((at - monday(0)) / 6048e5) + 1; while (monday(i) > at) i--; return i; };
 export type WeekQuest = Quest & { kind: string; who: string[] };
 export function weekQuest(trips: TripFull[], i = weekNo()): WeekQuest {
+  // 기록이 하나도 없으면 할 수 있는 것부터
+  if (!trips.length) return { id: "weekfirst-1", kind: "first", title: "첫 여행 기록하기", got: 0, need: 1, unit: "번", who: [] };
   const [kind, need, title, unit] = WEEK[((i % 4) + 4) % 4], from = monday(i), to = monday(i + 1);
   const hit = (x: { createdAt: number }) => x.createdAt >= from && x.createdAt < to;
   const marks = (k: string) => trips.flatMap((t) => t.marks.filter((m) => m.kind === k && hit(m)));
@@ -252,7 +254,7 @@ const POSE: Record<string, string> = {
   wland: "plane", wcity: "hike", wtrip: "plane", wmany: "tumble", wagain: "boxed", wfar: "crash",
   food: "n-pounce", cafe: "c-roll", market: "tumble", spa: "c-sleep", mount: "hike", museum: "c-sit",
   day: "n-walk", stay: "c-sleep", winter: "boxed", month: "c-stretch", newyear: "party", photo: "photo", story: "n-sit", family: "pair", mon: "party",
-  weektalk: "n-sit", weekold: "photo", weekplan: "plane", weekpaw: "n-walk",
+  weekfirst: "hike", weektalk: "n-sit", weekold: "photo", weekplan: "plane", weekpaw: "n-walk",
 };
 /** 퀘스트마다 어울리는 고양이 동작. 함께 보이는 것끼리는 겹치지 않게 */
 export function posesFor(qs: Quest[]): string[] {

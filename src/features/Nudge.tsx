@@ -1,5 +1,5 @@
-// 지도 위 작은 카드: 날짜 지난 계획 → "다녀오셨어요?" / 없으면 N년 전 오늘
-import { useMemo, useState } from "react";
+// 지도 아래 작은 카드 (알릴 것이 없으면 children = 퀘스트): 날짜 지난 계획 → "다녀오셨어요?" / 없으면 N년 전 오늘
+import { useMemo, useState, type ReactNode } from "react";
 import { ask, toast } from "../lib/Dialog";
 import { deleteTrip, markVisited, type TripFull } from "../data/repo";
 import { GIFTS, catSrc } from "../lib/cats";
@@ -22,7 +22,7 @@ export const GIFT_OPEN = "handdang-gift-open";
 type Seen = { gift?: number; memories?: string[]; team?: boolean; talk?: number; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
-export default function Nudge({ trips }: { trips: TripFull[] }) {
+export default function Nudge({ trips, children }: { trips: TripFull[]; children: ReactNode }) {
   const [seen, setSeen] = useState(load);
   const save = (s: Seen) => { localStorage.setItem(KEY, JSON.stringify(s)); setSeen(s); };
   const t = today();
@@ -114,7 +114,7 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
   // 끈 추억은 올해 다시 안 나옴 (며칠 동안 같은 여행이 뜨므로 날짜가 아니라 여행으로 기억)
   const found = memoryOf(trips), key = found && `${found.trip.id}:${found.years}`;
   const mem = key && seen.memories?.includes(key) ? null : found;
-  if (!mem) return !team.alone || seen.team ? null : (
+  if (!mem) return !team.alone || seen.team ? children : (
     <div className="nudge card" role="region" aria-label="팀 초대">
       <button className="nudge-open" onClick={() => go({ pop: "team" })}>
         <div className="nudge-cover nudge-cat"><img src="./art/pose/pair.webp" alt="" /></div>

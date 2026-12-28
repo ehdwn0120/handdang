@@ -37,7 +37,7 @@ export function AbroadGauge({ region, visits }: { region: string | null; visits:
       <span className="hud-main">
         <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b></span>
         {bar ? <span className="hud-row"><span className="gauge"><i style={{ width: `max(14px, ${(got / subs.length) * 100}%)` }} /></span><small>{got} / {subs.length}곳</small></span>
-          : <small>{n ? (code ? `${n}번 다녀왔어요` : `해외 ${n}개 나라 다녀왔어요`) : "아직 안 가 봤어요"}</small>}
+          : <small>{n ? (code ? `${n}번 다녀왔어요` : `해외 ${n}개 나라 다녀왔어요`) : code ? "아직 안 가 봤어요" : "해외는 아직이에요"}</small>}
       </span>
     </div>
   );

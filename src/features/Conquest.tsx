@@ -53,8 +53,9 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
           <p className="muted conq-sub">여행 {stats.trips}번 · 시·도 {stats.sido}곳</p>
           {got > 0 && <button className="btn conq-brag" disabled={share.busy} onClick={() => void share.make(() => drawLand(trips, team), "handdang-우리땅", "우리 땅 지도 이미지")}>{share.busy ? "만드는 중…" : "우리 땅 자랑하기"}</button>}
           <div className="legend conq-legend" aria-label="지도 색 설명">
-            <span>많이 갈수록 진해요</span>
+            <span>많이 갈수록 색이 달라져요</span>
             {["1번", "2번", "3–4번", "5번+"].map((l, i) => <span key={l}><i style={{ background: `var(--v${i + 1})` }} />{l}</span>)}
+            <span><i style={{ background: "var(--plan)" }} />계획</span>
           </div>
         </section>
         {abroad.length > 0 && (
@@ -92,7 +93,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
                 <b>{wq.title}</b><small>{wq.got}/{wq.need}</small>
                 <Bar got={wq.got} total={wq.need} />
               </div>
-              {wq.got < wq.need ? <button className="btn week-go" onClick={() => go(wq.kind === "old" ? { tab: "map", edit: "new" } : wq.kind === "plan" ? { tab: "map", edit: "plan" } : { tab: "timeline" })}>하러 가기</button>
+              {wq.got < wq.need ? <button className="btn week-go" onClick={() => go(wq.kind === "old" || wq.kind === "first" ? { tab: "map", edit: "new" } : wq.kind === "plan" ? { tab: "map", edit: "plan" } : { tab: "timeline" })}>하러 가기</button>
                 : <p className="muted month-who">{wq.who.length ? `${wq.who.join(", ")} 님 덕분에 깼어요. ` : ""}월요일에 새로 와요.</p>}
             </section>
             <section className="card play-card month-card" aria-label="이달의 퀘스트">

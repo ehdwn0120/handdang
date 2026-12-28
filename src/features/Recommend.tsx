@@ -459,8 +459,9 @@ function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind:
       </div>
       <button className="rec-body" onClick={onOpen}>
         <b>{h.name}</b>
-        {rec.why && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
-        <span className="muted">{rec.note ?? [h.caption.split(" ").slice(0, 2).join(" "), `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`].filter(Boolean).join(" · ")}</span>
+        {/* 카드마다 같은 말은 빼고 상세에서만 */}
+        {rec.why && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
+        <span className="muted">{rec.note ?? [`${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · ")}</span>
       </button>
       <div className="rec-acts">
         {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}
