@@ -1,6 +1,6 @@
 /** 지도 위에 세울 수 있는 고양이 그림 (art/ 아래 이름) */
 export const CATS: Record<string, string[]> = {
-  냥이: ["nyang", "pose/roll-c", "pose/hike", "pose/plane", "pose/photo", "pose/party", "pose/c-roll", "pose/c-sit", "pose/c-walk", "pose/c-stretch", "pose/c-sleep"],
+  냥이: ["nyang", "pose/hike", "pose/plane", "pose/photo", "pose/party", "pose/c-roll", "pose/c-sit", "pose/c-stretch", "pose/c-sleep"],
   나비: ["nabi", "pose/n-walk", "pose/n-sit", "pose/n-jump", "pose/n-belly", "pose/n-pounce"],
   둘이: ["pose/pair", "pose/boxed", "pose/tumble", "pose/crash"],
 };

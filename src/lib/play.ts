@@ -248,17 +248,17 @@ export function titleNow(list: Title[], picked: string | null): Title | undefine
 }
 
 const POSE: Record<string, string> = {
-  sea: "n-jump", chain: "pair", isle: "n-belly", land: "roll-c", sido: "hike", trip: "c-walk", again: "boxed", season: "party", year: "pair", all: "party",
+  sea: "n-jump", chain: "pair", isle: "n-belly", land: "../nyang", sido: "hike", trip: "hike", again: "boxed", season: "party", year: "pair", all: "party",
   wland: "plane", wcity: "hike", wtrip: "plane", wmany: "tumble", wagain: "boxed", wfar: "crash",
   food: "n-pounce", cafe: "c-roll", market: "tumble", spa: "c-sleep", mount: "hike", museum: "c-sit",
   day: "n-walk", stay: "c-sleep", winter: "boxed", month: "c-stretch", newyear: "party", photo: "photo", story: "n-sit", family: "pair", mon: "party",
-  weektalk: "n-sit", weekold: "photo", weekplan: "plane", weekpaw: "c-walk",
+  weektalk: "n-sit", weekold: "photo", weekplan: "plane", weekpaw: "n-walk",
 };
 /** 퀘스트마다 어울리는 고양이 동작. 함께 보이는 것끼리는 겹치지 않게 */
 export function posesFor(qs: Quest[]): string[] {
   const used = new Set<string>();
   return qs.map((q) => {
-    const want = POSE[kindOf(q)] ?? "roll-c";
+    const want = POSE[kindOf(q)] ?? "../nyang";
     const p = !used.has(want) ? want : ["n-belly", "crash", "boxed", "c-roll", "n-pounce", "party", "c-sit"].find((x) => !used.has(x))!;
     used.add(p);
     return `./art/pose/${p}.webp`;
