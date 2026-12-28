@@ -43,7 +43,6 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                android.util.Log.w("handdang", "back full=" + (video.shown != null) + " can=" + web.canGoBack() + " n=" + web.copyBackForwardList().getCurrentIndex() + "/" + web.copyBackForwardList().getSize() + " " + web.getUrl());
                 if (video.shown != null) video.onHideCustomView();
                 else if (web.canGoBack()) web.goBack();
                 else moveTaskToBack(true);
