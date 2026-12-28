@@ -2,13 +2,14 @@
 import { useState } from "react";
 import { toast } from "../lib/Dialog";
 import { why } from "../lib/diag";
-import { pushOff, pushOn, pushTeam, usePush } from "../sync/push";
+import { isApp } from "../lib/native";
+import { blocked, pushOff, pushOn, pushTeam, usePush } from "../sync/push";
 import { teamLabel, useTeams } from "../sync/sync";
 import { Pane, Seg } from "../ui/Pane";
 
 const BLOCKED = "폰 설정에서 한땅한땅 알림을 허용해 주세요";
 /** 켜기: 폰의 허락 창이 뜨게 누른 자리에서 바로 부름 */
-export const turnOn = () => pushOn().then((ok) => { if (!ok) toast(Notification.permission === "denied" ? BLOCKED : "알림을 켜지 않았어요"); }).catch((x) => toast(why(x)));
+export const turnOn = () => pushOn().then((ok) => { if (!ok) toast(blocked() ? BLOCKED : "알림을 켜지 않았어요"); }).catch((x) => toast(why(x)));
 
 const ONOFF: ["on" | "off", string][] = [["on", "켜기"], ["off", "끄기"]];
 export function PushPane() {
@@ -25,7 +26,7 @@ export function PushPane() {
           <Seg value={off.includes(t.id) ? "off" : "on"} onPick={(v) => !busy && run(pushTeam(t.id, v === "on"))} items={ONOFF} />
         </div>
       ))}
-      {!on && Notification.permission === "denied" && <p className="muted set-note">지금은 막혀 있어요. {BLOCKED}.</p>}
+      {!on && !isApp && blocked() && <p className="muted set-note">지금은 막혀 있어요. {BLOCKED}.</p>}
     </Pane>
   );
 }

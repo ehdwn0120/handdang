@@ -1,5 +1,5 @@
 // 팀원 알림: 새 여행 기록을 올리면 같은 팀 다른 사람 폰으로 보냄 (표는 supabase/push.sql)
-// 알림 열쇠는 처음 불릴 때 스스로 만들어 push_keys 에 넣음 → 따로 넣을 비밀값 없음
+// 브라우저용 열쇠는 처음 불릴 때 스스로 만들어 push_keys 에 넣음. 스토어 앱용은 비밀값 FCM_KEY (Firebase 서비스 계정 파일 내용 그대로)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
@@ -37,12 +37,45 @@ async function load() {
 }
 const keys = () => (ready ??= load().catch((e) => { ready = null; throw e; }));
 
+/** 스토어 앱: Firebase 로 보냄. 주소는 "fcm:" + 폰 번호표, 잠그는 열쇠 칸은 비워 둠 */
+const FCM = "fcm:";
+type Account = { project_id: string; client_email: string; private_key: string };
+const account = (() => { try { return JSON.parse(Deno.env.get("FCM_KEY") ?? "null") as Account | null; } catch { console.error("FCM_KEY 가 JSON 이 아님"); return null; } })();
+const b64 = (x: string | ArrayBuffer) => btoa(String.fromCharCode(...(typeof x === "string" ? new TextEncoder().encode(x) : new Uint8Array(x)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+let pass: { token: string; until: number } | null = null;
+async function fcmPass(a: Account) {
+  if (pass && pass.until > Date.now()) return pass.token;
+  const now = Math.floor(Date.now() / 1000), aud = "https://oauth2.googleapis.com/token";
+  const body = `${b64(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64(JSON.stringify({ iss: a.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud, iat: now, exp: now + 3600 }))}`;
+  const der = Uint8Array.from(atob(a.private_key.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(body));
+  const r = await fetch(aud, { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${body}.${b64(sig)}` }) });
+  if (!r.ok) throw new Error(`fcm 로그인 ${r.status}`);
+  const t = await r.json();
+  pass = { token: t.access_token, until: Date.now() + (t.expires_in - 300) * 1000 };
+  return pass.token;
+}
+async function sendApp(endpoint: string, msg: Record<string, string>) {
+  if (!account) return false;
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+    method: "POST", headers: { Authorization: `Bearer ${await fcmPass(account)}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { token: endpoint.slice(FCM.length), data: msg, android: { priority: "HIGH", ttl: "86400s" } } }),
+  });
+  if (r.ok) return true;
+  const why = await r.text();
+  if (why.includes("UNREGISTERED")) await db.from("push_devices").delete().eq("endpoint", endpoint);
+  else console.error("fcm", r.status, why.slice(0, 300));
+  return false;
+}
+
 type Device = { endpoint: string; p256dh: string; auth: string };
 /** 여러 폰으로. 앱을 지워서 없어진 주소는 정리. 몇 대에 갔는지 */
 async function send(devices: Device[], msg: { title: string; body: string; tag: string; url: string }) {
   const { server } = await keys();
   const ok = await Promise.all(devices.map(async (d) => {
     try {
+      if (d.endpoint.startsWith(FCM)) return await sendApp(d.endpoint, msg);
       await server.subscribe({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }).pushTextMessage(JSON.stringify(msg), { ttl: 86400 });
       return true;
     } catch (e) {
@@ -57,13 +90,14 @@ async function send(devices: Device[], msg: { title: string; body: string; tag: 
 async function run(me: string, q: Record<string, unknown>): Promise<Response> {
   if (q.op === "state") {
     const off = await must(db.from("push_off").select("family_id").eq("user_id", me));
-    return json({ key: (await keys()).pub, off: off!.map((x) => x.family_id) });
+    return json({ key: (await keys()).pub, app: !!account, off: off!.map((x) => x.family_id) });
   }
 
   if (q.op === "on") {
     const s = q.sub as { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | undefined;
-    if (!goodUrl(s?.endpoint) || !/^[\w-]{80,100}=*$/.test(s?.keys?.p256dh ?? "") || !/^[\w-]{20,30}=*$/.test(s?.keys?.auth ?? "")) return json({ error: "알림 주소가 이상해요" }, 400);
-    const d = { endpoint: s!.endpoint!, p256dh: s!.keys!.p256dh!, auth: s!.keys!.auth! };
+    const app = typeof q.token === "string" && /^[\w:-]{100,400}$/.test(q.token);
+    if (!app && (!goodUrl(s?.endpoint) || !/^[\w-]{80,100}=*$/.test(s?.keys?.p256dh ?? "") || !/^[\w-]{20,30}=*$/.test(s?.keys?.auth ?? ""))) return json({ error: "알림 주소가 이상해요" }, 400);
+    const d = app ? { endpoint: FCM + q.token, p256dh: "", auth: "" } : { endpoint: s!.endpoint!, p256dh: s!.keys!.p256dh!, auth: s!.keys!.auth! };
     await must(db.from("push_devices").upsert({ ...d, user_id: me, created_at: new Date().toISOString() }, { onConflict: "endpoint" }));
     const old = await must(db.from("push_devices").select("endpoint").eq("user_id", me).order("created_at", { ascending: false }).range(MAX_DEVICES, MAX_DEVICES + 50));
     if (old!.length) await must(db.from("push_devices").delete().in("endpoint", old!.map((x) => x.endpoint)));
@@ -98,12 +132,15 @@ async function run(me: string, q: Record<string, unknown>): Promise<Response> {
     if (recent!.length) return json({ sent: 0 });
     const off = new Set((await must(db.from("push_off").select("user_id").eq("family_id", trip.family_id)))!.map((x) => x.user_id));
     const to = team!.map((m) => m.user_id).filter((u) => u !== me && !off.has(u));
-    const devices = to.length ? await must(db.from("push_devices").select("endpoint, p256dh, auth").in("user_id", to)) : [];
-    if (!devices!.length) return json({ sent: 0 });
+    const all = (to.length ? await must(db.from("push_devices").select("user_id, endpoint, p256dh, auth").in("user_id", to)) : []) ?? [];
+    // 스토어 앱으로 받는 사람은 크롬으로는 안 보냄. 예전 앱이 남은 폰에 두 번 울리지 않게 (그 사람의 컴퓨터 크롬에도 안 감)
+    const inApp = new Set(all.filter((d) => d.endpoint.startsWith(FCM)).map((d) => d.user_id));
+    const devices = all.filter((d) => !(inApp.has(d.user_id) && d.endpoint.startsWith("https://fcm.googleapis.com/")));
+    if (!devices.length) return json({ sent: 0 });
     await must(db.from("push_log").update({ sent: true }).eq("trip_id", trip.id));
     const fam = await must(db.from("families").select("name").eq("id", trip.family_id).maybeSingle());
     const name = String(fam?.name ?? "").trim(), place = String(q.place ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
-    return json({ sent: await send(devices!, {
+    return json({ sent: await send(devices, {
       title: name ? (name.endsWith("팀") ? name : `${name} 팀`) : "한땅한땅",
       body: `${mine.display_name || "가족"} 님이 ${place ? `${place} ` : "새 "}여행을 남겼어요 🐾`,
       tag: trip.id, url: `?team=${trip.family_id}&open=${trip.id}`,

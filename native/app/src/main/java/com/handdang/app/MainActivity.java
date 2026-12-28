@@ -20,7 +20,9 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 
 public class MainActivity extends BridgeActivity {
+    static final String HOME = "https://ehdwn0120.github.io/handdang/";
     private Video video;
+    private boolean up; // 화면이 만들어진 뒤
 
     @Override
     public void onCreate(Bundle state) {
@@ -29,6 +31,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(state);
         EdgeToEdge.enable(this);
         if (bridge == null) return; // 폰에 웹 화면 부품이 없음
+        up = true;
         WebView web = bridge.getWebView();
         web.setWebChromeClient(video = new Video(bridge));
         // 안내 PDF 같은 파일은 폰의 다운로드 폴더로
@@ -56,7 +59,11 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         Uri u = intent.getData();
         if (bridge == null || u == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
-        if (u.toString().startsWith(bridge.getAppUrl())) bridge.getWebView().loadUrl(u.toString());
+        // 알림을 눌렀으면 하던 화면에서 그 기록만 엶 (웹의 src/sync/push.ts). 꺼져 있었으면 주소로 엶
+        if (up && u.toString().startsWith(HOME) && u.getQueryParameter("open") != null) {
+            String q = org.json.JSONObject.quote(u.getEncodedQuery());
+            bridge.getWebView().evaluateJavascript("window.openTrip ? openTrip(" + q + ") : location.assign('./?' + " + q + ")", null);
+        } else if (u.getQuery() != null && (u.toString().startsWith(bridge.getAppUrl()) || u.toString().startsWith(HOME))) bridge.getWebView().loadUrl(u.toString());
     }
 
     /** 유튜브 전체 화면 */

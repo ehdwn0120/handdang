@@ -81,17 +81,38 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   await tap("#pick");
   ok("사진 고르는 창", await until(() => !top().includes(P)), top()); sh("input keyevent 4"); await wait(1000);
 
+  // 알림: 구글 서버가 보낸 것처럼 넣어 줌 (가상 폰은 관리자 권한이 있어서 됨)
+  adb("root"); await wait(2500); adb("wait-for-device"); adb("reverse", "tcp:5190", "tcp:5190");
+  const ring = (tag, url) => sh(`am broadcast -a com.google.android.c2dm.intent.RECEIVE -n ${P}/com.google.firebase.iid.FirebaseInstanceIdReceiver --es google.message_id ${tag} --es from 1 --es title "김가네 팀" --es body "나비 님이 완주군 여행을 남겼어요 🐾" --es tag ${tag} --es url "'${url}'"`);
+  const noti = () => sh("dumpsys notification --noredact").split("NotificationRecord(").filter((x) => x.includes("pkg=" + P));
+  if (+sh("getprop ro.build.version.sdk") >= 33) sh(`pm grant ${P} android.permission.POST_NOTIFICATIONS`);
+  console.log(ring("n1", "?team=f&open=trip-one")); ok("알림이 뜸", await until(() => noti().some((x) => x.includes("완주군"))), sh("dumpsys notification --noredact").slice(0, 1500));
+  sh("cmd statusbar expand-notifications"); await wait(1500); shot("noti"); sh("cmd statusbar collapse"); await wait(800);
+
   // 초대 주소로 열기 (켜져 있을 때, 꺼져 있을 때)
   await home(); sh(`am start -n ${A} -a android.intent.action.VIEW -d "http://localhost:5190/?team=hot"`);
   ok("켜져 있을 때 받은 주소", await until(() => p.evaluate(() => location.search === "?team=hot" || performance.getEntriesByType("navigation")[0].name.includes("team=hot")).catch(() => false)));
   ok("멈춤 없음", !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
   await dev.close();
 
+  // 알림을 눌러 꺼져 있던 앱을 켬
+  sh(`am force-stop ${P}`); sh(`am start -W -n ${A} -a android.intent.action.VIEW -d "'https://ehdwn0120.github.io/handdang/?team=f&open=trip-one'"`); await wait(6000);
+  const p1 = await (await (await _android.devices())[0].webView({ pkg: P }, { timeout: 60000 })).page();
+  ok("꺼져 있을 때 누른 알림", await until(() => p1.evaluate(() => performance.getEntriesByType("navigation")[0].name).then((u) => u.includes("open=trip-one")).catch(() => false)), p1.url());
+
   // 처음 켠 폰: 위치를 물어봄
   sh(`pm clear ${P}`); sh(`am start -W -n ${A}`); await wait(5000);
   const p2 = await (await (await _android.devices())[0].webView({ pkg: P }, { timeout: 60000 })).page();
   await p2.evaluate(() => { navigator.geolocation.getCurrentPosition(() => {}, () => {}); });
   ok("위치 허락 창", await until(() => /permission/i.test(top())), top()); await wait(1000); shot("where");
+
+  if (+sh("getprop ro.build.version.sdk") >= 33) {
+    sh("input keyevent 4"); await wait(1000); await home();
+    ok("알림을 아는 앱", await p2.evaluate(() => window.Capacitor.PluginHeaders.find((x) => x.name === "Phone").methods.some((m) => m.name === "push")));
+    ok("허락 전에는 번호표 없음", (await p2.evaluate(() => window.Capacitor.nativePromise("Phone", "push", { ask: false }).then((r) => JSON.stringify(r?.token ?? null), String))) === "null");
+    await p2.evaluate(() => { void window.Capacitor.nativePromise("Phone", "push", { ask: true }).catch(() => {}); });
+    ok("알림 허락 창", await until(() => /permission/i.test(top())), top()); await wait(1000); shot("ask");
+  }
 
   // 인터넷도 저장된 화면도 없을 때
   sh(`pm clear ${P}`); adb("reverse", "--remove-all"); sh(`am start -W -n ${A}`); await wait(6000); shot("offline");

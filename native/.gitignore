@@ -7,3 +7,4 @@ local.properties
 *.aab
 keystore.properties
 node_modules/
+firebase.properties

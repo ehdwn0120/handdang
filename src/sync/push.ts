@@ -5,6 +5,7 @@ import { TELL } from "../data/repo";
 import { NOW, famNow, scoped, wanted } from "../data/scope";
 import { cityOf, placePath } from "../geo/regions";
 import { callName } from "../lib/course";
+import { appPush, isApp, pushDrop, pushToken } from "../lib/native";
 import { useDraft } from "../lib/store";
 import { callFn } from "../lib/tour";
 
@@ -12,11 +13,11 @@ import { callFn } from "../lib/tour";
 type S = { ready: boolean; on: boolean; asked: boolean; off: string[] };
 const KEY = "handdang-push"; // "on" 켬, "no" 끄거나 거절
 const said = localStorage.getItem(KEY);
-export const usePush = create<S>(() => ({ ready: false, on: said === "on" && canPush() && Notification.permission === "granted", asked: !!said, off: [] }));
+export const usePush = create<S>(() => ({ ready: false, on: said === "on" && canPush() && (isApp || Notification.permission === "granted"), asked: !!said, off: [] }));
 let key = "";
 
 /** 이 브라우저가 알림을 받을 수 있는지. 아이폰은 홈 화면에 추가한 앱에서만 됨 */
-export function canPush() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+export function canPush() { return isApp ? appPush : "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
 const call = async (body: object) => JSON.parse(await callFn("push", body));
 const remember = (v: "on" | "no") => { localStorage.setItem(KEY, v); usePush.setState({ asked: true, on: v === "on" }); };
 const worker = () => Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, no) => setTimeout(() => no(new Error("앱을 껐다 켠 뒤 다시 해 주세요.")), 8000))]);
@@ -29,19 +30,31 @@ async function register(hello: boolean) {
   await call({ op: "on", sub, hello });
 }
 
+/** 폰 설정에서 막아 둠. 앱은 두 번 거절하면 허락 창이 안 떠서 늘 이 안내를 */
+export const blocked = () => isApp || Notification.permission === "denied";
+
+async function registerApp(ask: boolean) {
+  const token = await pushToken(ask);
+  if (token) await call({ op: "on", token, hello: ask });
+  return !!token;
+}
+
 /** 앱을 열 때 한 번: 서버가 준비됐는지 보고, 켜 둔 폰이면 알림 주소가 바뀌었을 수 있어서 다시 알려 줌 */
 export async function loadPush() {
   try {
-    const s = await call({ op: "state" }) as { key?: string; off?: string[] };
-    if (!s.key) return;
+    const s = await call({ op: "state" }) as { key?: string; app?: boolean; off?: string[] };
+    if (!s.key || (isApp && !s.app)) return;
     key = s.key;
     usePush.setState({ ready: true, off: s.off ?? [] });
-    if (usePush.getState().on) await register(false);
+    if (!usePush.getState().on) return;
+    if (!isApp) await register(false);
+    else if (!(await registerApp(false))) remember("no"); // 폰 설정에서 알림을 막음
   } catch { /* 서버 함수가 아직 없거나 인터넷이 없음 → 다음에 */ }
 }
 
 /** 켜기. 누른 자리에서 바로 불러야 폰이 허락 창을 띄움 */
 export async function pushOn(): Promise<boolean> {
+  if (isApp) { const ok = await registerApp(true); remember(ok ? "on" : "no"); return ok; }
   if (await Notification.requestPermission() !== "granted") { remember("no"); return false; }
   await register(true);
   remember("on");
@@ -49,6 +62,11 @@ export async function pushOn(): Promise<boolean> {
 }
 export const pushNo = () => remember("no");
 export async function pushOff() {
+  if (isApp) {
+    const token = appPush && await pushDrop();
+    if (token) await call({ op: "off", endpoint: `fcm:${token}` }).catch(() => {});
+    return remember("no");
+  }
   const sub = canPush() ? await navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()) : null;
   if (sub) { await call({ op: "off", endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); } // 서버가 못 들어도 주소가 없어져서 더 안 옴
   remember("no");
@@ -86,13 +104,14 @@ const landOf = (code: string) => { const p = placePath(code); return code.starts
 /** 알림을 눌러 들어온 기록. 아직 안 받은 기록이면 받을 때까지 기다렸다가 엶 */
 export const useWanted = create<{ trip: string | null }>(() => ({ trip: wanted }));
 export function listenOpen(sync: () => void) {
-  const f = (e: MessageEvent) => {
-    const m = e.data as { type?: string; team?: string; trip?: string };
-    if (m?.type !== "open-trip" || !m.trip || useDraft.getState().draft) return; // 쓰던 기록이 있으면 그대로 둠
+  const open = (m: { team?: string | null; trip?: string | null }) => {
+    if (!m.trip || useDraft.getState().draft) return; // 쓰던 기록이 있으면 그대로 둠
     if (m.team && m.team !== famNow() && localStorage.getItem(NOW) !== m.team) return location.assign(`./?team=${m.team}&open=${m.trip}`);
     useWanted.setState({ trip: m.trip });
     sync();
   };
+  const f = (e: MessageEvent) => { if (e.data?.type === "open-trip") open(e.data); };
+  if (isApp) (window as unknown as { openTrip: (q: string) => void }).openTrip = (q) => { const p = new URLSearchParams(q); open({ team: p.get("team"), trip: p.get("open") }); }; // 앱(MainActivity)이 부름
   navigator.serviceWorker?.addEventListener("message", f);
   return () => navigator.serviceWorker?.removeEventListener("message", f);
 }

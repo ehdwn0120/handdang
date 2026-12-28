@@ -10,3 +10,7 @@
 웹에서 앱의 일(공유, 저장)을 부르는 곳은 `src/lib/native.ts` 하나.
 `native/`를 바꿔 `handdang` 가지에 올리면 GitHub가 가상 폰 3대에서 `test.cjs`로 눌러 봄.
 예전 껍데기는 `android/` (1.4). 1.5로 바꾸면 지움.
+
+알림은 Firebase로 옴. 만들기 전에 `native/firebase.properties`(저장소에 안 올라감)에 네 줄을 적음:
+`google_app_id`, `google_api_key`, `project_id`, `gcm_defaultSenderId` (Firebase의 google-services.json에 있는 값). 없으면 알림만 안 됨.
+보내는 열쇠(서비스 계정)는 Supabase 함수 비밀값 `FCM_KEY`에만 있음.

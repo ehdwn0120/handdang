@@ -12,6 +12,7 @@ import { X } from "../ui/bits";
 import { PhotoThumb } from "./photos/Photos";
 import { TripCover } from "./trips/TripCard";
 import { useTeamNews } from "./Team";
+import { isApp } from "../lib/native";
 import { canPush, pushNo, usePush } from "../sync/push";
 import { turnOn } from "./PushPane";
 import "./extras.css";
@@ -44,7 +45,7 @@ export default function Nudge({ trips, children }: { trips: TripFull[]; children
   );
 
   // 새 기록 알림은 한 번만 물어봄
-  if (push.ready && !push.asked && team.many && canPush() && Notification.permission !== "denied") return (
+  if (push.ready && !push.asked && team.many && canPush() && (isApp || Notification.permission !== "denied")) return (
     <div className="nudge card" role="region" aria-label="새 기록 알림">
       <div className="nudge-cover nudge-cat"><img src="./art/pose/n-sit.webp" alt="" /></div>
       <div className="nudge-body">

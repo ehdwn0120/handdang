@@ -7,9 +7,14 @@ android {
         applicationId = "com.handdang.app" // 스토어에 올리면 바꿀 수 없음
         minSdk = 26
         targetSdk = 37
-        versionCode = 6 // 새로 올릴 때마다 1씩
+        versionCode = 7 // 새로 올릴 때마다 1씩
         versionName = "1.5"
+        // 알림(Firebase) 연결값. 코드에 박지 않고 firebase.properties 나 환경변수에서. 없으면 알림만 안 됨
+        def fb = new Properties(), f = rootProject.file("firebase.properties")
+        if (f.exists()) f.withInputStream { fb.load(it) }
+        ["google_app_id", "google_api_key", "project_id", "gcm_defaultSenderId"].each { resValue "string", it, fb.getProperty(it) ?: System.getenv("FB_" + it) ?: "" }
     }
+    buildFeatures { resValues = true }
     buildTypes { release { minifyEnabled = true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt") }
         // 가상 폰 시험용: 스토어용과 똑같이 만들되 화면만 컴퓨터(localhost)에서 불러옴
         check { initWith(release); signingConfig = signingConfigs.debug; matchingFallbacks = ["release"] }
@@ -21,4 +26,5 @@ dependencies {
     implementation project(":capacitor-android")
     implementation "androidx.appcompat:appcompat:1.8.0"
     implementation "androidx.core:core-splashscreen:1.2.0"
+    implementation "com.google.firebase:firebase-messaging:26.0.3"
 }

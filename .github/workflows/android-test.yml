@@ -25,6 +25,7 @@ jobs:
       - run: npm ci && VITE_SUPABASE_URL= npm run build && npm i --no-save playwright && sudo apt-get install -yq imagemagick >/dev/null
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1 }
       - run: |
+          export FB_google_app_id=1:123456789012:android:0123456789abcdef012345 FB_google_api_key=AIzaSyA00000000000000000000000000000000 FB_project_id=test FB_gcm_defaultSenderId=123456789012 # 모양만 맞춘 가짜 값
           cd native && npm ci && gradle -q assembleCheck assembleRelease
           BT=$ANDROID_HOME/build-tools/36.0.0
           cp app/build/outputs/apk/check/app-check.apk /tmp/check.apk

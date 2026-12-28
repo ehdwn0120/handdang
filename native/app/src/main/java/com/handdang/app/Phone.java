@@ -1,5 +1,6 @@
 package com.handdang.app;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
@@ -14,13 +15,17 @@ import androidx.core.content.FileProvider;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 /** 웹 화면이 못 하는 일: 공유하기, 사진·파일 저장, 다른 앱 열기 (부르는 쪽은 웹의 src/lib/native.ts) */
-@CapacitorPlugin(name = "Phone")
+@CapacitorPlugin(name = "Phone", permissions = @Permission(alias = "push", strings = Manifest.permission.POST_NOTIFICATIONS))
 public class Phone extends Plugin {
     /** 글, 주소, 그림을 카톡 같은 다른 앱으로 */
     @PluginMethod
@@ -67,6 +72,37 @@ public class Phone extends Plugin {
         File f = new File(dir, new File(name).getName());
         try (OutputStream o = new FileOutputStream(f)) { o.write(Base64.decode(data, Base64.DEFAULT)); }
         return FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".files", f);
+    }
+
+    /** 알림 번호표. ask 면 허락 창을 띄움 (안드로이드 13부터 있음). 허락이 없으면 빈손으로 */
+    @PluginMethod
+    public void push(PluginCall call) {
+        if (Boolean.TRUE.equals(call.getBoolean("ask")) && Build.VERSION.SDK_INT >= 33 && getPermissionState("push") != PermissionState.GRANTED) requestPermissionForAlias("push", call, "pushAsked");
+        else pushAsked(call);
+    }
+
+    @PermissionCallback
+    private void pushAsked(PluginCall call) {
+        if (!Push.allowed(getContext())) { call.resolve(); return; }
+        Push.channel(getContext());
+        try {
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener((t) -> {
+                if (t.isSuccessful()) call.resolve(new com.getcapacitor.JSObject().put("token", t.getResult()));
+                else call.reject("알림 서버에 닿지 못했어요. 잠시 뒤에 다시 해 주세요.", t.getException());
+            });
+        } catch (IllegalStateException e) { call.reject("이 앱에는 알림이 아직 준비되지 않았어요", e); }
+    }
+
+    /** 번호표를 버림. 서버에서도 지우게 버린 번호표를 돌려줌 */
+    @PluginMethod
+    public void pushOff(PluginCall call) {
+        try {
+            FirebaseMessaging f = FirebaseMessaging.getInstance();
+            f.getToken().addOnCompleteListener((t) -> {
+                f.deleteToken();
+                call.resolve(new com.getcapacitor.JSObject().put("token", t.isSuccessful() ? t.getResult() : null));
+            });
+        } catch (IllegalStateException e) { call.resolve(); }
     }
 
     /** intent:// 주소로 네이버 지도, 카카오내비, 카톡 열기. 앱이 없으면 대신 열 주소나 스토어로 */
