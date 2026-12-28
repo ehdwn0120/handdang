@@ -19,7 +19,7 @@ import "./extras.css";
 const KEY = "handdang-nudge";
 /** 선물 카드를 눌러 고양이 고르기로 갈 때, 선물 칸부터 열리게 */
 export const GIFT_OPEN = "handdang-gift-open";
-type Seen = { gift?: number; memory?: string; team?: boolean; talk?: number; plans?: Record<string, string> };
+type Seen = { gift?: number; memories?: string[]; team?: boolean; talk?: number; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
 export default function Nudge({ trips }: { trips: TripFull[] }) {
@@ -111,7 +111,9 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
     );
   }
 
-  const mem = seen.memory === t ? null : memoryOf(trips);
+  // 끈 추억은 올해 다시 안 나옴 (며칠 동안 같은 여행이 뜨므로 날짜가 아니라 여행으로 기억)
+  const found = memoryOf(trips), key = found && `${found.trip.id}:${found.years}`;
+  const mem = key && seen.memories?.includes(key) ? null : found;
   if (!mem) return !team.alone || seen.team ? null : (
     <div className="nudge card" role="region" aria-label="팀 초대">
       <button className="nudge-open" onClick={() => go({ pop: "team" })}>
@@ -130,7 +132,7 @@ export default function Nudge({ trips }: { trips: TripFull[] }) {
           <p className="nudge-cap">{mem.years}년 전 {mem.exact ? "오늘" : "이맘때"} · {fmtRange(mem.trip.startDate, mem.trip.endDate)}</p>
         </div>
       </button>
-      <button className="icon-btn nudge-x" aria-label="오늘은 그만 보기" onClick={() => save({ ...seen, memory: t })}><X size={18} /></button>
+      <button className="icon-btn nudge-x" aria-label="그만 보기" onClick={() => save({ ...seen, memories: [...(seen.memories ?? []), key!] })}><X size={18} /></button>
     </div>
   );
 }
