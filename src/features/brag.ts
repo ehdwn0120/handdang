@@ -11,12 +11,13 @@ const picture = async (src: string) => { const i = new Image(); i.src = src; awa
 const fit = (x: CanvasRenderingContext2D, t: string, font: (px: number) => string, px: number, max: number) => {
   do x.font = font(px); while (x.measureText(t).width > max && (px -= 4) > 28);
 };
-const fonts = () => Promise.all([J(100), F(600, 34)].map((f) => document.fonts.load(f, "가0")));
+/** Jua는 글자마다 파일이 나뉘어 있어, 그릴 글을 그대로 넘겨야 다 받아짐 */
+const fonts = (t: string) => Promise.all([document.fonts.load(J(100), t), document.fonts.load(F(600, 34), "가0")]);
 // 이미지는 늘 밝은 색으로 (받는 사람 폰의 어두운 화면과 상관없이)
 const INK = "#2b3a4a", INK2 = "#566573", SEA = "#cfe8f6", STEP = ["#eff4f4", "#a8e6d2", "#7fd9bd", "#4dbf9f", "#1d9a80"];
 
 export async function drawLand(trips: TripFull[], team: string): Promise<Blob> {
-  await fonts();
+  await fonts(`${team}의 땅한땅0123456789.%`);
   const visits = computeVisits(trips), got = firstVisits(trips).size;
   const lands = (await Promise.all(childrenOf("KR").map((s) => loadGeo(shapeUrl(childrenOf(s.code).find((c) => /^KR-\d{5}$/.test(c.code))!.code)!)))).flatMap((g) => g.features);
   const cat = await picture("./art/pose/pair.webp");
@@ -45,8 +46,9 @@ export async function drawLand(trips: TripFull[], team: string): Promise<Blob> {
 }
 
 export async function drawCert(sido: string, trips: TripFull[], team: string): Promise<Blob> {
-  await fonts();
-  const r = getRegion(sido)!, set = [...(allSgg().get(sido) ?? [])], fv = firstVisits(trips);
+  const r = getRegion(sido)!;
+  await fonts(`${team}${r.name}완전 정복 증명서한땅`);
+  const set = [...(allSgg().get(sido) ?? [])], fv = firstVisits(trips);
   const days = set.map((k) => fv.get(k)), last = days.every(Boolean) ? (days as string[]).sort().at(-1)! : null; // 날짜를 모르는 땅이 있으면 날짜는 적지 않음
   const shape = (await loadGeo(shapeUrl(sido)!)).features.find((f) => f.properties?.code === sido);
   const cat = await picture("./art/pose/party.webp");
