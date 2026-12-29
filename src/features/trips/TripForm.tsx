@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { callPref, TOP_JP } from "../../geo/japan";
 import { justName, naverUrl, searchJapan } from "../../lib/jpfood";
 import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
 import { locate } from "../../geo/locate";
@@ -184,6 +185,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const nearKeys = new Set(nearShown.map(keyOf));
   const jpHits = q.trim().length < 2 ? [] : (jp?.hits ?? []).filter((h) => !ourKeys.has(keyOf(h))).slice(0, inJapan || jp?.pref ? 12 : 3), jpNames = jp && jp.q === q.trim() && jp.pref && /[가-힣]/.test(q) ? justName(q, jpCode) : null;
   const restHits = hits.filter((h) => (inJapan ? h.country !== "KR" : true) && !ourKeys.has(keyOf(h)) && !nearKeys.has(keyOf(h)));
+  // 일본 가게는 도시를 알아야 찾음. 국내에서만 찾은 이름이면 묻지 않음
+  const askCity = !!jp && jp.q === q.trim() && !jp.pref && !jp.bad && (inJapan || (hasHangul(q) && !hitsBusy && !results.length && !cityHits.length && !ourHits.length && (jpHits.length > 0 || !hits.some((h) => h.country === "KR"))));
   const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
   const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
   const city = !draft.id && isWhole(initialRegion) ? getRegion(initialRegion)! : null, gus = city ? partsOf(city.code) : [];
@@ -449,8 +452,13 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               <button className="btn btn-sm" onClick={() => void addPoi(jpNames)}>이 이름으로 남기기</button>
             </div>
           )}
-          {inJapan && q.trim().length >= 2 && jp && !jp.pref && <p className="hint">도시를 같이 써 주세요. 예: 오사카 이치란</p>}
-          {q.trim().length >= 2 && !(jpNames && jpHits.length) && hasHangul(q) && !hitsBusy && !hits.some((h) => h.country !== "KR") && (
+          {askCity && (
+            <div className="jp-city">
+              <p className="muted">{inJapan ? "어느 도시 가게예요?" : "일본 가게라면 도시를 골라 주세요"}</p>
+              <div className="gu-pick">{TOP_JP.map((c) => <button key={c} type="button" onClick={() => setQ(`${callPref(c)} ${q.trim()}`)}>{callPref(c)}</button>)}</div>
+            </div>
+          )}
+          {q.trim().length >= 2 && !((jpNames || askCity) && jpHits.length) && hasHangul(q) && !hitsBusy && !hits.some((h) => h.country !== "KR") && (
             <button
               className="btn btn-sm"
               onClick={async () => {

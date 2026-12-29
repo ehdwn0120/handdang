@@ -45,7 +45,7 @@ export async function relations(code: string): Promise<Rel[]> {
   }))).flat();
 }
 
-const kindOfFood = (h: PoiHit): Kind => (/카페|커피|디저트|베이커리/.test(h.poi.category) ? "cafe" : "food");
+export const kindOfFood = (h: PoiHit): Kind => (/카페|커피|디저트|베이커리/.test(h.poi.category) ? "cafe" : "food");
 const found = new Map<string, Promise<PoiHit | null>>();
 /** 자료에는 위치가 없어서 카카오에서 찾음. 이름과 시군구가 모두 맞을 때만 */
 function findPlace(name: string, sgg: string): Promise<PoiHit | null> {

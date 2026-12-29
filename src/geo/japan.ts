@@ -25,6 +25,8 @@ export const cityIn = (pref: string) => towns.find(([p]) => p === pref)?.[1][0].
 export const byFame = (prefs: string[]) => { const lesser = (p: string) => Number(towns.find(([x]) => x === p)![1][0].endsWith("*")); return prefs.filter(cityIn).sort((a, b) => lesser(a) - lesser(b)); };
 /** 현을 부르는 이름: 널리 알려진 도시로 (효고현 → 고베). 현 하나가 지방인 곳은 지방 이름 */
 export const callPref = (pref: string) => ZONES.find((z) => z.code === pref)?.name ?? cityIn(pref) ?? "후쿠시마"; // 도시 목록에 없는 현은 하나뿐
+/** 한국에서 많이 가는 곳부터: 도쿄 오사카 교토 후쿠오카 홋카이도 오키나와 나고야 고베 요코하마 나라 벳푸 히로시마 나가사키 */
+export const TOP_JP = [13, 27, 26, 40, "01", 47, 23, 28, 14, 29, 44, 34, 42].map((n) => `JP-${n}`);
 export const townsIn = (pref: string) => (towns.find(([p]) => p === pref)?.[1] ?? []).map((n) => n.replace("*", ""));
 export const zoneOf = (pref: string) => ZONES.find((z) => z.prefs.includes(pref));
 /** 룰렛 칸: "JP-28/고베" */

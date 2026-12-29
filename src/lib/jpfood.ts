@@ -35,16 +35,25 @@ function keep(path: string, make: (j: any) => Row[]) { // eslint-disable-line @t
   if (!files.has(path)) files.set(path, grab(path).then(make).catch((e) => { files.delete(path); throw e; }));
   return files.get(path)!;
 }
+/** 소리대로 옮기면 어색한 이름은 한국에서 부르는 대로 */
+const CALL: [string, string][] = [["부루시루", "블루씰"], ["츠루톤타응", "츠루통탄"], ["스푸카레", "스프카레"]];
 const food = (pref: string) => keep(pref.slice(3), (j: { x: number; y: number; rows: string }) => j.rows.split("\n").map((l) => {
-  const [name, says, x, y, k, pop] = l.split("|"), all = says ? says.split(";") : [];
+  const [name, says, x, y, k, pop] = l.split("|"), all = says ? says.split(";") : [], odd = CALL.find(([a]) => all[0]?.includes(a));
+  if (odd) all.unshift(all[0].replace(...odd));
   return { name, ko: all[0] ?? "", keys: [...new Set([...all, ...(all.length ? [] : [name])].map(soundKey))], lng: j.x + Number(x) / 1e4, lat: j.y + Number(y) / 1e4, kind: KIND[Number(k)], pop: Number(pop), id: `${pref}:${x}:${y}:${name}` };
 }));
-/** 명소: 한글 이름과 다르게 부르는 이름들 [이름, "별명 별명", 일본어, 현, 경도, 위도, 종류] */
-const spots = () => keep("spots", (j: [string, string, string, string, number, number, string][]) => j.map(([ko, also, ja, p, lng, lat, kind]) => (
-  { name: ja.replace(/(?<=[぀-ヿ一-鿿]) [一-鿿]+$/, ""), ko, keys: [ko, ...also.split(",").filter(Boolean), ja].map(soundKey), lng, lat, kind, pop: 9, id: `JP-${p}:${ko}` })));
+/** 명소와 널리 알려진 식당: [이름, "별명,별명", 일본어, 현, 경도, 위도, 종류] */
+const known = (file: "spots" | "eats") => keep(file, (j: [string, string, string, string, number, number, string][]) => j.map(([ko, also, ja, p, lng, lat, kind]) => (
+  { name: ja.replace(/(?<=[぀-ヿ一-鿿]) [一-鿿]+$/, ""), ko, keys: [ko, ...also.split(",").filter(Boolean), ja].map(soundKey), lng, lat, kind: file === "spots" || /카페|디저트|베이커리/.test(kind) ? kind : `${kind} 식당`, pop: 9, id: `JP-${p}:${ko}` })));
 
 /** 이 현의 명소 (많이 가는 곳부터). 공항과 역은 놀러 가는 곳이 아니라 뺌 */
-export const spotsIn = async (pref: string): Promise<PoiHit[]> => (await spots()).filter((r) => r.id.startsWith(pref) && !/공항|역/.test(r.kind)).map((r) => ({
+export const spotsIn = async (pref: string) => asHits((await known("spots")).filter((r) => !/공항|역/.test(r.kind)), pref);
+/** 이 현에서 널리 알려진 식당·카페. 앞쪽에 같은 음식만 몰리지 않게 음식마다 하나씩 돌아가며 */
+export const eatsIn = async (pref: string) => {
+  const n = new Map<string, number>(), rows = (await known("eats")).filter((r) => r.id.startsWith(pref)).map((r) => { const i = n.get(r.kind) ?? 0; n.set(r.kind, i + 1); return { r, i }; });
+  return asHits(rows.sort((a, b) => a.i - b.i).map((x) => x.r), pref);
+};
+const asHits = (rows: Row[], pref: string): PoiHit[] => rows.filter((r) => r.id.startsWith(pref)).map((r) => ({
   name: r.ko, lat: r.lat, lng: r.lng, country: "JP", caption: `${r.name} · ${r.kind}`,
   poi: { source: "jp", id: r.id, address: `${r.name}, ${getRegion(pref)!.name}`, category: r.kind, phone: "", url: "" },
 }));
@@ -69,7 +78,8 @@ export type JapanFind = { hits: PoiHit[]; pref: string | null };
 /** code: 지금 보는 일본 지역. near: 가까운 곳부터 보여 줄 기준점 */
 export async function searchJapan(q: string, code: string | null, near: Here | null): Promise<JapanFind> {
   const { pref, rest, at, named } = prefFrom(q.trim().split(/\s+/), code), from = at ?? near;
-  const list = await Promise.all([spots().catch(() => []), pref ? food(pref) : Promise.resolve([])]);
+  const [sight, eats, shops] = await Promise.all([known("spots").catch(() => []), known("eats").catch(() => []), pref ? food(pref) : Promise.resolve([])]);
+  const list = [[...sight, ...eats.filter((r) => !pref || r.id.startsWith(pref))], shops]; // 어느 현인지 알면 식당은 그 현만
   const words = rest.map((w) => (w.length > 3 ? w.replace(/점$/, "") : w));
   const find = (ws: string[], rows: Row[]) => {
     const ks = ws.map(soundKey).filter(Boolean), one = ks.join(""), raw = ws.join("").toLowerCase();
@@ -87,7 +97,10 @@ export async function searchJapan(q: string, code: string | null, near: Here | n
   const rank = (x: { r: Row; s: number }) => x.s * 4 + x.r.pop * (from ? 0.1 : 0.5) - far(x.r);
   const sort = (all: { r: Row; s: number }[]) => all.sort((a, b) => rank(b) - rank(a)).map((x) => x.r).filter((r, i, l) => from || l.findIndex((x) => x.name === r.name) === i); // 거리를 모르면 같은 이름은 구별이 안 되니 하나만
   const where = (r: Row) => getRegion(r.id.slice(0, 5))?.name ?? "";
-  const hits = [...sort(sights()).slice(0, 3), ...sort(run(list[1])).slice(0, 12)].map((r): PoiHit => ({
+  // 자료 두 곳에 다르게 적힌 같은 가게("이치란 도톤보리점"과 "Ichiran Dotonbori")는 하나로
+  const same = (a: Row, b: Row) => distM(a, b) < 150 && a.keys.some((x) => b.keys.some((y) => Math.min(x.length, y.length) > 3 && (x.startsWith(y) || y.startsWith(x))));
+  const all = [...sort(sights()).slice(0, 3), ...sort(run(list[1])).slice(0, 24)];
+  const hits = all.filter((r, i) => !all.slice(0, i).some((x) => same(x, r))).slice(0, 15).map((r): PoiHit => ({
     name: r.ko || r.name, lat: r.lat, lng: r.lng, country: "JP",
     caption: `${r.ko && r.ko !== r.name ? `${r.name} · ` : ""}${r.kind} · ${where(r)}${from && distM(from, r) < 30_000 ? ` · ${(distM(from, r) / 1000).toFixed(1)}km` : ""}`,
     poi: { source: "jp", id: r.id, address: `${r.ko && r.ko !== r.name ? `${r.name}, ` : ""}${where(r)}`, /* 일본어 이름은 현지에서 보여 주거나 지도에서 찾을 때 씀 */ category: r.kind, phone: "", url: "" },

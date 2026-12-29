@@ -30,3 +30,8 @@
 .jp-more { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
 .jp-more p { width: 100%; margin: 0; font-size: 13px; }
 .jp-more .btn { flex: 1; color: var(--fact); white-space: nowrap; }
+/* 어느 도시 가게인지: 한 줄로 옆으로 밀기 */
+.jp-city { margin: 8px 0; contain: inline-size; } /* 긴 줄이 화면을 넓히지 않게 */
+.jp-city p { margin: 0 0 8px; font-size: 13px; }
+.jp-city .gu-pick { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 0 18px; scrollbar-width: none; }
+.jp-city .gu-pick button { flex: none; }

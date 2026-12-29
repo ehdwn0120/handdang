@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion } from "../geo/regions";
-import { byFame, callPref, shortPref, townsIn, ZONES, zoneOf } from "../geo/japan";
+import { byFame, callPref, shortPref, TOP_JP, townsIn, ZONES, zoneOf } from "../geo/japan";
 import { findPick, keyOf, tripAround, useCart } from "../lib/cart";
-import { walkCourses } from "../lib/course";
-import { naverUrl, spotsIn } from "../lib/jpfood";
+import { kindOfFood, walkCourses } from "../lib/course";
+import { distM } from "../lib/here";
+import { eatsIn, naverUrl, spotsIn } from "../lib/jpfood";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft } from "../lib/store";
 import { PageBar } from "../ui/bits";
@@ -18,9 +19,8 @@ import { Card, usePickTip, type Rec } from "./Recommend";
 import Roulette from "./Roulette";
 import { PickTip } from "./Tips";
 
-const TOP = [13, 27, 26, 40, "01", 47, 23, 28, 14, 29, 44, 42].map((n) => `JP-${n}`); // 도쿄 오사카 교토 후쿠오카 홋카이도 오키나와 나고야 고베 요코하마 나라 벳푸 나가사키
 /** 많이 가는 곳부터 */
-const rank = (c: string) => (TOP.indexOf(c) + 1 || 99), sorted = (prefs: string[]) => byFame(prefs).sort((a, b) => rank(a) - rank(b));
+const rank = (c: string) => (TOP_JP.indexOf(c) + 1 || 99), sorted = (prefs: string[]) => byFame(prefs).sort((a, b) => rank(a) - rank(b));
 const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lng, lat }; };
 
 export default function RecJapan({ code, trips }: { code: string; trips: TripFull[] }) {
@@ -48,7 +48,7 @@ function PickPref({ code }: { code: string }) {
               {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 담은 곳 {picks.length} ›</button>}
             </div>
             <h2 className="where-h">많이 가는 곳</h2>
-            <div className="sido-grid four">{TOP.map((c) => btn(c, callPref(c)))}</div>
+            <div className="sido-grid four">{TOP_JP.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>
             <h2 className="where-h">지방에서 고르기</h2>
             <div className="sido-grid four">{ZONES.filter((z) => z.prefs.length > 1).map((z) => btn(z.code, z.name))}</div>
           </>
@@ -61,24 +61,39 @@ function PickPref({ code }: { code: string }) {
 
 function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
   const { picks, links, set } = useCart(), { dates } = useDates(), pop = useRoute().pop;
-  const [spots, setSpots] = useState<Rec[] | null>(null), [failed, setFailed] = useState(false), [all, setAll] = useState(false);
+  const [spots, setSpots] = useState<Rec[] | null>(null), [failed, setFailed] = useState(false), [eats, setEats] = useState<Rec[]>([]), [all, setAll] = useState("");
   usePickTip(false, trips);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
-    spotsIn(code).then((xs) => live.current && setSpots(xs.map((hit) => ({ hit })))).catch(() => { if (live.current) { setFailed(true); setSpots([]); } });
+    Promise.all([spotsIn(code), eatsIn(code).catch(() => [])]).then(([a, b]) => { if (live.current) { setSpots(a.map((hit) => ({ hit }))); setEats(b.map((hit) => ({ hit, note: hit.poi.category.replace(/ 식당$/, "") }))); } }).catch(() => { if (live.current) { setFailed(true); setSpots([]); } });
     return () => { live.current = false; };
   }, [code]);
-  const courses = useMemo(() => spots && walkCourses(spots), [spots]);
+  // 코스마다 걸어갈 만한 식당 하나를 첫 명소 다음에
+  const courses = useMemo(() => {
+    const used = new Set<Rec>();
+    return spots && walkCourses(spots).map((c) => {
+      const far = (x: Rec) => distM(c.recs[0].rec.hit, x.hit), eat = eats.filter((x) => !used.has(x) && kindOfFood(x.hit) === "food" && far(x) < 1500).sort((a, b) => far(a) - far(b))[0];
+      if (!eat) return c;
+      used.add(eat);
+      return { ...c, recs: [c.recs[0], { rec: eat, kind: "food" as const }, ...c.recs.slice(1)] };
+    });
+  }, [spots, eats]);
   const been = useMemo(() => new Set(trips.filter((t) => t.status === "confirmed").flatMap((t) => t.places).flatMap((p) => (p.poi ? [`${p.poi.source}:${p.poi.id}`, p.name] : []))), [trips]);
   const wasHere = (x: Rec) => been.has(keyOf(x.hit)) || been.has(x.hit.name);
 
   const name = callPref(code), towns = townsIn(code), trip = tripAround(code, picks, links), mine = picks.filter((p) => trip.has(p.code));
   const inCart = (x: Rec) => findPick(mine, x.hit), count = (c: string) => picks.filter((p) => p.code === c).length;
-  const toggle = (x: Rec) => { const had = inCart(x); set(had ? picks.filter((p) => p !== had) : [...picks, { hit: x.hit, code, kind: "spot" }]); };
+  const toggle = (x: Rec) => { const had = inCart(x); set(had ? picks.filter((p) => p !== had) : [...picks, { hit: x.hit, code, kind: eats.includes(x) ? kindOfFood(x.hit) : "spot" }]); };
   const beside = sorted(zoneOf(code)?.prefs ?? []).filter((c) => c !== code);
-  const shown = spots?.filter((x, i) => all || i < 6 || inCart(x)) ?? [], more = (spots?.length ?? 0) - shown.length;
-  const open = pop?.startsWith("place:") ? spots?.find((x) => `place:${keyOf(x.hit)}` === pop) : undefined;
+  const open = pop?.startsWith("place:") ? [...(spots ?? []), ...eats].find((x) => `place:${keyOf(x.hit)}` === pop) : undefined;
+  const cards = (list: Rec[], id: string) => {
+    const shown = list.filter((x, i) => all.includes(id) || i < 6 || inCart(x)), more = list.length - shown.length;
+    return <>
+      <div className="rec-two">{shown.map((x) => <Card key={keyOf(x.hit)} rec={x} kind={id === "eat" ? kindOfFood(x.hit) : "spot"} on={!!inCart(x)} been={wasHere(x)} from={at(code)} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${keyOf(x.hit)}` })} />)}</div>
+      {more > 0 && <button className="btn rec-more" onClick={() => setAll(all + id)}>{more}곳 더 보기</button>}
+    </>;
+  };
   const savePlan = () => {
     const pois = mine.map(({ hit: h }) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
     useDraft.getState().setDraft({ ...emptyDraft(), title: pois.length ? "" : `${name} 여행`, status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
@@ -102,16 +117,19 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
           onAll={(c, on) => set(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec)).map((x) => ({ hit: x.rec.hit, code, kind: x.kind }))] : picks.filter((p) => !c.recs.some((x) => inCart(x.rec) === p)))} />
         <section className="rec-sec">
           <div className="rec-head"><h3>꼭 가 볼 곳</h3></div>
-          {!spots ? <p className="muted rec-wait">찾는 중…</p> : !spots.length ? <p className="muted rec-wait">{failed ? "지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "아직 모아 둔 명소가 없어요."}</p> : (
-            <div className="rec-two">{shown.map((x) => <Card key={keyOf(x.hit)} rec={x} kind="spot" on={!!inCart(x)} been={wasHere(x)} from={at(code)} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${keyOf(x.hit)}` })} />)}</div>
-          )}
-          {more > 0 && <button className="btn rec-more" onClick={() => setAll(true)}>{more}곳 더 보기</button>}
+          {!spots ? <p className="muted rec-wait">찾는 중…</p> : !spots.length ? <p className="muted rec-wait">{failed ? "지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "아직 모아 둔 명소가 없어요."}</p> : cards(spots, "spot")}
         </section>
+        {eats.length > 0 && (
+          <section className="rec-sec">
+            <div className="rec-head"><h3>널리 알려진 식당·카페</h3></div>
+            {cards(eats, "eat")}
+          </section>
+        )}
         <section className="rec-sec">
-          <div className="rec-head"><h3>먹을 곳은 네이버에서</h3></div>
+          <div className="rec-head"><h3>{eats.length ? "다른 식당은" : "먹을 곳은"} 네이버에서</h3></div>
           <div className="sido-grid">{["라멘", "초밥", "이자카야"].map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
         </section>
-        <p className="muted rec-src">거리는 직선거리예요 · 명소 위치: OpenStreetMap · 사진: 다음 검색</p>
+        <p className="muted rec-src">거리는 직선거리예요 · {eats.length > 0 && "가게는 문 닫거나 옮겼을 수 있으니 가기 전에 지도에서 확인해 주세요 · 가게 위치: Overture Maps, Foursquare · "}명소 위치: OpenStreetMap · 사진: 다음 검색</p>
       </div>
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
         {picks.length > 0 && (
