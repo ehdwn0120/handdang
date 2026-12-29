@@ -1,6 +1,6 @@
 .tip-pic { position: relative; margin: 44px 0 36px; }
 .tip-pic > svg, .tip-cards { display: block; width: 100%; height: clamp(90px, 32dvh, 190px); border-radius: 20px; }
-.tip-cards { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; background: var(--sky); }
+.tip-cards { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; background: var(--paper-2); }
 .tip-cards div { flex: 1; max-width: 104px; border-radius: 16px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 2px var(--fact); }
 .tip-cards svg { display: block; width: 100%; height: clamp(28px, 11dvh, 62px); }
 .tip-cards span { display: flex; align-items: center; justify-content: center; gap: 4px; padding: clamp(4px, 1.6dvh, 12px) 0; font-size: 13px; font-weight: 700; color: var(--fact); }
