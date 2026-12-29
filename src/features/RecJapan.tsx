@@ -1,0 +1,129 @@
+// 일본 어디 갈까?: 도시·지방 고르기 → 명소 추천과 코스 → 담은 곳으로 계획. 길찾기는 없고 직선거리만
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { TripFull } from "../data/repo";
+import { getRegion } from "../geo/regions";
+import { byFame, callPref, shortPref, townsIn, ZONES, zoneOf } from "../geo/japan";
+import { findPick, keyOf, tripAround, useCart } from "../lib/cart";
+import { walkCourses } from "../lib/course";
+import { naverUrl, spotsIn } from "../lib/jpfood";
+import { back, go, useRoute } from "../lib/router";
+import { emptyDraft, useDates, useDraft } from "../lib/store";
+import { PageBar } from "../ui/bits";
+import { Row } from "../ui/Pane";
+import CartSheet from "./CartSheet";
+import CourseRow from "./CourseRow";
+import { CatSay } from "./Hud";
+import PlaceSheet from "./PlaceSheet";
+import { Card, usePickTip, type Rec } from "./Recommend";
+import Roulette from "./Roulette";
+import { PickTip } from "./Tips";
+
+const TOP = [13, 27, 26, 40, "01", 47, 23, 28, 14, 29, 44, 42].map((n) => `JP-${n}`); // 도쿄 오사카 교토 후쿠오카 홋카이도 오키나와 나고야 고베 요코하마 나라 벳푸 나가사키
+/** 많이 가는 곳부터 */
+const rank = (c: string) => (TOP.indexOf(c) + 1 || 99), sorted = (prefs: string[]) => byFame(prefs).sort((a, b) => rank(a) - rank(b));
+const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lng, lat }; };
+
+export default function RecJapan({ code, trips }: { code: string; trips: TripFull[] }) {
+  if (useRoute().pop === "spin") return <Roulette trips={trips} />;
+  return code.startsWith("JP-") ? <Pref key={code} code={code} trips={trips} /> : <PickPref code={code} />;
+}
+
+/** 일본 전체면 도시와 지방, 지방이면 그 안의 현 */
+function PickPref({ code }: { code: string }) {
+  const { picks } = useCart(), pop = useRoute().pop, zone = ZONES.find((z) => z.code === code);
+  const btn = (c: string, name: string) => <button key={c} className="btn" onClick={() => go({ region: c })}>{name}</button>;
+  return (
+    <main className="page rec-page" aria-label="어디 갈까?">
+      <div className="page-inner">
+        <PageBar title={<div className="rec-title"><b>어디 갈까?</b><span>{zone?.name ?? "일본"}</span></div>} />
+        <CatSay who="nabi" say={zone ? `${zone.name}? 나쁘지 않네. 어디로 갈래?` : "못 고르겠어? 하… 내가 골라 줄게."} />
+        {zone ? (
+          <section className="card set-card">
+            {sorted(zone.prefs).map((c) => <Row key={c} label={townsIn(c).join(" · ")} sub={getRegion(c)!.name} onClick={() => go({ region: c })} />)}
+          </section>
+        ) : (
+          <>
+            <div className="where-go">
+              <button className="btn wide" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
+              {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 담은 곳 {picks.length} ›</button>}
+            </div>
+            <h2 className="where-h">많이 가는 곳</h2>
+            <div className="sido-grid four">{TOP.map((c) => btn(c, callPref(c)))}</div>
+            <h2 className="where-h">지방에서 고르기</h2>
+            <div className="sido-grid four">{ZONES.filter((z) => z.prefs.length > 1).map((z) => btn(z.code, z.name))}</div>
+          </>
+        )}
+      </div>
+      {pop === "cart" && <CartSheet code="" trip={new Set(picks.map((p) => p.code))} />}
+    </main>
+  );
+}
+
+function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
+  const { picks, links, set } = useCart(), { dates } = useDates(), pop = useRoute().pop;
+  const [spots, setSpots] = useState<Rec[] | null>(null), [failed, setFailed] = useState(false), [all, setAll] = useState(false);
+  usePickTip(false, trips);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    spotsIn(code).then((xs) => live.current && setSpots(xs.map((hit) => ({ hit })))).catch(() => { if (live.current) { setFailed(true); setSpots([]); } });
+    return () => { live.current = false; };
+  }, [code]);
+  const courses = useMemo(() => spots && walkCourses(spots), [spots]);
+  const been = useMemo(() => new Set(trips.filter((t) => t.status === "confirmed").flatMap((t) => t.places).flatMap((p) => (p.poi ? [`${p.poi.source}:${p.poi.id}`, p.name] : []))), [trips]);
+  const wasHere = (x: Rec) => been.has(keyOf(x.hit)) || been.has(x.hit.name);
+
+  const name = callPref(code), towns = townsIn(code), trip = tripAround(code, picks, links), mine = picks.filter((p) => trip.has(p.code));
+  const inCart = (x: Rec) => findPick(mine, x.hit), count = (c: string) => picks.filter((p) => p.code === c).length;
+  const toggle = (x: Rec) => { const had = inCart(x); set(had ? picks.filter((p) => p !== had) : [...picks, { hit: x.hit, code, kind: "spot" }]); };
+  const beside = sorted(zoneOf(code)?.prefs ?? []).filter((c) => c !== code);
+  const shown = spots?.filter((x, i) => all || i < 6 || inCart(x)) ?? [], more = (spots?.length ?? 0) - shown.length;
+  const open = pop?.startsWith("place:") ? spots?.find((x) => `place:${keyOf(x.hit)}` === pop) : undefined;
+  const savePlan = () => {
+    const pois = mine.map(({ hit: h }) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
+    useDraft.getState().setDraft({ ...emptyDraft(), title: pois.length ? "" : `${name} 여행`, status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
+    go({ rec: false, edit: "plan" }, { replace: true });
+  };
+
+  return (
+    <main className={`page rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${name} 추천`}>
+      <div className="page-inner">
+        <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ region: "JP" })} aria-label="지역 바꾸기"><b>어디 갈까?</b><span>{towns.length ? towns.join(" · ") : shortPref(getRegion(code)!.name)} ▾</span></button>} />
+        {beside.length > 0 && (
+          <nav className="near" aria-label="옆 도시">
+            <div className="near-row">
+              <span className="near-now" aria-current="page">{name}{count(code) > 0 && <i>{count(code)}</i>}</span>
+              {beside.map((c) => <button key={c} className={count(c) ? "has" : undefined} onClick={() => go({ region: c })}>{callPref(c)}{count(c) > 0 && <i>{count(c)}</i>}</button>)}
+            </div>
+            <p>옆 도시로 옮겨도 담은 곳은 그대로예요</p>
+          </nav>
+        )}
+        <CourseRow name={name} title={towns.length > 1 ? "처음이라면" : undefined} courses={courses} inCart={(h) => !!findPick(mine, h)} onOpen={(x) => go({ pop: `place:${keyOf(x.rec.hit)}` })}
+          onAll={(c, on) => set(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec)).map((x) => ({ hit: x.rec.hit, code, kind: x.kind }))] : picks.filter((p) => !c.recs.some((x) => inCart(x.rec) === p)))} />
+        <section className="rec-sec">
+          <div className="rec-head"><h3>꼭 가 볼 곳</h3></div>
+          {!spots ? <p className="muted rec-wait">찾는 중…</p> : !spots.length ? <p className="muted rec-wait">{failed ? "지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "아직 모아 둔 명소가 없어요."}</p> : (
+            <div className="rec-two">{shown.map((x) => <Card key={keyOf(x.hit)} rec={x} kind="spot" on={!!inCart(x)} been={wasHere(x)} from={at(code)} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${keyOf(x.hit)}` })} />)}</div>
+          )}
+          {more > 0 && <button className="btn rec-more" onClick={() => setAll(true)}>{more}곳 더 보기</button>}
+        </section>
+        <section className="rec-sec">
+          <div className="rec-head"><h3>먹을 곳은 네이버에서</h3></div>
+          <div className="sido-grid">{["라멘", "초밥", "이자카야"].map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
+        </section>
+        <p className="muted rec-src">거리는 직선거리예요 · 명소 위치: OpenStreetMap · 사진: 다음 검색</p>
+      </div>
+      <div className={`form-save${picks.length ? " with-cart" : ""}`}>
+        {picks.length > 0 && (
+          <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
+            <b>담은 곳</b><span>{mine.length ? [...trip].filter(count).map((c) => `${callPref(c)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span><em>보기 ›</em>
+          </button>
+        )}
+        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} onClick={savePlan}>{mine.length ? `담은 곳 ${mine.length}곳으로 계획 만들기` : `${name} 여행 계획 만들기`}</button>
+      </div>
+      {pop === "pick-tip" && <PickTip />}
+      {pop === "cart" && <CartSheet code={code} trip={trip} />}
+      {open && <PlaceSheet key={keyOf(open.hit)} rec={open} from={at(code)} base="" been={wasHere(open)} on={!!inCart(open)} onToggle={() => toggle(open)} onClose={back} />}
+    </main>
+  );
+}

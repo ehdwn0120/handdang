@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { liveQuery } from "dexie";
 import { db, uid, type Mark } from "../data/db";
 import { cityOf, getRegion, isWhole, partsOf, pathOf } from "../geo/regions";
+import { zoneOf } from "../geo/japan";
 import { myId } from "./marks";
 import { distM } from "./here";
 import { samePlace, type PoiHit } from "./poi";
@@ -80,6 +81,7 @@ export function neighbors(code: string): string[] {
 
 /** 같은 곳이거나, 한쪽이 다른 쪽 안에 있거나, 맞닿아 있음 (크기가 다르면 큰 쪽에 맞춰 견줌) */
 export function near(a: string, b: string): boolean {
+  if (a.startsWith("JP-") && zoneOf(a)?.prefs.includes(b)) return true; // 일본은 같은 지방이면 한 여행 (오사카 + 교토)
   return partsOf(a).some((x) => partsOf(b).some((y) => {
     const pa = pathOf(x), pb = pathOf(y), n = Math.min(pa.length, pb.length) - 1;
     return pa[n] === pb[n] || !!adj[pa[n]]?.includes(pb[n]);

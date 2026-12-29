@@ -93,7 +93,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
           <div className="spin-hit">
             {shape && <svg viewBox="-12 -12 324 324" aria-hidden="true"><path d={shape} /></svg>}
             <h2><small>{sidoName(hit!)}</small>{hit!.split("/")[1] ?? r.name}</h2>
-            <button className="btn btn-primary" onClick={() => go({ region: r.code, pop: null, rec: !codeOf(hit!).startsWith("JP") }, { replace: true })}>여기 볼래!</button>
+            <button className="btn btn-primary" onClick={() => go({ region: r.code, pop: null, rec: true }, { replace: true })}>여기 볼래!</button>
           </div>
         ) : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : pool.length ? "어디 갈지는 운에 맡겨 봐." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
       </div>

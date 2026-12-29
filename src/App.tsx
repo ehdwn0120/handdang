@@ -13,6 +13,7 @@ import RegionSheet from "./features/RegionSheet";
 import TripDetail from "./features/trips/TripDetail";
 import TripForm from "./features/trips/TripForm";
 import Recommend from "./features/Recommend";
+import RecJapan from "./features/RecJapan";
 import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
 import Old from "./features/Old";
@@ -280,7 +281,7 @@ function Main() {
         <div className="top-row">
           <Breadcrumb code={region} up={hud && !!trips} abroad={abroad.length} onGo={(c) => go({ region: c })} />
           {hud && <TeamPill />}
-          {(region === "KR" || region === "JP") && !picking && <button className="where" onClick={() => go(region === "JP" ? { rec: true, pop: "spin" } : { rec: true })}>어디 갈까?</button>}
+          {(region === "KR" || region === "JP") && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
         </div>
       </header>
 
@@ -327,7 +328,7 @@ function Main() {
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
       {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={seen} />}
-      {route.rec && region && !formOpen && <Recommend code={region} trips={all} />}
+      {route.rec && region && !formOpen && (region.startsWith("JP") ? <RecJapan code={region} trips={all} /> : <Recommend code={region} trips={all} />)}
       {route.trip && <TripDetail trip={seen.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 

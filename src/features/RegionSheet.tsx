@@ -66,7 +66,7 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
         <button className="btn btn-primary" onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
         </button>
-        {code.startsWith("KR-") && (
+        {/^(KR|JP)[-:]/.test(code) && (
           <button className="btn" onClick={() => go({ rec: true })}>갈 곳 추천</button>
         )}
       </div>

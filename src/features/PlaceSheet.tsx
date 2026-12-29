@@ -1,7 +1,7 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { parkingNear, type PoiHit } from "../lib/poi";
+import { areaOf, mapLink, parkingNear, type PoiHit } from "../lib/poi";
 import { blogSays, blogTop, photoFor, tour, type BlogHit, type Photo, type Say } from "../lib/tour";
 import { Plus, X } from "../ui/bits";
 import { useModal } from "../ui/Pane";
@@ -69,7 +69,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
     return () => { live = false; };
   }, [h.poi.id, rec.tourType, isTour]);
 
-  const area = h.poi.address.split(" ").slice(0, 2).join(" ");
+  const area = areaOf(h), jp = h.country === "JP";
   // 블로그 후기: 카카오(다음) 블로그 검색 맨 위 글
   const [blog, setBlog] = useState<BlogHit | null | undefined>(undefined);
   useEffect(() => {
@@ -89,7 +89,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
   }, [rec.img, h.name, area]);
 
   const type = rec.tourType ?? "";
-  const briefKeys = isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
+  const briefKeys = jp ? [] : isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
   // 관광공사 정보에 주차·예약이 없으면: 근처 주차장 + 블로그 후기에서 찾기
   const [found, setFound] = useState<{ lot: PoiHit | null; 주차: Say | null; 예약: Say | null } | null>(null);
   const lacks = (l: string) => !loading && briefKeys.some(([k, x]) => x === l && !info?.intro[k]);
@@ -125,7 +125,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
   const oneLine = info?.overview ? firstLine(info.overview) : "";
   const rows = (INTRO[type] ?? []).filter(([k]) => !briefKeys.some(([b]) => b === k))
     .map(([k, l]) => [l, info?.intro[k] ?? ""] as [string, string]).filter(([, v]) => v);
-  const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
+  const mapUrl = mapLink(h);
   const blogUrl = `https://m.search.naver.com/search.naver?where=m_blog&query=${encodeURIComponent(`${area} ${h.name}`.trim())}`;
   const kind = h.poi.category.split(" > ").at(-1);
 
@@ -147,7 +147,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
           {rec.badge && <span className="rec-badge static">{rec.badge}</span>}
           {been && <span className="rec-been static">가 봤어요</span>}
           {kind && <span className="muted">{kind}</span>}
-          <span className="muted">{base}에서 {fmtDist(distM(from, h))}</span>
+          {base && <span className="muted">{base}에서 {fmtDist(distM(from, h))}</span>}
         </div>
 
         {rec.why && (
@@ -188,7 +188,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
 
         <div className="ps-acts">
           {h.poi.phone && <a className="btn" href={`tel:${h.poi.phone}`}>전화</a>}
-          <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{isTour ? "지도" : "카카오맵·리뷰"}</a>
+          <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{jp ? "구글 지도" : isTour ? "지도" : "카카오맵·리뷰"}</a>
           <a className="btn" href={blog?.url ?? blogUrl} target="_blank" rel="noopener noreferrer">블로그 후기</a>
           {info?.homepage && <a className="btn" href={info.homepage} target="_blank" rel="noopener noreferrer">홈페이지</a>}
         </div>

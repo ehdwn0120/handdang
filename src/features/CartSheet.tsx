@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Mark } from "../data/db";
 import { keyOf, useCart, type Pick } from "../lib/cart";
 import { objJosa } from "../lib/josa";
-import type { PoiHit } from "../lib/poi";
+import { areaOf, type PoiHit } from "../lib/poi";
 import { back, go } from "../lib/router";
 import { photoFor } from "../lib/tour";
 import { ask } from "../lib/Dialog";
@@ -70,8 +70,8 @@ export function Thumb({ hit: h, img: own, kind }: { hit: PoiHit; img?: string; k
   useEffect(() => {
     if (own) return;
     let live = true;
-    void photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((ph) => live && ph && setImg(ph.uri));
+    void photoFor(h.name, areaOf(h)).then((ph) => live && ph && setImg(ph.uri));
     return () => { live = false; };
-  }, [own, h.name, h.poi.address]);
+  }, [own, h]);
   return <span className="cart-img" style={img ? { backgroundImage: `url(${img})` } : undefined} aria-hidden="true">{!img && <KindIcon kind={kind} size={22} />}</span>;
 }

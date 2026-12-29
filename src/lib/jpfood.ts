@@ -41,7 +41,13 @@ const food = (pref: string) => keep(pref.slice(3), (j: { x: number; y: number; r
 }));
 /** 명소: 한글 이름과 다르게 부르는 이름들 [이름, "별명 별명", 일본어, 현, 경도, 위도, 종류] */
 const spots = () => keep("spots", (j: [string, string, string, string, number, number, string][]) => j.map(([ko, also, ja, p, lng, lat, kind]) => (
-  { name: ja, ko, keys: [ko, ...also.split(",").filter(Boolean), ja].map(soundKey), lng, lat, kind, pop: 9, id: `JP-${p}:${ko}` })));
+  { name: ja.replace(/(?<=[぀-ヿ一-鿿]) [一-鿿]+$/, ""), ko, keys: [ko, ...also.split(",").filter(Boolean), ja].map(soundKey), lng, lat, kind, pop: 9, id: `JP-${p}:${ko}` })));
+
+/** 이 현의 명소 (많이 가는 곳부터). 공항과 역은 놀러 가는 곳이 아니라 뺌 */
+export const spotsIn = async (pref: string): Promise<PoiHit[]> => (await spots()).filter((r) => r.id.startsWith(pref) && !/공항|역/.test(r.kind)).map((r) => ({
+  name: r.ko, lat: r.lat, lng: r.lng, country: "JP", caption: `${r.name} · ${r.kind}`,
+  poi: { source: "jp", id: r.id, address: `${r.name}, ${getRegion(pref)!.name}`, category: r.kind, phone: "", url: "" },
+}));
 
 /** 가게 이름이 아니라 종류라서, 이름에 없어도 되는 말 */
 const PLAIN = /^(라멘|라면|스시|초밥|우동|소바|식당|맛집|카페|커피|이자카야|야키니쿠|본점|지점|점|일본|가게)$/;

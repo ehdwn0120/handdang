@@ -2,12 +2,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, cityOf, getRegion, isWhole, partsOf, pathOf, shortSido, type Region, sidos } from "../geo/regions";
+import { callPref } from "../geo/japan";
 import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { myId } from "../lib/marks";
-import { hasKakao, nick, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
+import { areaOf, hasKakao, mapLink, nick, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft, usePrefs } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
@@ -99,15 +100,8 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const pop = useRoute().pop;
   const picking = pop === "area" || !!pop?.startsWith("area:"); // 제목 아래 지역 이름 → 지역 바꾸기
 
-  const isCountry = code === "KR" || code === "JP"; // 나라 전체면 시도부터 고르기
-  // 아직 담거나 계획을 만든 적이 없는 사람이 지역을 처음 고르면 한 번
-  useEffect(() => {
-    if (isCountry || pop || localStorage.getItem("handdang-pick-tip")) return;
-    localStorage.setItem("handdang-pick-tip", "1");
-    const me = usePrefs.getState().author;
-    if (!picks.some((p) => p.by === myId()) && !trips.some((t) => t.status === "draft" && t.author === me)) go({ pop: "pick-tip" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCountry]);
+  const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
+  usePickTip(isCountry, trips);
   const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
   const radius = r ? reach(r) : 0;
   // 시 전체는 구마다 찾아 섞음 (한 원으로는 넓은 시의 가장자리가 빠지고, 한 구에 몰림)
@@ -343,6 +337,18 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   );
 }
 
+/** 아직 담거나 계획을 만든 적이 없는 사람이 지역을 처음 고르면 한 번 */
+export function usePickTip(skip: boolean, trips: TripFull[]) {
+  const pop = useRoute().pop;
+  useEffect(() => {
+    if (skip || pop || localStorage.getItem("handdang-pick-tip")) return;
+    localStorage.setItem("handdang-pick-tip", "1");
+    const me = usePrefs.getState().author;
+    if (!useCart.getState().picks.some((p) => p.by === myId()) && !trips.some((t) => t.status === "draft" && t.author === me)) go({ pop: "pick-tip" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skip]);
+}
+
 /** 기록의 분류 이름 → 자연스러운 말. 숙소는 '자주 가는 곳'에서 뺌 */
 function kindOf(category: string): string | null {
   const k = category.split(" > ").at(-1)?.trim();
@@ -381,6 +387,7 @@ function nearName(c: string, from: string) {
 /** 담은 곳 묶음 이름: 경기 수원 권선구 / 예산군 광시면 */
 export function placeName(c: string) {
   const r = getRegion(c);
+  if (c.startsWith("JP")) return callPref(c);
   return r?.level === 3 && r.parent && !c.startsWith("KR-50") ? `${shortSgg(getRegion(r.parent)?.name ?? "")} ${r.name}` : placeLabel(c);
 }
 
@@ -443,7 +450,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   );
 }
 
-function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
+export function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
   // 사진 없는 카카오 가게: 다음 이미지 검색 사진 (화면에 보일 때만 찾기)
   const [img, setImg] = useState(rec.img ?? "");
@@ -454,12 +461,12 @@ function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind:
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      photoFor(h.name, h.poi.address.split(" ").slice(0, 2).join(" ")).then((ph) => live && ph && setImg(ph.uri));
+      photoFor(h.name, areaOf(h)).then((ph) => live && ph && setImg(ph.uri));
     }, { rootMargin: "200px" });
     io.observe(box.current);
     return () => { live = false; io.disconnect(); };
-  }, [rec.img, h.name, h.poi.address]);
-  const mapUrl = h.poi.url ? h.poi.url.replace(/^http:/, "https:") : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`;
+  }, [rec.img, h]);
+  const mapUrl = mapLink(h);
   return (
     <article ref={box} className={`rec-card${on ? " on" : ""}`}>
       <div className="rec-img" onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
@@ -472,7 +479,7 @@ function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind:
         <b>{h.name}</b>
         {/* 카드마다 같은 말은 빼고 상세에서만 */}
         {rec.why && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
-        <span className="muted">{rec.note ?? [`${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · ")}</span>
+        <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [`${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
       </button>
       <div className="rec-acts">
         {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}

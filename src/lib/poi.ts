@@ -1,6 +1,7 @@
 // 가게·장소 검색
 //  국내: 카카오 로컬 (카카오맵 JS SDK, 도메인을 등록한 JavaScript 키 — 브라우저에 노출되는 용도의 키)
 //  해외: OpenStreetMap Photon (키 불필요). 구글 Places는 키를 받으면 추가
+import { callPref } from "../geo/japan";
 import type { Poi } from "../data/db";
 import { distM } from "./here";
 
@@ -116,6 +117,12 @@ export function bareName(name: string, where = ""): string {
 /** 화면에 부를 짧은 이름: 괄호 설명 뺌 */
 export const nick = (name: string) => name.replace(/\s*[([].*?[)\]]/g, "").trim() || name;
 /** 같은 곳인지 (번호가 같거나, 이름이 같고 1km 안) */
+/** 사진·후기를 찾을 때 앞에 붙이는 지역 이름 */
+export const areaOf = (h: PoiHit) => (h.poi.source === "jp" ? callPref(h.poi.id.slice(0, 5)) : h.poi.address.split(" ").slice(0, 2).join(" "));
+/** 지도 앱 주소. 일본은 카카오맵에 없어서 구글 지도에서 일본어 이름으로 */
+export const mapLink = (h: PoiHit) => (h.poi.url ? h.poi.url.replace(/^http:/, "https:")
+  : h.country === "JP" ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.poi.address)}`
+  : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`);
 export const samePlace = (a: PoiHit, b: PoiHit) => (a.poi.source === b.poi.source && a.poi.id === b.poi.id) || (bareName(a.name, a.poi.address) === bareName(b.name, b.poi.address) && distM(a, b) < 1000);
 const lots = new Map<string, Promise<PoiHit | null>>();
 /** 걸어갈 만한(500m) 주차장 하나: 가게 이름이 붙은 곳 → 공영 → 가장 가까운 곳. 같은 가게는 한 번만 찾음 */

@@ -159,6 +159,24 @@ export async function nearCourses(spots: Rec[]): Promise<Course[]> {
   return out;
 }
 
+/** 일본: 이어서 걸을 만한(3km, 없으면 10km) 명소 서너 곳. 놀이공원은 하루가 다 가서 뺌 */
+export function walkCourses(all: Rec[]): Course[] {
+  const left = new Set(all.filter((x) => x.hit.poi.category !== "놀이공원")), out: Course[] = [];
+  for (const far of [3000, 10_000]) for (const first of [...left]) {
+    if (out.length === 3 || !left.has(first)) continue;
+    const row = [first];
+    while (row.length < 4) {
+      const d = (x: Rec) => distM(row.at(-1)!.hit, x.hit), next = [...left].filter((x) => !row.includes(x) && d(x) <= far).sort((a, b) => d(a) - d(b))[0];
+      if (!next) break;
+      row.push(next);
+    }
+    if (row.length < 3) continue;
+    row.forEach((x) => left.delete(x));
+    out.push({ real: false, recs: row.map((rec) => ({ rec, kind: "spot" })) });
+  }
+  return out;
+}
+
 /** 이 달에 좋은 곳으로 만든 코스를 맨 앞에. 가까이에 많이 찾는 곳(spots)이 있으면 마지막에 들름. 겹치는 코스는 뺌 */
 export async function withSeason(season: Rec[], rest: Course[], spots: Rec[]): Promise<Course[]> {
   const first = (await nearCourses(season))[0], at = first?.recs[0].rec.hit;

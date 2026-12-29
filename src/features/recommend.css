@@ -268,3 +268,9 @@
 .wk-acts .btn:not(.btn-primary) { min-height: 54px; font-size: 15px; }
 .wk-wait { min-height: 330px; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; color: var(--ink-2); font-weight: 600; word-break: keep-all; }
 .wk-wait .btn { color: var(--ink); }
+/* 일본: 명소를 두 줄로, 룰렛 단추 하나는 넓게 */
+.where-go .wide { grid-column: 1 / -1; }
+.rec-two { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.rec-two .rec-card { width: auto; }
+.sido-grid a.btn { color: var(--ink); text-decoration: none; }
+.rec-more { width: 100%; margin-top: 12px; }
