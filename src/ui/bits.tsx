@@ -57,6 +57,7 @@ export const X = (p: IP) => <I {...p}><path d="M18 6 6 18M6 6l12 12" /></I>;
 export const Play = (p: IP) => <I {...p} fill="currentColor" stroke="none"><path d="M8 5.5v13l11-6.5-11-6.5Z" /></I>;
 export const Question = (p: IP) => <I {...p}><path d="M8.2 8.6a3.9 3.9 0 0 1 7.6 1.2c0 2.6-3.8 3.2-3.8 5.7M12 19.2h.01" /></I>;
 export const Search = (p: IP) => <I {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></I>;
+export const Calendar = (p: IP) => <I {...p}><rect x="4" y="5" width="16" height="16" rx="3" /><path d="M4 10h16M8 3v4M16 3v4" /></I>;
 export const Pin = (p: IP) => <I {...p}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></I>;
 const Cup = (p: IP) => <I {...p}><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2.5M13 3v2.5" /></I>;
 const Fork = (p: IP) => <I {...p}><path d="M7 3v18M4 3v4.5a3 3 0 0 0 6 0V3M17 21V3c-2.5 1-3.5 4-3.5 7.5V13H17" /></I>;

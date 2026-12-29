@@ -1,5 +1,5 @@
 import { useModal } from "../../ui/Pane";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, uid } from "../../data/db";
 import type { DraftPhoto } from "../../data/repo";
@@ -10,8 +10,8 @@ import { Plus, X } from "../../ui/bits";
 import "./photos.css";
 
 /** 사진 고르기 → 줄이고 이 기기에 저장 → DraftPhoto 목록을 넘김 */
-export function PhotoPick({ onAdd, label = "사진 넣기" }: { onAdd: (p: DraftPhoto[]) => void; label?: string }) {
-  const ref = useRef<HTMLInputElement>(null);
+export function PhotoPick({ onAdd, label = "사진 넣기", input }: { onAdd: (p: DraftPhoto[]) => void; label?: string; input?: RefObject<HTMLInputElement | null> }) {
+  const own = useRef<HTMLInputElement>(null), ref = input ?? own; // input: 다른 버튼으로도 사진첩을 열 때
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 

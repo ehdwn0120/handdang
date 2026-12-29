@@ -4,6 +4,7 @@ import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, search
 import { locate } from "../../geo/locate";
 import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPhoto, type TripFull } from "../../data/repo";
 import { PhotoPick, PhotoStrip, Lightbox } from "../photos/Photos";
+import PhotoTip from "../photos/PhotoTip";
 import { dayOf } from "../../lib/photo";
 import { fmtRange } from "../../lib/store";
 import { useCart } from "../../lib/cart";
@@ -18,6 +19,8 @@ import { romajiCandidates } from "../../lib/romaji";
 import { Check, PageBar, Layers, Pin, Search, X } from "../../ui/bits";
 import { TeamField } from "../Teams";
 import "./form.css";
+
+const TIP = "handdang-photo-tip"; // 사진 안내를 본 폰
 
 type Props = { editId: string; trips: TripFull[]; hidden: boolean; initialRegion: string | null };
 
@@ -42,6 +45,10 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [noSpot, setNoSpot] = useState(false); // 사진에 위치가 없음 (카톡으로 받은 사진 등)
   const dated = useRef(false); // 날짜를 직접 골랐으면 사진 날짜로 안 바꿈
   const pop = useRoute().pop;
+  const file = useRef<HTMLInputElement>(null);
+  // 아직 다녀온 기록을 남긴 적이 없는 사람이 새 기록을 처음 열면 한 번
+  const tip = !hidden && !pop && !!draft && !draft.id && draft.status !== "draft" && !draft.photos.length && !localStorage.getItem(TIP) && !trips.some((t) => t.status === "confirmed" && t.author === author);
+  useEffect(() => { if (tip) { localStorage.setItem(TIP, "1"); go({ pop: "photo-tip" }); } }, [tip]);
 
   const [citiesReady, setCitiesReady] = useState(false);
   useEffect(() => { preloadKakao(); loadCities().then(() => setCitiesReady(true)); }, []);
@@ -307,9 +314,10 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               onOpen={(i) => go({ pop: `photo:${i}` })}
               onRemove={(id) => { patch({ photos: draft.photos.filter((p) => p.id !== id) }); void dropDraftBlobs([id]); }}
             />
-            <PhotoPick onAdd={addPhotos} label={isPlan ? undefined : draft.photos.length ? "더 넣기" : "사진 먼저 고르기"} />
+            <PhotoPick onAdd={addPhotos} label={isPlan ? undefined : draft.photos.length ? "더 넣기" : "여기에 사진을 넣어 보세요"} input={file} />
           </div>
-          {!isPlan && !draft.id && (!draft.photos.length || (noSpot && !placeCount)) && <p className="hint" style={{ marginTop: 8 }}>{draft.photos.length ? "사진에 찍은 곳이 안 들어 있어요. 아래에서 골라 주세요." : "사진에 들어 있는 날짜와 장소를 채워 줘요"}</p>}
+          {!isPlan && !draft.id && (!draft.photos.length ? <button className="hint ph-why" onClick={() => go({ pop: "photo-tip" })}>사진에 들어 있는 날짜와 장소를 채워 줘요</button>
+            : noSpot && !placeCount && <p className="hint" style={{ marginTop: 8 }}>사진에 찍은 곳이 안 들어 있어요. 아래에서 골라 주세요.</p>)}
           {daysDiffer && photoDays && (
             <div className="ph-hint">
               <button className="btn btn-sm" onClick={() => { patch({ startDate: photoDays[0], endDate: photoDays[1] !== photoDays[0] ? photoDays[1] : null }); setPhotoDays(null); }}>
@@ -478,6 +486,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         </div>
 
         {isPlan && photos}
+        {pop === "photo-tip" && !isPlan && <PhotoTip onPick={() => file.current?.click()} />}
         {pop?.startsWith("photo:") && draft.photos[+pop.slice(6)] && <Lightbox ids={draft.photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
 
         <label className="field" style={{ marginTop: 18 }}>
