@@ -2,6 +2,7 @@
 import { computeVisits, type TripFull } from "../data/repo";
 import { childrenOf, cityOf, getRegion, loadGeo, shapeUrl, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, totalSgg } from "../lib/stats";
+import { prefsOf } from "../lib/play";
 import { fmtDate } from "../lib/store";
 import { outline } from "../ui/RegionShape";
 import { F, H, J, P, paper, rr, toPng, W } from "./Share";
@@ -16,30 +17,33 @@ const fonts = (t: string) => Promise.all([document.fonts.load(J(100), t), docume
 // 이미지는 늘 밝은 색으로 (받는 사람 폰의 어두운 화면과 상관없이)
 const INK = "#2b3a4a", INK2 = "#566573", SEA = "#cfe8f6", STEP = ["#eff4f4", "#a8e6d2", "#7fd9bd", "#4dbf9f", "#1d9a80"];
 
-export async function drawLand(trips: TripFull[], team: string): Promise<Blob> {
-  await fonts(`${team}의 땅한땅0123456789.%`);
-  const visits = computeVisits(trips), got = firstVisits(trips).size;
-  const lands = (await Promise.all(childrenOf("KR").map((s) => loadGeo(shapeUrl(childrenOf(s.code).find((c) => /^KR-\d{5}$/.test(c.code))!.code)!)))).flatMap((g) => g.features);
+export async function drawLand(trips: TripFull[], team: string, jp = false): Promise<Blob> {
+  await fonts(`${team}의 일본 땅한땅0123456789.%`);
+  const visits = computeVisits(trips), got = jp ? prefsOf(trips).size : firstVisits(trips).size;
+  const lands = jp ? (await loadGeo(shapeUrl("JP-13")!)).features : (await Promise.all(childrenOf("KR").map((s) => loadGeo(shapeUrl(childrenOf(s.code).find((c) => /^KR-\d{5}$/.test(c.code))!.code)!)))).flatMap((g) => g.features);
   const cat = await picture("./art/pose/pair.webp");
   const [cv, x] = paper();
   x.fillStyle = SEA; x.fillRect(0, 0, W, H);
   // 지도: 울릉도는 가까이 당겨 그림
-  const S = 169, K = 0.81, at = ([lng, lat]: number[]) => [(lng - (lng > 130.5 ? 0.95 : 0) - 125.05) * K * S + 142, (38.72 - lat) * S + 334];
+  const S = 169, K = 0.81, M = 47, my = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * (180 / Math.PI);
+  // 일본: 오키나와는 가까이 당겨 크게 그림
+  const at = jp ? ([lng, lat]: number[]) => (lat < 30 ? [640 + (lng - 127.95) * M * 2.6, 1180 - (lat - 26.5) * M * 2.9] : [(lng - 128.6) * M + 130, (my(45.7) - my(lat)) * M + 340])
+    : ([lng, lat]: number[]) => [(lng - (lng > 130.5 ? 0.95 : 0) - 125.05) * K * S + 142, (38.72 - lat) * S + 334];
   x.lineJoin = "round";
   const paint = (f: GeoJSON.Feature) => {
     const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
     x.beginPath();
-    for (const poly of g.type === "Polygon" ? [g.coordinates] : g.coordinates) for (const ring of poly) { ring.forEach((p, i) => { const [a, b] = at(p); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); }
+    for (const poly of g.type === "Polygon" ? [g.coordinates] : g.coordinates) if (!jp || poly[0][0][1] > 30 || (poly[0][0][0] > 127 && poly[0][0][1] < 27)) for (const ring of poly) { ring.forEach((p, i) => { const [a, b] = at(p); if (i) x.lineTo(a, b); else x.moveTo(a, b); }); x.closePath(); }
   };
   x.strokeStyle = "#a9cde2"; x.lineWidth = 9; x.save(); x.translate(0, 8); lands.forEach((f) => { paint(f); x.stroke(); }); x.restore();
   x.strokeStyle = "#fff"; x.lineWidth = 9; lands.forEach((f) => { paint(f); x.stroke(); });
   x.lineWidth = 1.6;
-  for (const f of lands) { const n = visits.get(cityOf(f.properties!.code))?.visits ?? 0; paint(f); x.fillStyle = STEP[n > 4 ? 4 : n > 2 ? 3 : n]; x.fill(); x.stroke(); }
+  for (const f of lands) { const n = visits.get(jp ? f.properties!.code : cityOf(f.properties!.code))?.visits ?? 0; paint(f); x.fillStyle = STEP[n > 4 ? 4 : n > 2 ? 3 : n]; x.fill(); x.stroke(); }
   // 글자
-  x.fillStyle = INK; fit(x, `${team}의 땅`, J, 68, W - P * 2); x.fillText(`${team}의 땅`, P, 128);
-  x.fillStyle = "#1d7561"; x.font = J(150); const pct = landPct(got); x.fillText(pct, P - 4, 268);
+  x.fillStyle = INK; const name = `${team}의 ${jp ? "일본 " : ""}땅`; fit(x, name, J, 68, W - P * 2); x.fillText(name, P, 128);
+  x.fillStyle = "#1d7561"; x.font = J(150); const pct = jp ? ((got / 47) * 100).toFixed(1) : landPct(got); x.fillText(pct, P - 4, 268);
   const pw = x.measureText(pct).width; x.font = J(72); x.fillText("%", P + pw + 6, 268);
-  x.fillStyle = INK2; x.font = F(600, 34); x.fillText(`전국 ${totalSgg()}곳 가운데 ${got}곳을 칠했어요`, P, 326);
+  x.fillStyle = INK2; x.font = F(600, 34); x.fillText(`${jp ? "일본 47" : `전국 ${totalSgg()}`}곳 가운데 ${got}곳을 칠했어요`, P, 326);
   x.drawImage(cat, W - 330, H - 366, 270, 270);
   x.textAlign = "right"; x.fillStyle = INK2; x.font = J(38); x.fillText("한땅한땅", W - P, H - 58);
   return toPng(cv);

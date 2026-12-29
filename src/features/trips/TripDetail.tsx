@@ -59,7 +59,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
             style={{ width: "100%", marginTop: 16 }}
             onClick={async () => {
               // 시 전체로 잡은 계획은 안 간 구까지 칠해지지 않게 먼저 물어봄
-              const gus = trip.places.filter((p) => !p.poi).map((p) => p.regionCode), city = gus.map(cityOf).find((c, i, all) => isWhole(c) && all.indexOf(c) !== i);
+              const gus = trip.places.filter((p) => !p.poi).map((p) => p.regionCode), city = gus.map(cityOf).find((c, i, all) => isWhole(c) && c.startsWith("KR") && all.indexOf(c) !== i);
               if (city && !(await ask({ title: `${getRegion(city)!.name}를 모두 칠할까요?`, message: `계획에 넣은 구 ${gus.filter((c) => cityOf(c) === city).length}곳이 칠해져요. 안 간 구가 있으면 빼 주세요.`, ok: "모두 칠하기", no: "안 간 구 빼기" }))) {
                 return go({ edit: trip.id, trip: null }, { replace: true });
               }

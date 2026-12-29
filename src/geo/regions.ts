@@ -1,6 +1,7 @@
 // 지역 코드 체계
 //  국가: ISO alpha-2 (KR, JP)   |  한국: KR-11(시도) / KR-11590(시군구) / KR-1159051000(행정동)
 import type { FeatureCollection } from "geojson";
+import { shortPref, ZONES } from "./japan";
 
 export type Region = {
   code: string;
@@ -37,6 +38,13 @@ function joinGus() {
     w.b = w.b.map((x, i) => (i < 2 ? Math.min : Math.max)(x, r.b[i]));
     w.c = [0, 1].map((i) => w.gus.reduce((s, g) => s + index![g].c[i], 0) / w.gus.length);
     cityOfGu[code] = key;
+  }
+  // 일본 지방도 같은 방법으로: 일본 → 간사이 → 오사카부
+  for (const { code, name, at, prefs } of ZONES) {
+    if (prefs.length < 2) continue;
+    const b = prefs.map((p) => index![p].b);
+    whole[code] = { n: name, p: "JP", l: 1, c: at, gus: prefs, b: [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...b.map((x) => x[i]))) };
+    for (const p of prefs) cityOfGu[p] = code;
   }
 }
 /** 구면 그 구가 든 시, 아니면 그대로 */
@@ -76,7 +84,7 @@ export const mapPath = (code: string) => pathOf(code).flatMap((c) => (cityOfGu[c
 const SIDO = "11 41 28 51 36 30 43 44 27 47 26 31 48 52 12 50".split(" ");
 export const sidos = () => childrenOf("KR").sort((a, b) => SIDO.indexOf(a.code.slice(3)) - SIDO.indexOf(b.code.slice(3)));
 
-export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length) : n; };
+export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return code.startsWith("JP-") ? shortPref(n) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length) : n; };
 
 // 제주만 시군구(제주시·서귀포시) 대신 여행 구역 4개로 들어감: 제주 → 동쪽 → 성산읍 (scripts/build-jeju.mjs)
 const JEJU_ZONES: Record<string, string> = { "KR-50N": "공항·동문시장", "KR-50E": "성산·우도", "KR-50S": "서귀포·중문", "KR-50W": "애월·협재" };
@@ -118,6 +126,7 @@ export function loadGeo(url: string): Promise<FeatureCollection> {
 }
 
 export function levelLabel(code: string): string {
+  if (code.startsWith("JP")) return whole[code] ? "지방" : code === "JP" ? "나라" : "현";
   if (!code.startsWith("KR")) return code.includes("-") ? "광역 지역" : "나라";
   if (code === "KR") return "나라";
   if (JEJU_ZONES[code]) return JEJU_ZONES[code];

@@ -38,6 +38,7 @@ export async function locate(lng: number, lat: number, country: string | null): 
     const url = childLayerUrl(code);
     if (!url) return code;
     const next = hit(await loadGeo(url), lng, lat);
+    if (!next && code === "KR") { const far = hit(await loadGeo(WORLD_URL), lng, lat); return far && far !== "KR" ? locate(lng, lat, far) : code; } // 후쿠오카·쓰시마는 우리나라 가까이
     if (!next) return code;
     code = next;
   }

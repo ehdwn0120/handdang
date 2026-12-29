@@ -190,3 +190,17 @@ img.bust { object-fit: cover !important; object-position: bottom; padding: 12% 6
 .set-note { font-size: 15px; line-height: 1.5; word-break: keep-all; }
 a.set-row { text-decoration: none; }
 .form-more { margin-top: 18px; }
+
+/* 일본 */
+.rs-todo h3 { font-size: 15px; margin: 2px 0 6px; }
+.old-jp h3 { font-size: 15px; margin: 14px 0 8px; }
+.rs-todo > div { display: flex; gap: 8px; margin: 0 -18px 10px; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
+.rs-todo button { flex: none; min-height: 54px; display: grid; align-content: center; justify-items: start; padding: 8px 14px; border: 0; border-radius: 16px; background: var(--well); color: var(--ink); }
+.rs-todo b { font-size: 16px; }
+.rs-todo small { font-size: 13px; color: var(--ink-2); }
+.rs-todo small:empty { display: none; }
+.land-seg { display: flex; margin-bottom: 12px; }
+.land-seg .set-pick { max-width: none; }
+.old-jp-go { position: sticky; bottom: 0; width: 100%; margin-top: 16px; }
+.spin > .set-pick { flex: none; width: 212px; margin: 0 auto 8px; }
+.old-jp-go:disabled { opacity: 1; background: var(--well); color: var(--ink-2); }

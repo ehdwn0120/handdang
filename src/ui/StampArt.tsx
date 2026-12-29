@@ -34,6 +34,7 @@ const ART: Record<string, string> = {
   family: '<circle cx="13" cy="13" r="5" fill="var(--land)" stroke="var(--deep)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="27" cy="13" r="5" fill="var(--land)" stroke="var(--deep)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 33c0-7 4-11 9-11 3 0 5 1 7 3.5 2-2.5 4-3.5 7-3.5 5 0 9 4 9 11z" fill="var(--land)" stroke="var(--deep)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(20 31) scale(0.7)" d="M0 6s-6-3.4-6-7c0-3.5 4.7-4.2 6-1 1.3-3.2 6-2.5 6 1 0 3.6-6 7-6 7z" fill="#ff7a6b"/>',
 };
 
+const SAME: Record<string, string> = { wjland: "land", wjzone: "wcity", wjisle: "isle", wjspa: "spa", wjfood: "food", wz: "all" }; // 일본 도장은 있는 그림을 같이 씀
 export function StampArt({ kind }: { kind: string }) {
-  return <svg viewBox="0 0 40 40" width={40} height={40} aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[kind] ?? ART.land }} />;
+  return <svg viewBox="0 0 40 40" width={40} height={40} aria-hidden="true" dangerouslySetInnerHTML={{ __html: ART[SAME[kind] ?? kind] ?? ART.land }} />;
 }

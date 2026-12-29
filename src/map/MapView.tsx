@@ -10,6 +10,7 @@ import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
+import { shortPref, ZONES } from "../geo/japan";
 import { clayAt, loadClay, tint } from "./clay";
 import "./map.css";
 
@@ -37,7 +38,9 @@ const OFM = "https://tiles.openfreemap.org/planet";
 /* ---------- 국기 ---------- */
 let flagColors: Record<string, string> | null = null;
 /** 멀리 떨어진 섬까지 담으면 본토가 너무 작아지는 나라: 처음 보여 줄 범위 */
-const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6] };
+const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6], JP: [127.2, 26.1, 145.9, 45.6], "JP:규슈": [128.6, 31, 132.1, 34.7] };
+/** 일본 전체에서는 현 대신 지방 경계만 (scripts/build-japan.py) */
+const EDGE = "geo/world/a1/JP-edge.json";
 /** 딸린 섬이 같은 코드를 쓰는 나라(호주)는 맨 앞의 본토만 */
 const mainland = (fs: GeoJSON.Feature[]) => fs.filter((f, i) => fs.findIndex((x) => x.properties!.code === f.properties!.code) === i);
 const flagColorsReady = fetch("flags/colors.json").then((r) => r.json()).then((j) => { flagColors = j; }).catch(() => { flagColors = {}; });
@@ -196,6 +199,7 @@ export default function MapView(p: Props) {
         if (!want.some((w) => w.key === l.key)) {
           for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `fill-${l.key}`, `rim-${l.key}`, `shade-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
           if (m.getSource(`src-${l.key}`)) m.removeSource(`src-${l.key}`);
+          if (l.key === "JP" && m.getSource("edge-JP")) m.removeSource("edge-JP");
         }
       }
       // 새 레이어 추가 (길 레이어 아래로)
@@ -204,10 +208,11 @@ export default function MapView(p: Props) {
         m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
         // 땅 아래에 깔리는 흰 테두리와 그림자 → 도톰한 땅
         const round = { "line-join": "round", "line-cap": "round" } as const;
-        m.addLayer({ id: `shade-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 9, "line-translate": [0, 5] } }, "ofm-water");
-        m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 8 } }, "ofm-water");
+        m.addLayer({ id: `shade-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": l.key === "JP" ? 5 : 9, "line-translate": [0, l.key === "JP" ? 4 : 5] } }, "ofm-water");
+        m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": l.key === "JP" ? 4 : 8 } }, "ofm-water");
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
-        m.addLayer({ id: `line-${l.key}`, type: "line", source: `src-${l.key}`, paint: {} }, "ofm-water");
+        if (l.key === "JP") m.addSource("edge-JP", { type: "geojson", data: { type: "FeatureCollection", features: [] } }), void loadGeo(EDGE).then((d) => m.getSource<maplibregl.GeoJSONSource>("edge-JP")?.setData(d)).catch(() => {});
+        m.addLayer({ id: `line-${l.key}`, type: "line", source: l.key === "JP" ? "edge-JP" : `src-${l.key}`, layout: round, paint: {} }, "ofm-water");
         m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
         m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, layout: { "line-join": "round" }, paint: {} });
       });
@@ -353,7 +358,7 @@ export default function MapView(p: Props) {
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
       // 군까지만 기록했으면 안쪽 동네는 아주 연하게
-      const land = css(!isDeep ? "--map-far" : (isWhole(l.key) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) ? "--v0" : "--map-land");
+      const land = css(!isDeep ? "--map-far" : ((isWhole(l.key) && l.key.startsWith("KR")) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) ? "--v0" : "--map-land");
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
       const flagOp: (string | number)[] = [];
@@ -383,7 +388,7 @@ export default function MapView(p: Props) {
       if (art && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 입체 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
       const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
       m.setPaintProperty(`shade-${l.key}`, "line-color", css("--map-shade"));
-      m.setPaintProperty(`rim-${l.key}`, "line-color", lineC);
+      m.setPaintProperty(`rim-${l.key}`, "line-color", l.key === "JP" ? ["match", ["get", "code"], "JP-47", shade("JP-47") || lineC, lineC] : lineC); // 오키나와는 작아서 테두리까지 칠해야 보임
       for (const k of ["shade", "rim"]) m.setPaintProperty(`${k}-${l.key}`, "line-opacity", thick);
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
       m.setPaintProperty(`fill-${l.key}`, "fill-opacity", opacity);
@@ -415,7 +420,7 @@ export default function MapView(p: Props) {
   }
 
   // ---------- 라벨 (HTML 마커: 우리 글꼴, 오프라인에서도 동작) ----------
-  const labelData = useRef<{ code: string; name: string; at: [number, number] }[]>([]);
+  const labelData = useRef<{ code: string; name: string; at: [number, number]; sub?: string }[]>([]);
   function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
     const deep = datas[datas.length - 1];
     const unit = unitOf(want[want.length - 1].key), spots = new Map<string, [number, number][]>(), name = new Map<string, string>();
@@ -428,6 +433,7 @@ export default function MapView(p: Props) {
       code, name: isWhole(code) ? getRegion(code)!.name : cityOf(code) !== code ? guName(code) : name.get(code)!,
       at: [0, 1].map((i) => at.reduce((s, a) => s + a[i], 0) / at.length) as [number, number], // 구로 나뉜 시는 구들의 가운데
     }));
+    if (want[want.length - 1].key === "JP") labelData.current = ZONES.map((z) => ({ code: z.code, name: z.city, at: z.at, sub: z.name === z.city ? undefined : z.name }));
     refreshLabels();
   }
   function refreshLabels() {
@@ -452,7 +458,8 @@ export default function MapView(p: Props) {
         div.innerHTML = `<span class="mb-flag" style="background-image:url(flags/${d.code}.png)"><b>${v}</b></span>`;
       } else {
         div.className = `map-label${sel.has(d.code) ? " selected" : ""}`;
-        div.textContent = /^KR-\d{2}$/.test(d.code) ? shortSido(d.name) : d.name; // 긴 이름이 작은 땅을 가리지 않게
+        div.textContent = /^KR-\d{2}$/.test(d.code) ? shortSido(d.name) : d.code.startsWith("JP-") ? shortPref(d.name) : d.name; // 긴 이름이 작은 땅을 가리지 않게
+        if (d.sub) div.append(Object.assign(document.createElement("small"), { textContent: d.sub }));
       }
       return new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(d.at).addTo(m);
     });

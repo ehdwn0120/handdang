@@ -4,7 +4,7 @@ import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { abroadOf, firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
-import { daysLeft, monthQuest, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
+import { daysLeft, isJapan, monthQuest, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
 import "./game.css";
 
@@ -25,21 +25,23 @@ export function LandGauge({ trips }: { trips: TripFull[] }) {
 }
 
 /** 해외·세계를 볼 때: 그 나라 이름과 다녀온 곳 */
-export function AbroadGauge({ region, visits }: { region: string | null; visits: Map<string, Visit> }) {
+export function AbroadGauge({ region, visits, trips }: { region: string | null; visits: Map<string, Visit>; trips: TripFull[] }) {
   const code = region && pathOf(region)[0];
   const subs = useMemo(() => (code ? childrenOf(code) : []), [code]);
   const n = code ? visits.get(code)?.visits ?? 0 : abroadOf(visits).length;
   const got = subs.filter((r) => visits.has(r.code)).length;
-  const bar = got > 0 && subs.length > 1;
+  const jp = code === "JP", bar = (got > 0 || jp) && subs.length > 1;
+  const title = useMemo(() => { if (!jp) return; const q = quests(trips); return titles(q.best, q.done).filter((t) => t.id.startsWith("jp") && t.got >= t.need).at(-1); }, [jp, trips]);
+  const Box = jp && n ? "button" : "div";
   return (
-    <div className="hud card">
+    <Box className="hud card" {...(jp && n ? { onClick: () => go({ tab: "land" }), "aria-label": `일본 ${subs.length}곳 중 ${got}곳. 자세히 보기` } : {})}>
       {code ? <span className="hud-flag" style={{ backgroundImage: `url(flags/${code}.png)` }} /> : <img src="./art/nyangf.webp" alt="" width={48} height={48} />}
       <span className="hud-main">
-        <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b></span>
-        {bar ? <span className="hud-row"><span className="gauge"><i style={{ width: `max(14px, ${(got / subs.length) * 100}%)` }} /></span><small>{got} / {subs.length}곳</small></span>
+        <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b>{title && <em className="hud-title">{title.name}</em>}</span>
+        {bar ? <span className="hud-row"><span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${(got / subs.length) * 100}%)` }} /></span><small>{got} / {subs.length}곳</small></span>
           : <small>{n ? (code ? `${n}번 다녀왔어요` : `해외 ${n}개 나라 다녀왔어요`) : code ? "아직 안 가 봤어요" : "해외는 아직이에요"}</small>}
       </span>
-    </div>
+    </Box>
   );
 }
 
@@ -54,10 +56,10 @@ export const Flags = ({ list }: { list: { code: string; n: number }[] }) => list
 });
 
 /** 조금만 더 하면 되는 퀘스트 하나. 누르면 전부 보기 */
-export function Goal({ trips }: { trips: TripFull[] }) {
+export function Goal({ trips, japan }: { trips: TripFull[]; japan?: boolean }) {
   const adj = useAdj();
   // 이번 주, 이달 퀘스트를 깰 때까지는 그것부터
-  const q = useMemo(() => { const w = weekQuest(trips), m = monthQuest(trips, today().slice(0, 7)); return w.got < w.need ? w : m.got < m.need ? m : quests(trips).open[0]; }, [trips, adj]);
+  const q = useMemo(() => { const open = quests(trips).open, jp = japan && open.find(isJapan); if (jp) return jp; const w = weekQuest(trips), m = monthQuest(trips, today().slice(0, 7)); return w.got < w.need ? w : m.got < m.need ? m : open.find((x) => !isJapan(x)); }, [trips, adj, japan]);
   const month = q && "month" in q ? q.month : 0;
   const left = q ? q.need - q.got : 0;
   return (

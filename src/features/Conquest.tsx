@@ -4,7 +4,7 @@ import type { TripFull } from "../data/repo";
 import { childrenOf, shortSido } from "../geo/regions";
 import { allSgg, firstVisits, landPct, sggName, totalSgg } from "../lib/stats";
 import { go, useRoute } from "../lib/router";
-import { chainOf, daysLeft, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest, type Quest } from "../lib/play";
+import { chainOf, daysLeft, isJapan, keyRegion, monthQuest, kindOf, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest, type Quest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
 import { useMe } from "../sync/sync";
 import { drawCert, drawLand } from "./brag";
@@ -14,10 +14,17 @@ import { CATS, GIFTS, catNow, catSrc } from "../lib/cats";
 import { Chevron } from "../ui/bits";
 import { StampArt } from "../ui/StampArt";
 import { Flags } from "./Hud";
+import Japan, { LandSeg } from "./Japan";
 import { GIFT_OPEN } from "./Nudge";
 import "./extras.css";
 
-export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; stats: { sido: number; trips: number }; abroad: { code: string; n: number }[] }) {
+type Props = { trips: TripFull[]; stats: { sido: number; trips: number }; abroad: { code: string; n: number }[] };
+export default function Conquest(p: Props) {
+  const jp = useRoute().region?.startsWith("JP") && p.abroad.some((a) => a.code === "JP");
+  return jp ? <Japan trips={p.trips} /> : <Korea {...p} />;
+}
+
+function Korea({ trips, stats, abroad }: Props) {
   const { got, rows } = useMemo(() => {
     const fv = firstVisits(trips);
     const sets = allSgg();
@@ -37,7 +44,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
   const share = useShare();
   const pop = useRoute().pop;
   const { title, setTitle, cat: picked } = usePrefs(), cat = catNow(picked);
-  const open = q.open.slice(0, 3), poses = posesFor(open), brief = posesFor([wq, mq, ...open.slice(0, 1)]);
+  const open = q.open.filter((x) => !isJapan(x)).slice(0, 3), poses = posesFor(open), brief = posesFor([wq, mq, ...open.slice(0, 1)]);
   const ts = titles(q.best, q.done), mine = ts.filter((t) => t.got >= t.need), rest = ts.filter((t) => t.got < t.need), now = titleNow(ts, title);
   const gifts = GIFTS.filter((g) => q.best.length >= g[0]).length;
   const step = rest.find((t) => /^n\d/.test(t.id));
@@ -46,6 +53,7 @@ export default function Conquest({ trips, stats, abroad }: { trips: TripFull[]; 
     <main className="page under-tabs" aria-label="우리 땅">
       <div className="page-inner">
         <div className="page-bar"><h1 className="page-title" style={{ paddingLeft: 8 }}>우리 땅</h1></div>
+        {abroad.some((a) => a.code === "JP") && <LandSeg now="KR" />}
         <section className="card conq-hero">
           <p className="muted">전국 시군구 {total}곳 중 {got}곳</p>
           <p className="conq-big"><b>{landPct(got)}</b>%</p>

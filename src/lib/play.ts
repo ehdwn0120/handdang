@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { OLD_TAG, type TripFull } from "../data/repo";
 import { getRegion, shortSido } from "../geo/regions";
+import { ZONES } from "../geo/japan";
 import { adjOf, loadAdj } from "./cart";
 import { distM } from "./here";
 import { allSgg, firstVisits, sggKey } from "./stats";
@@ -85,6 +86,7 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
   steps("again", Math.max(0, ...again.values()), [3, 5, 10], (n) => `단골 땅 만들기 (같은 곳 ${n}번)`, "번");
   steps("season", new Set(real.filter((t) => t.startDate).map((t) => Math.floor((Number(t.startDate!.slice(5, 7)) % 12) / 3))).size, [4], () => "봄·여름·가을·겨울 여행 모으기", "계절");
   more(real, steps);
+  japan(real, steps);
   steps("mon", [...new Set(real.map((t) => t.startDate?.slice(0, 7)).filter((m) => !!m))].filter((m) => { const q = monthQuest(real, m!, fv); return q.got >= q.need; }).length, [1, 3, 6, 12], (n) => `이달의 퀘스트 ${n}번`, "번");
   steps("week", Array.from({ length: Math.max(0, weekNo() + 1) }, (_, i) => weekQuest(trips, i)).filter((q) => q.got >= q.need).length, [1, 5, 15, 30], (n) => `주간 퀘스트 ${n}번 깨기`, "번");
   // 해마다 새로 시작하는 퀘스트
@@ -108,7 +110,9 @@ export function quests(trips: TripFull[]): { open: Quest[]; done: Quest[]; best:
 }
 
 /** 퀘스트 종류: 도장 그림과 고양이 동작을 고를 때 */
-export const kindOf = (q: Quest) => q.id.split("-")[0].replace(/^y\d+$/, "year").replace(/^mon(?=[a-z])(?!th$)/, "");
+export const kindOf = (q: Quest) => q.id.split("-")[0].replace(/^y\d+$/, "year").replace(/^mon(?=[a-z])(?!th$)/, "").replace(/^wz\d$/, "wz");
+/** 일본에서만 깨는 퀘스트 */
+export const isJapan = (q: Quest) => /^w[jz]/.test(q.id);
 const stampKey = (q: Quest) => (q.id.startsWith("all-") ? q.id : q.id.split("-")[0]);
 
 // 장소를 검색해서 고른 기록의 분류 이름으로 셈 (카카오는 끝의 두 단계만 남아 있어서 음식 이름을 직접 봄)
@@ -224,6 +228,22 @@ function more(real: TripFull[], steps: Steps) {
   steps("family", new Set(real.map((t) => t.author).filter(Boolean)).size, [2], () => "둘이 같이 기록하기", "명");
 }
 
+/** 다녀온 일본 현 */
+export const prefsOf = (trips: TripFull[]) => new Set(trips.filter((t) => t.status === "confirmed").flatMap((t) => t.places.flatMap((p) => p.regionPath.filter((c) => c.startsWith("JP-")))));
+/** 일본. 한 번도 안 간 팀에는 나오지 않음 */
+function japan(real: TripFull[], steps: Steps) {
+  const got = prefsOf(real), jp = real.flatMap((t) => t.places).filter((p) => p.regionPath[0] === "JP");
+  if (!jp.length) return;
+  const zone = (z: (typeof ZONES)[number]) => z.prefs.filter((c) => got.has(c)).length, has = (n: string) => zone(ZONES.find((z) => z.name === n)!) > 0;
+  steps("wjland", got.size, [3, 5, 10, 20, 47], (n) => `일본 현 ${n}곳 칠하기`);
+  steps("wjzone", ZONES.filter(zone).length, [3, 6, 9], (n) => `일본 지방 ${n}곳 밟기`);
+  steps("wjisle", [has("홋카이도"), has("시코쿠"), has("규슈"), ["도호쿠", "간토", "주부", "간사이", "주고쿠"].some(has)].filter(Boolean).length, [4], () => "일본 큰 섬 넷 다 밟기");
+  const kinds = new Map(jp.map((p) => [p.name.replace(/\s/g, ""), spotKind(p)])), n = (k: string) => [...kinds.values()].filter((x) => x === k).length;
+  steps("wjspa", n("spa"), [1, 3], (n) => (n === 1 ? "일본에서 온천 하기" : `일본 온천 ${n}곳`));
+  steps("wjfood", n("food"), [3, 10, 30], (n) => `일본 맛집 ${n}곳`);
+  ZONES.forEach((z, i) => { const all = z.prefs.length; if (all > 1 && zone(z)) steps(`wz${i}`, zone(z), [3, all], (n) => (n === all ? `${z.name} 완전 정복` : `${z.name} ${n}곳 칠하기`)); });
+}
+
 export type Title = { id: string; name: string; hint: string; got: number; need: number };
 /** 칭호: 앞의 일곱은 도장 개수, 뒤는 분야별 */
 export function titles(best: Quest[], done: Quest[]): Title[] {
@@ -241,6 +261,9 @@ export function titles(best: Quest[], done: Quest[]): Title[] {
     { id: "all", name: "땅부자", hint: "시·도 완전 정복 3곳", got: Math.min(3, best.filter((q) => q.id.startsWith("all-")).length), need: 3 },
     { id: "winter", name: "추위를 잊은 냥", hint: "한겨울 여행 5번", got: by("winter", 5), need: 1 },
     { id: "photo", name: "남는 건 사진뿐", hint: "사진 100장", got: by("photo", 100), need: 1 },
+    { id: "jp3", name: "초밥 냄새 맡은 냥", hint: "일본 현 3곳", got: by("wjland", 3), need: 1 },
+    { id: "jpspa", name: "온천에 녹은 냥", hint: "일본에서 온천 하기", got: by("wjspa", 1), need: 1 },
+    { id: "jp6", name: "신칸센 단골", hint: "일본 지방 6곳", got: by("wjzone", 6), need: 1 },
   ];
 }
 /** 달고 있는 칭호: 고른 것, 없으면 도장 개수로 가장 높이 오른 것 */
@@ -252,6 +275,7 @@ export function titleNow(list: Title[], picked: string | null): Title | undefine
 const POSE: Record<string, string> = {
   sea: "n-jump", chain: "pair", isle: "n-belly", land: "../nyang", sido: "hike", trip: "hike", again: "boxed", season: "party", year: "pair", all: "party",
   wland: "plane", wcity: "hike", wtrip: "plane", wmany: "tumble", wagain: "boxed", wfar: "crash",
+  wjland: "n-jump", wjzone: "bags", wjisle: "swim", wjspa: "spa", wjfood: "eat", wz: "run",
   food: "n-pounce", cafe: "c-roll", market: "tumble", spa: "c-sleep", mount: "hike", museum: "c-sit",
   day: "n-walk", stay: "c-sleep", winter: "boxed", month: "c-stretch", newyear: "party", photo: "photo", story: "n-sit", family: "pair", mon: "party",
   weekfirst: "hike", weektalk: "n-sit", weekold: "photo", weekplan: "plane", weekpaw: "n-walk",

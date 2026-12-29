@@ -97,7 +97,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const pop = useRoute().pop;
   const picking = pop === "area" || !!pop?.startsWith("area:"); // 제목 아래 지역 이름 → 지역 바꾸기
 
-  const isCountry = code === "KR"; // 나라 전체면 시도부터 고르기
+  const isCountry = code === "KR" || code === "JP"; // 나라 전체면 시도부터 고르기
   const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
   const radius = r ? reach(r) : 0;
   // 시 전체는 구마다 찾아 섞음 (한 원으로는 넓은 시의 가장자리가 빠지고, 한 구에 몰림)

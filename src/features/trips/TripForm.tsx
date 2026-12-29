@@ -95,7 +95,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     if (editId === "new" || editId === "plan") {
       const d = emptyDraft();
       if (editId === "plan") [d.startDate, d.endDate, d.status] = [...nextWeekend(), "draft"];
-      if (initialRegion && initialRegion !== "KR" && getRegion(initialRegion)) d.regionCodes = isWhole(initialRegion) ? [] : [initialRegion]; // 구로 나뉜 시는 어느 구인지 직접 누름
+      if (initialRegion && initialRegion !== "KR" && initialRegion !== "JP" && getRegion(initialRegion)) d.regionCodes = isWhole(initialRegion) ? [] : [initialRegion]; // 구로 나뉜 시는 어느 구인지 직접 누름
       setDraft(d);
       setTagText("");
     } else {
@@ -269,9 +269,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         <div className="field">
           <span>{city && `${city.name} `}{isPlan ? "어디 가 볼까요?" : "어디 다녀왔어요?"} {placeCount > 0 && `· ${placeCount}곳`}</span>
           {city && (
-            <div className="gu-pick" role="group" aria-label={`${city.name}의 구`}>
+            <div className="gu-pick" role="group" aria-label={`${city.name}의 ${city.code.startsWith("JP") ? "현" : "구"}`}>
               {gus.map((c) => { const on = draft.regionCodes.includes(c); return <button key={c} type="button" aria-pressed={on} onClick={() => toggleRegion(c)}>{on && <Check size={14} />}{guName(c)}</button>; })}
-              <button type="button" aria-pressed={allGus} onClick={() => patch({ regionCodes: allGus ? rest : [...rest, ...gus] })}>{allGus && <Check size={14} />}{city.name.slice(0, -1)} 전체</button>
+              <button type="button" aria-pressed={allGus} onClick={() => patch({ regionCodes: allGus ? rest : [...rest, ...gus] })}>{allGus && <Check size={14} />}{city.name.replace(/시$/, "")} 전체</button>
             </div>
           )}
           {rest.length + draft.pois.length > 0 && (
@@ -394,7 +394,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               ))}
             </div>
           )}
-          <button className="btn" onClick={() => go({ pick: true, region: pickStart(allCodes) })}>
+          <button className="btn" onClick={() => go({ pick: true, region: pickStart(allCodes, initialRegion) })}>
             <Layers size={18} /> 지도에서 여러 곳 선택
           </button>
         </div>
@@ -510,8 +510,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 }
 
 /** 지도 선택을 어디서 시작할지: 이미 고른 곳의 상위, 없으면 한국 */
-function pickStart(codes: string[]): string {
-  if (!codes.length) return "KR";
+function pickStart(codes: string[], at: string | null): string {
+  if (!codes.length) return at?.startsWith("JP") ? "JP" : "KR";
   const p = pathOf(codes[codes.length - 1]);
   return p.length > 1 ? p[p.length - 2] : p[0];
 }

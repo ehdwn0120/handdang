@@ -1,14 +1,16 @@
 // 나비의 룰렛: 오락실 게임기 안의 돌림판. 조건에 맞는 곳에서 여덟 곳을 담아 돌림
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
+import { shortPref, SPIN_JP, zoneOf } from "../geo/japan";
 import { childLayerUrl, childrenOf, cityOf, getRegion, placePath, shortSido } from "../geo/regions";
 import { distM } from "../lib/here";
-import { go } from "../lib/router";
+import { currentRoute, go } from "../lib/router";
 import { firstVisits } from "../lib/stats";
 import { usePrefs } from "../lib/store";
 import { callName } from "../lib/course";
 import { useShape } from "../ui/RegionShape";
 import { PageBar } from "../ui/bits";
+import { Seg } from "../ui/Pane";
 import { CatSay } from "./Hud";
 import "./game.css";
 
@@ -23,10 +25,15 @@ export function deal(pool: string[]): string[] {
   while (one.length && out.length < 6) out.push(...one);
   return out;
 }
-const sidoName = (c: string) => shortSido(getRegion(c.slice(0, 5))?.name ?? "");
+/** 고베 → 효고. 가고시마처럼 현과 도시 이름이 같으면 지방 이름 */
+const jpName = (c: string) => { const [code, city] = c.split("/"), pref = shortPref(getRegion(code)?.name ?? ""); return pref === city ? zoneOf(code)!.name : pref; };
+// 칸 하나 = 지역 코드. 일본은 도시까지 "JP-28/고베"
+const codeOf = (c: string) => c.split("/")[0];
+const sidoName = (c: string) => (c.startsWith("JP") ? jpName(c) : shortSido(getRegion(c.slice(0, 5))?.name ?? ""));
 
 export default function Roulette({ trips }: { trips: TripFull[] }) {
   const home = usePrefs((s) => s.home);
+  const [land, setLand] = useState<"KR" | "JP">(() => (currentRoute().region?.startsWith("JP") ? "JP" : "KR")), jp = land === "JP";
   const [fresh, setFresh] = useState(true);
   const [close, setClose] = useState(false);
   const [state, setState] = useState<"idle" | "spin" | "done">("idle");
@@ -43,10 +50,10 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
       base: home ?? (last ? { lng: last.center[0], lat: last.center[1] } : null),
     };
   }, [trips, home]);
-  const pool = useMemo(() => [...new Set(childrenOf("KR").flatMap((s) => childrenOf(s.code)).filter((r) => childLayerUrl(r.code)).map((r) => cityOf(r.code)))].filter((c) => {
+  const pool = useMemo(() => jp ? SPIN_JP.filter((c) => !(fresh && been.has(codeOf(c)))) : [...new Set(childrenOf("KR").flatMap((s) => childrenOf(s.code)).filter((r) => childLayerUrl(r.code)).map((r) => cityOf(r.code)))].filter((c) => {
     const [lng, lat] = getRegion(c)!.center;
     return !(fresh && been.has(c)) && !(close && base && distM(base, { lng, lat }) > NEAR);
-  }), [fresh, close, been, base]);
+  }), [jp, fresh, close, been, base]);
 
   const [slots, setSlots] = useState(() => deal(pool));
   const [turn, setTurn] = useState(0); // 돌림판이 돌아간 각도
@@ -71,21 +78,22 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
     setHit(on[at]); setState("done");
   };
 
-  const r = hit ? getRegion(hit) : null, shape = useShape(hit);
+  const r = hit ? getRegion(codeOf(hit)) : null, shape = useShape(hit && codeOf(hit));
   return (
     <main className="spin" aria-label="나비 룰렛">
       <PageBar title="나비 룰렛" />
+      <Seg value={land} onPick={(v) => { if (state !== "spin") setLand(v); }} items={[["KR", "한국"], ["JP", "일본"]]} />
       <div className="spin-opts">
         <button aria-pressed={fresh} disabled={state === "spin"} onClick={() => setFresh(!fresh)}>안 가 본 곳만</button>
-        {base && <button aria-pressed={close} disabled={state === "spin"} onClick={() => setClose(!close)}>{home ? "집에서 가까운 곳" : "지난번 간 곳 근처"}</button>}
+        {base && !jp && <button aria-pressed={close} disabled={state === "spin"} onClick={() => setClose(!close)}>{home ? "집에서 가까운 곳" : "지난번 간 곳 근처"}</button>}
       </div>
       <Arcade slots={slots} turn={turn} hit={state === "done" ? hit : null} busy={state === "spin"} off={!pool.length} onSpin={() => void spin()} />
       <div className="spin-foot" aria-live={state === "spin" ? "off" : "polite"}>
         {r ? (
           <div className="spin-hit">
             {shape && <svg viewBox="-12 -12 324 324" aria-hidden="true"><path d={shape} /></svg>}
-            <h2><small>{sidoName(r.code)}</small>{r.name}</h2>
-            <button className="btn btn-primary" onClick={() => go({ region: r.code, pop: null }, { replace: true })}>여기 볼래!</button>
+            <h2><small>{sidoName(hit!)}</small>{hit!.split("/")[1] ?? r.name}</h2>
+            <button className="btn btn-primary" onClick={() => go({ region: r.code, pop: null, rec: !codeOf(hit!).startsWith("JP") }, { replace: true })}>여기 볼래!</button>
           </div>
         ) : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : pool.length ? "어디 갈지는 운에 맡겨 봐." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
       </div>
@@ -115,7 +123,7 @@ function Arcade({ slots, turn, hit, busy, off, onSpin }: { slots: string[]; turn
         <g transform="translate(180 226)">
           <g className={`arc-wheel${busy ? " on" : ""}`} style={{ transform: `rotate(${turn}deg)` }}>
             {Array.from({ length: n }, (_, i) => {
-              const c = slots[i], sido = c && sidoName(c), name = c ? callName(c).replace(`${sido} `, "") : "?";
+              const c = slots[i], sido = c && sidoName(c), name = c ? c.split("/")[1] ?? callName(c).replace(`${sido} `, "") : "?";
               return (
                 <g key={i}>
                   <path d={`M0 0L${polar((i - 0.5) * step, 122)}A122 122 0 0 1 ${polar((i + 0.5) * step, 122)}Z`} fill={c && c === hit ? "#ffb8a6" : FILL[i % 4]} stroke="#2b3a4a" strokeWidth="2.5" />

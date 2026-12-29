@@ -1,4 +1,5 @@
 import type { TripFull, Visit } from "../data/repo";
+import { byFame, cityIn, shortPref, ZONES } from "../geo/japan";
 import { childLayerUrl, getRegion, levelLabel, mapPath, partsOf, regionCaption } from "../geo/regions";
 import { fmtDate } from "../lib/store";
 import { go } from "../lib/router";
@@ -6,6 +7,7 @@ import Sheet, { type Snap } from "../ui/Sheet";
 import TripCard from "./trips/TripCard";
 import { Plus } from "../ui/bits";
 import { conquest } from "../lib/stats";
+import { prefsOf } from "../lib/play";
 import { Bar } from "./Conquest";
 
 type Props = {
@@ -24,6 +26,8 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
   const list = trips.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
   const cap = regionCaption(code);
   const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
+  const zone = code.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null, been = zone ? prefsOf(trips) : null;
+  const todo = zone ? byFame(zone.prefs.filter((c) => !been!.has(c))) : [], got = zone ? zone.prefs.filter((c) => been!.has(c)).length : 0;
   return (
     <Sheet
       label={r.name}
@@ -38,7 +42,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
             <p className="muted rs-cap">{cap ? `${cap} · ` : ""}{levelLabel(code)}</p>
             <h2 className="serif rs-title">{r.name}</h2>
             <p className="muted rs-meta">
-              {visit ? `마지막 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
+              {zone && `현 ${zone.prefs.length}곳 중 ${got}곳 · `}{visit ? `마지막 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
             </p>
           </div>
           {visit ? <span className="stamp rs-stamp">{visit.visits}번 갔어요</span> : null}
@@ -51,6 +55,12 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
           <span style={{ width: 90 }}><Bar got={cq.got} total={cq.total} /></span>
         </button>
       )}
+      {todo.length > 0 && (
+        <section className="rs-todo">
+          <h3>아직 안 가 본 곳</h3>
+          <div>{todo.map((c) => { const pref = getRegion(c)!.name, city = cityIn(c)!; return <button key={c} onClick={() => go({ region: c })}><b>{city}</b><small>{shortPref(pref) === city ? "" : pref}</small></button>; })}</div>
+        </section>
+      )}
       <div className="rs-acts">
         <button className="btn btn-primary" onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
@@ -59,7 +69,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
           <button className="btn" onClick={() => go({ rec: true })}>갈 곳 추천</button>
         )}
       </div>
-      {list.length === 0 ? (
+      {list.length === 0 && zone ? null : list.length === 0 ? (
         <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 14 }}>
           {childLayerUrl(code) ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}
         </p>

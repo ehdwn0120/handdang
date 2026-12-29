@@ -145,7 +145,7 @@ function Main() {
   const gone = !!trips && !!route.trip && !trips.some((t) => t.id === route.trip);
   useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);
   useEffect(() => { if (route.pick && !useDraft.getState().draft) go({ pick: false, edit: null }, { replace: true }); }, [route.pick]);
-  const atHome = !region || region === "KR"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
+  const atHome = !region || region === "KR" || region === "JP"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
   const hud = !picking && (!region || pathOf(region).length === 1); // 지역 안에서는 이름이 아래 시트에 있으니 위 카드를 빼고 지도를 넓게
   const showSheet = route.tab === "map" && !atHome && !picking && !route.trip && !formOpen && !route.rec;
   const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home;
@@ -170,7 +170,7 @@ function Main() {
     if (!trips.length) { fresh.current = true; return; }
     if (fresh.current && pulling) return;
     opened.current = true;
-    if (abroad.length > 0 && !visits.has("KR")) go({ region: null }, { replace: true });
+    if (abroad.length > 0 && !visits.has("KR") && !localStorage.getItem(HERE)?.startsWith("JP")) go({ region: null }, { replace: true });
   }, [trips, pulling, abroad, visits, route.region]);
 
   const tabH = 60;
@@ -228,6 +228,14 @@ function Main() {
     document.addEventListener("visibilitychange", find);
     return () => document.removeEventListener("visibilitychange", find);
   }, [ready]);
+  // 일본에 있으면 일본 지도로 열고, 돌아오면 다시 우리나라로. 그 사이 다른 곳을 눌렀으면 그대로 둠
+  const auto = useRef("KR");
+  useEffect(() => {
+    if (!auto.current || !trips) return;
+    if (location.hash !== `#/r/${auto.current}`) { auto.current = ""; return; }
+    const want = hereCode && (hereCode.startsWith("JP") ? "JP" : "KR");
+    if (want && want !== auto.current) { auto.current = want; go({ region: want }, { replace: true }); }
+  }, [hereCode, trips, route]);
   const lastCode = useMemo(() => {
     const t = all.filter((t) => t.status === "confirmed" && t.places.length).sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""))[0];
     return t?.places[0].regionCode ?? null;
@@ -264,11 +272,11 @@ function Main() {
       {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
       <header className="top">
         {!picking && !hud && <TeamPill />}
-        {hud && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} />)}
+        {hud && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} trips={all} />)}
         <div className="top-row">
           <Breadcrumb code={region} up={hud && !!trips} abroad={abroad.length} onGo={(c) => go({ region: c })} />
           {hud && <TeamPill />}
-          {region === "KR" && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
+          {(region === "KR" || region === "JP") && !picking && <button className="where" onClick={() => go(region === "JP" ? { rec: true, pop: "spin" } : { rec: true })}>어디 갈까?</button>}
         </div>
       </header>
 
@@ -290,7 +298,7 @@ function Main() {
       {/* 아래: 소식이나 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock" ref={dock}>
-          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={all}><Goal trips={all} /></Nudge> : <Goal trips={all} />}
+          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={all}><Goal trips={all} japan={region === "JP"} /></Nudge> : <Goal trips={all} />}
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />쓰기</button>
         </div>
       )}
