@@ -1,7 +1,7 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
-import { areaOf, mapLink, parkingNear, type PoiHit } from "../lib/poi";
+import { areaOf, mapLink, parkingNear, wayLink, type PoiHit } from "../lib/poi";
 import { blogSays, blogTop, photoFor, tour, type BlogHit, type Photo, type Say } from "../lib/tour";
 import { Plus, X } from "../ui/bits";
 import { useModal } from "../ui/Pane";
@@ -188,6 +188,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
 
         <div className="ps-acts">
           {h.poi.phone && <a className="btn" href={`tel:${h.poi.phone}`}>전화</a>}
+          {jp && <a className="btn" href={wayLink(h.name, h)} target="_blank" rel="noopener noreferrer">가는 길</a>}
           <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{jp ? "구글 지도" : isTour ? "지도" : "카카오맵·리뷰"}</a>
           <a className="btn" href={blog?.url ?? blogUrl} target="_blank" rel="noopener noreferrer">블로그 후기</a>
           {info?.homepage && <a className="btn" href={info.homepage} target="_blank" rel="noopener noreferrer">홈페이지</a>}

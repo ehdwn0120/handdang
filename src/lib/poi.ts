@@ -119,9 +119,14 @@ export const nick = (name: string) => name.replace(/\s*[([].*?[)\]]/g, "").trim(
 /** 같은 곳인지 (번호가 같거나, 이름이 같고 1km 안) */
 /** 사진·후기를 찾을 때 앞에 붙이는 지역 이름 */
 export const areaOf = (h: PoiHit) => (h.poi.source === "jp" ? callPref(h.poi.id.slice(0, 5)) : h.poi.address.split(" ").slice(0, 2).join(" "));
+/** 구글 지도에서 찾을 말: 일본은 "일본어 이름, 현", 직접 적은 가게는 이름만 믿을 수 있음, 나머지는 좌표 */
+const forGoogle = (name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) => encodeURIComponent(
+  p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "") ? `${p.lat},${p.lng}` : p.poi?.source === "jp" && p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi?.address ?? ""}`.trim());
+/** 해외: 지금 있는 곳에서 거기까지 (출발지를 비우면 구글이 지금 위치로) */
+export const wayLink = (name: string, p: Parameters<typeof forGoogle>[1]) => `https://www.google.com/maps/dir/?api=1&destination=${forGoogle(name, p)}`;
 /** 지도 앱 주소. 일본은 카카오맵에 없어서 구글 지도에서 일본어 이름으로 */
 export const mapLink = (h: PoiHit) => (h.poi.url ? h.poi.url.replace(/^http:/, "https:")
-  : h.country === "JP" ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.poi.address)}`
+  : h.country === "JP" ? `https://www.google.com/maps/search/?api=1&query=${forGoogle(h.name, h)}`
   : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`);
 export const samePlace = (a: PoiHit, b: PoiHit) => (a.poi.source === b.poi.source && a.poi.id === b.poi.id) || (bareName(a.name, a.poi.address) === bareName(b.name, b.poi.address) && distM(a, b) < 1000);
 const lots = new Map<string, Promise<PoiHit | null>>();
@@ -229,16 +234,14 @@ function osmLabel(key: string, value: string) {
 }
 
 /** 다른 지도 앱에서 열기 */
-export function mapLinks(name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) {
-  const q = encodeURIComponent(p.poi?.source === "jp" ? (p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi.address}`) : p.poi?.address ? `${name} ${p.poi.address}` : name);
+export function mapLinks(name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null; regionCode?: string }) {
   const links: { label: string; href: string }[] = [];
   if (p.poi?.source === "kakao") links.push({ label: "카카오맵", href: p.poi.url });
   links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address && p.poi.source !== "jp" ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
   links.push({
     label: "구글 지도",
-    href: p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "")
-      ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
-      : `https://www.google.com/maps/search/?api=1&query=${q}`,
+    href: `https://www.google.com/maps/search/?api=1&query=${forGoogle(name, p)}`,
   });
+  if (p.regionCode && !p.regionCode.startsWith("KR")) links.unshift({ label: "가는 길", href: wayLink(name, p) });
   return links;
 }

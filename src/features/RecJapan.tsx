@@ -141,7 +141,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
       </div>
       {pop === "pick-tip" && <PickTip />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
-      {open && <PlaceSheet key={keyOf(open.hit)} rec={open} from={at(code)} base="" been={wasHere(open)} on={!!inCart(open)} onToggle={() => toggle(open)} onClose={back} />}
+      {open && <PlaceSheet key={keyOf(open.hit)} rec={{ hit: open.hit }} from={at(code)} base="" been={wasHere(open)} on={!!inCart(open)} onToggle={() => toggle(open)} onClose={back} />}
     </main>
   );
 }
