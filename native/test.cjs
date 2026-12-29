@@ -99,8 +99,7 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   sh("cmd statusbar expand-notifications"); await wait(1500); shot("noti"); sh("cmd statusbar collapse"); await wait(800);
 
   // 알림을 눌러 꺼져 있던 앱을 켬
-  sh(`am force-stop ${P}`); console.log("켜기", sh(`am start -W -n ${A} -a android.intent.action.VIEW -d 'https://ehdwn0120.github.io/handdang/?team=f&open=trip-one'`)); await wait(6000);
-  console.log("켠 뒤", top().trim().slice(0, 200), "pid", sh(`pidof ${P} || true`)); console.log(adb("logcat", "-d", "-b", "crash").slice(-2500)); console.log(adb("logcat", "-d", "-b", "main,system,events").split("\n").filter((l) => l.includes(P) && /Force|Kill|died|am_|wm_|START|crash/i.test(l)).slice(-40).join("\n"));
+  sh(`am force-stop ${P}`); await wait(3000); sh(`am start -W -n ${A} -a android.intent.action.VIEW -d 'https://ehdwn0120.github.io/handdang/?team=f&open=trip-one'`); await wait(6000);
   const p1 = await (await (await _android.devices())[0].webView({ pkg: P }, { timeout: 60000 })).page();
   ok("꺼져 있을 때 누른 알림", await until(() => p1.evaluate(() => performance.getEntriesByType("navigation")[0].name).then((u) => u.includes("open=trip-one")).catch(() => false)), p1.url());
 
@@ -109,7 +108,7 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   ok("켜져 있을 때 누른 알림은 하던 화면에서", await until(() => p1.evaluate(() => window.got === "team=f&open=trip-two").catch(() => false)), p1.url());
 
   // 처음 켠 폰: 위치를 물어봄
-  sh(`pm clear ${P}`); sh(`am start -W -n ${A}`); await wait(5000);
+  sh(`pm clear ${P}`); await wait(3000); /* 지우는 일이 끝나기 전에 켜면 새로 켠 앱까지 꺼짐 */ sh(`am start -W -n ${A}`); await wait(5000);
   const p2 = await (await (await _android.devices())[0].webView({ pkg: P }, { timeout: 60000 })).page();
   await p2.evaluate(() => { navigator.geolocation.getCurrentPosition(() => {}, () => {}); });
   ok("위치 허락 창", await until(() => /permission/i.test(top())), top()); await wait(1000); shot("where");
@@ -129,4 +128,4 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   adb("uninstall", P); console.log(adb("install", "-r", process.argv[3])); await wait(3000); console.log(sh(`am start -W -n ${A}`)); await wait(20000); shot("store");
   ok("스토어용도 켜짐", top().includes(P), top()); ok("스토어용 멈춤 없음", !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
   console.log("끝. 실패", bad); process.exit(bad ? 1 : 0);
-})().catch((e) => { console.log("FAIL", e); shot("error"); console.log(top(), adb("logcat", "-d", "-b", "crash").slice(0, 3000)); process.exit(1); });
+})().catch((e) => { console.log("FAIL", e); shot("error"); console.log(top(), adb("logcat", "-d", "-b", "crash").slice(0, 3000), adb("logcat", "-d", "-b", "system,events").split("\n").filter((l) => l.includes(P) && /Force|Kill|died|am_|wm_|START/.test(l)).slice(-30).join("\n")); process.exit(1); });
