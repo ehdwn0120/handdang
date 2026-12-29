@@ -67,11 +67,11 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
           <Plus size={18} /> 기록 남기기
         </button>
         {/^(KR|JP)[-:]/.test(code) && (
-          <button className="btn" onClick={() => go({ rec: true })}>갈 곳 추천</button>
+          <button className="btn btn-soft" onClick={() => go({ rec: true })}>갈 곳 추천</button>
         )}
       </div>
       {list.length === 0 && zone ? null : list.length === 0 ? (
-        <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 14 }}>
+        <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 15 }}>
           {visit ? "숨긴 팀원의 기록이라 보이지 않아요." : childLayerUrl(code) ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}
         </p>
       ) : (

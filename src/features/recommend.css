@@ -214,7 +214,7 @@
 
 /* 날짜와 조건 한 줄 */
 .when { display: grid; grid-template-columns: 1fr 1fr; background: var(--card); border-radius: 20px; box-shadow: 0 1px 4px rgba(0, 20, 50, .08); overflow: hidden; }
-.when > button { min-width: 0; min-height: 64px; padding: 11px 16px 12px; border: 0; background: none; color: var(--ink); text-align: left; }
+.when > button { min-width: 0; min-height: 64px; padding: 11px 16px 12px; border: 0; background: none; color: var(--ink); text-align: center; }
 .when > button:nth-of-type(odd) { border-right: 1px solid var(--line); }
 .when > button:nth-of-type(-n+2) { border-bottom: 1px solid var(--line); }
 .when > button small { display: block; margin-bottom: 2px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
@@ -227,7 +227,7 @@
 .fit-list, .fit-two { display: grid; gap: 8px; margin-top: 12px; }
 .fit-two { grid-template-columns: 1fr 1fr; }
 .fit-list button, .fit-two button { border: 0; border-radius: 16px; background: var(--fact-soft); color: var(--ink); }
-.fit-list button { min-height: 62px; padding: 11px 18px; text-align: left; }
+.fit-list button { min-height: 62px; padding: 11px 18px; text-align: center; }
 .fit-list b { display: block; font: var(--serif-w) 18px var(--serif); }
 .fit-list small { font-size: 13px; font-weight: 500; color: var(--ink-2); word-break: keep-all; }
 .fit-two button { min-height: 52px; font: var(--serif-w) 18px var(--serif); }
@@ -263,8 +263,7 @@
 .wk li + li::before { content: ""; position: absolute; left: 29px; top: -8px; height: 16px; border-left: 2px dotted var(--fact); }
 .wk-why { text-wrap: pretty; margin-top: 8px; font-size: 13px; color: var(--ink-2); line-height: 1.5; word-break: keep-all; }
 .wk-acts { display: grid; gap: 8px; margin-top: 14px; }
-.wk-acts .btn { min-height: 54px; border-radius: 16px; font-size: 18px; }
-.wk-acts .btn:not(.btn-primary) { min-height: 54px; font-size: 15px; }
+.wk-acts .btn { min-height: 54px; border-radius: 16px; font: var(--serif-w) 16px var(--serif); }
 .wk-wait { min-height: 330px; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; color: var(--ink-2); font-weight: 600; word-break: keep-all; }
 .wk-wait .btn { color: var(--ink); }
 /* 일본: 명소를 두 줄로, 룰렛 단추 하나는 넓게 */

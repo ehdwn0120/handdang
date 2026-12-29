@@ -58,7 +58,7 @@
 .rs-cap { font-size: 13px; }
 .rs-title { font-size: 24px; line-height: 1.2; }
 .rs-meta { font-size: 13px; margin-top: 2px; }
-.rs-stamp { margin-top: 18px; font-size: 15px; }
+.rs-stamp { margin-top: 20px; }
 
 .pickbar {
   position: absolute; left: 10px; right: 10px; bottom: calc(var(--safe-bottom) + 10px); z-index: 26;
