@@ -13,6 +13,7 @@ import { Bar } from "./Conquest";
 type Props = {
   code: string;
   trips: TripFull[];
+  seen: TripFull[]; // 숨긴 사람 글을 뺀 목록
   visit: Visit | undefined;
   snap: Snap;
   onSnap: (s: Snap) => void;
@@ -20,10 +21,10 @@ type Props = {
   bottomOffset: number;
 };
 
-export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight, bottomOffset }: Props) {
+export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, onHeight, bottomOffset }: Props) {
   const r = getRegion(code);
   if (!r) return null;
-  const list = trips.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
+  const list = seen.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
   const cap = regionCaption(code);
   const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   const zone = code.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null, been = zone ? prefsOf(trips) : null;
@@ -71,7 +72,7 @@ export default function RegionSheet({ code, trips, visit, snap, onSnap, onHeight
       </div>
       {list.length === 0 && zone ? null : list.length === 0 ? (
         <p className="muted" style={{ textAlign: "center", padding: "18px 0", fontSize: 14 }}>
-          {childLayerUrl(code) ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}
+          {visit ? "숨긴 팀원의 기록이라 보이지 않아요." : childLayerUrl(code) ? "지도에서 더 작은 지역을 눌러 들어가 볼 수도 있어요." : "다녀왔다면 위 버튼으로 남겨 보세요."}
         </p>
       ) : (
         list.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)

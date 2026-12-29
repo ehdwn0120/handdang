@@ -16,13 +16,13 @@ export class Crash extends Component<{ children: ReactNode }, { err: boolean }> 
         <p>기록은 그대로 있어요. 다시 열어도 같으면 문의해 주세요.</p>
         <button className="btn btn-primary" onClick={() => { location.hash = "#/"; location.reload(); }}>다시 열기</button>
         {mail && <a className="btn" href={mail}>이메일로 문의</a>}
-        {KAKAO && <a className="btn" href={KAKAO} target="_blank" rel="noopener" onClick={copyDiag}>카카오톡으로 문의</a>}
+        {KAKAO && <a className="btn" href={KAKAO} target="_blank" rel="noopener" onClick={() => copyDiag()}>카카오톡으로 문의</a>}
       </main>
     );
   }
 }
 
-/** 카톡에는 내용을 미리 적어 줄 수 없어서 복사해 둠 */
-export function copyDiag() {
-  navigator.clipboard?.writeText(diagText()).then(() => toast("오류 정보를 복사했어요. 채팅에 붙여 넣어 주세요.")).catch(() => {});
+/** 카톡에는 내용을 미리 적어 줄 수 없어서 복사해 둠 (about: 신고할 글 정보) */
+export function copyDiag(about?: string) {
+  navigator.clipboard?.writeText(about ?? diagText()).then(() => toast(`${about ? "글" : "오류"} 정보를 복사했어요. 채팅에 붙여 넣어 주세요.`)).catch(() => {});
 }

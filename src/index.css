@@ -109,6 +109,7 @@ body {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
   font-variant-numeric: tabular-nums;
+  word-break: keep-all; overflow-wrap: break-word; /* 줄은 낱말 사이에서만. 한 줄보다 긴 낱말만 끊음 */
 }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }

@@ -328,7 +328,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               className="input"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="가게·동네·나라 (예: 대방동, 도톤보리, 오사카)"
+              placeholder="가게, 동네, 나라 이름"
               enterKeyHint="search"
             />
           </div>

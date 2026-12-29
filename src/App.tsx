@@ -3,6 +3,7 @@ import MapView from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex, partsOf, pathOf } from "./geo/regions";
 import { back, go, leavePick, useRoute } from "./lib/router";
+import { useSeen } from "./lib/hide";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
 import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal, X } from "./ui/bits";
 import { why } from "./lib/diag";
@@ -30,6 +31,7 @@ import { lastPlace } from "./lib/native";
 import { locate } from "./geo/locate";
 import { AbroadGauge, Goal, LandGauge, Flags } from "./features/Hud";
 import Login from "./features/Login";
+import Terms from "./features/Terms";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
 import { hasSupabase, supabase } from "./sync/supabase";
@@ -48,7 +50,7 @@ export default function App() {
   const uid = session?.user.id;
   // 이 폰에 다른 계정의 기록이 남아 있으면 비운 뒤에 시작 (가족끼리 섞이지 않게)
   useEffect(() => { if (hasSupabase && session === null) markLoggedOut(); }, [session]);
-  const [mine, setMine] = useState<string | null>(null);
+  const [mine, setMine] = useState<string | null>(null), [agreed, setAgreed] = useState(false);
   useEffect(() => {
     if (!uid) return setMine(null);
     let off = false;
@@ -70,6 +72,7 @@ export default function App() {
   }, [uid]);
   if (hasSupabase && session === null) return <Login />;
   if (!ready || session === undefined || (uid && mine !== uid)) return <div className="boot paper"><Seal size={72} /></div>;
+  if (session && !session.user.user_metadata?.terms && !agreed) return <Terms onAgree={() => setAgreed(true)} />;
   return <><Main /><InstallPrompt /></>;
 }
 
@@ -100,6 +103,7 @@ function Main() {
 
   const trips = useAllTrips();
   const all = trips ?? [];
+  const seen = useSeen(all); // 글을 보여 주는 화면은 이것, 색칠과 세기는 all
   const visits = useMemo(() => computeVisits(all), [all]);
   const draft = useDraft((s) => s.draft);
   const toggleRegion = useDraft((s) => s.toggleRegion);
@@ -142,7 +146,7 @@ function Main() {
     wasWeek.current = week;
   }, [week]);
   // '앞으로' 가서 이미 끝난 여러 곳 고르기나 지운 기록에 닿으면 빈 화면 대신 바탕 화면으로
-  const gone = !!trips && !!route.trip && !trips.some((t) => t.id === route.trip);
+  const gone = !!trips && !!route.trip && !seen.some((t) => t.id === route.trip);
   useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);
   useEffect(() => { if (route.pick && !useDraft.getState().draft) go({ pick: false, edit: null }, { replace: true }); }, [route.pick]);
   const atHome = !region || region === "KR" || region === "JP"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
@@ -244,9 +248,9 @@ function Main() {
   // 지금 보는 지역이 더 들어갈 수 없는 단계(동, 해외 나라)면 그 안의 가게 핀
   const pins = useMemo(() => {
     if (!region || childLayerUrl(region)) return [];
-    return all.filter((t) => t.status === "confirmed").flatMap((t) =>
+    return seen.filter((t) => t.status === "confirmed").flatMap((t) =>
       t.places.filter((p) => p.lat != null && p.poi && p.regionPath.includes(region)).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name, tripId: t.id })));
-  }, [all, region]);
+  }, [seen, region]);
 
   const chosen = useMemo(() => (draft ? [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)] : []), [draft]);
 
@@ -291,14 +295,14 @@ function Main() {
         </div>
       )}
 
-      {!author && !empty && route.tab === "map" && !formOpen && !route.trip && (
+      {!author && !empty && atHome && route.tab === "map" && !formOpen && !route.trip && (
         <WhoAmI />
       )}
 
       {/* 아래: 소식이나 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock" ref={dock}>
-          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={all}><Goal trips={all} japan={region === "JP"} /></Nudge> : <Goal trips={all} />}
+          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={seen}><Goal trips={all} japan={region === "JP"} /></Nudge> : <Goal trips={all} />}
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />쓰기</button>
         </div>
       )}
@@ -307,6 +311,7 @@ function Main() {
         <RegionSheet
           code={region!}
           trips={all}
+          seen={seen}
           visit={visits.get(region!)}
           snap={snap}
           onSnap={setSnap}
@@ -318,12 +323,12 @@ function Main() {
       {picking && draft && <PickBar region={region} selected={draft.regionCodes} />}
 
       {route.tab === "land" && <Conquest trips={all} stats={stats} abroad={abroad} />}
-      {route.tab === "timeline" && <Timeline trips={all} />}
+      {route.tab === "timeline" && <Timeline trips={seen} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
-      {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={all} />}
+      {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={seen} />}
       {route.rec && region && !formOpen && <Recommend code={region} trips={all} />}
-      {route.trip && <TripDetail trip={all.find((t) => t.id === route.trip)} all={all} />}
+      {route.trip && <TripDetail trip={seen.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 
       {trips && (route.pop === "old" || route.pop?.startsWith("old:")) && <Old trips={all} />}
@@ -392,7 +397,7 @@ function WhoAmI() {
   const save = () => { if (name.trim()) saveMyName(name).catch((e) => setErr(why(e))); };
   return (
     <form className="who-ask card" role="dialog" aria-label="이름 정하기" onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <p><b>팀원에게 보일 이름을 정해 주세요</b> <span className="muted">기록에 작게 표시돼요</span></p>
+      <p><b>팀원에게 보일 이름을 정해 주세요</b><br /><span className="muted">기록에 작게 표시돼요</span></p>
       <div style={{ display: "flex", gap: 8, width: "100%" }}>
         <input className="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onChange={(e) => setName(e.target.value)} placeholder="예: 아빠, 엄마" />
         <button className="btn btn-sm btn-primary" disabled={!name.trim()}>저장</button>

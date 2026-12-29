@@ -43,13 +43,15 @@
 .rs-acts { display: flex; gap: 8px; margin: 4px 0 10px; }
 .rs-acts .btn { flex: 1; padding: 6px 8px; }
 
-.nudge { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 20px; }
+.nudge { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 20px; }
 .nudge-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
 .nudge-cover { width: 48px; height: 48px; flex: none; align-self: flex-start; border-radius: 12px; overflow: hidden; background: var(--well); }
 .nudge-cover > *, .nudge-cover .ph-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nudge-body { flex: 1; min-width: 0; }
 .nudge-body h4 { margin: 0 0 3px; font: var(--serif-w) 18px/1.3 var(--serif); word-break: keep-all; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .nudge-cap { font-size: 15px; line-height: 1.4; color: var(--ink-2); }
+.nudge-open h4 { padding-right: 32px; } /* 오른쪽 위 ×와 안 겹치게. 아랫줄은 끝까지 씀 */
+@media (max-width: 370px) { .nudge-cap { font-size: 13px; } }
 .nudge-btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .nudge-body .nudge-btns { margin: 16px 0 0 -60px; } /* 그림 아래부터 넓게. 글이 짧아도 그림에 안 닿게 */
 .nudge-btns .btn { flex: 1 1 auto; }
@@ -60,7 +62,7 @@
 .ask-push p { font-size: 15px; color: var(--ink-2); }
 .nudge ~ .fab { align-self: end; } /* 카드가 커도 ? 버튼 아래에 */
 .nudge-no { color: var(--ink-2); }
-.nudge-x { flex: none; margin-right: -6px; width: 44px; height: 44px; color: var(--ink-2); }
+.nudge-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; color: var(--ink-2); }
 .year-title-btn { min-height: 44px; border: 0; background: none; padding: 0; font: inherit; color: inherit; display: flex; align-items: baseline; gap: 8px; }
 .recap-banner { width: 100%; margin-top: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border: 0; background: var(--fact-soft); color: var(--fact); font-weight: 700; font-size: 15px; border-radius: 16px; }
 .dock-stats-btn { border: 0; background: none; padding: 0; color: inherit; text-align: left; }
@@ -204,3 +206,14 @@ a.set-row { text-decoration: none; }
 .old-jp-go { position: sticky; bottom: 0; width: 100%; margin-top: 16px; }
 .spin > .set-pick { flex: none; width: 212px; margin: 0 auto 8px; }
 .old-jp-go:disabled { opacity: 1; background: var(--well); color: var(--ink-2); }
+
+/* 처음 한 번: 이용약관 */
+.terms { position: fixed; inset: 0; background: var(--paper); overflow-y: auto; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; max-width: 480px; margin: 0 auto; padding: calc(var(--safe-top) + 28px) 24px calc(var(--safe-bottom) + 12px); word-break: keep-all; }
+.terms h1 { margin: 12px 0 20px; font-size: 24px; line-height: 1.35; }
+.terms ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.terms li { padding: 16px; border-radius: 16px; background: var(--well); font-size: 16px; line-height: 1.45; }
+.terms footer { display: grid; justify-items: center; }
+.terms footer p { font-size: 13px; }
+.terms footer a { display: inline-block; padding: 12px 6px; color: inherit; }
+.terms footer .btn { width: 100%; min-height: 56px; }
+.terms footer .link-btn { color: var(--ink-2); }

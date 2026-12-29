@@ -43,6 +43,7 @@ export function diagText() {
 }
 
 export const hasDesk = !!(EMAIL || KAKAO); // 고객센터 주소가 있는지
-export const mailHref = () => EMAIL
-  ? `mailto:${EMAIL}?subject=${encodeURIComponent("한땅한땅 문의")}&body=${encodeURIComponent(`어떤 점이 이상했는지 적어 주세요.\n\n\n----- 아래는 문제를 찾는 데 쓰는 정보예요 -----\n${diagText()}`)}`
+/** about: 신고할 글 정보. 없으면 그냥 문의 */
+export const mailHref = (about?: string) => EMAIL
+  ? `mailto:${EMAIL}?subject=${encodeURIComponent(about ? "한땅한땅 신고" : "한땅한땅 문의")}&body=${encodeURIComponent(about ? `어떤 점이 문제인지 적어 주세요.\n\n\n----- 신고한 글 -----\n${about}` : `어떤 점이 이상했는지 적어 주세요.\n\n\n----- 아래는 문제를 찾는 데 쓰는 정보예요 -----\n${diagText()}`)}`
   : null;

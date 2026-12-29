@@ -3,7 +3,12 @@ import { ask, toast } from "../../lib/Dialog";
 import type { TripFull } from "../../data/repo";
 import { useState } from "react";
 import { addPhotos, computeVisits, deleteTrip, markVisited, removePhoto } from "../../data/repo";
-import { useStamps } from "../../lib/store";
+import { useStamps, usePrefs } from "../../lib/store";
+import { hide } from "../../lib/hide";
+import { hasDesk } from "../../lib/diag";
+import type { Mark } from "../../data/db";
+import { Pane, Row } from "../../ui/Pane";
+import { DeskLinks } from "../Help";
 import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
 import { back, go, useRoute } from "../../lib/router";
@@ -17,6 +22,7 @@ import { mapLinks } from "../../lib/poi";
 export default function TripDetail({ trip, all }: { trip: TripFull | undefined; all: TripFull[] }) {
   const pushStamp = useStamps((s) => s.push);
   const pop = useRoute().pop;
+  const me = usePrefs((s) => s.author);
   const [editPhotos, setEditPhotos] = useState(false);
   if (!trip) return null;
   const videos = trip.media.filter((m) => m.kind === "youtube" && m.youtubeId);
@@ -143,7 +149,24 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
             </button>
           ))}
         </div>
+
+        {trip.author && trip.author !== me && (
+          <p className="set-foot muted">{hasDesk && <><button onClick={() => go({ pop: "report" })}>신고하기</button> · </>}<button onClick={() => void hide(trip.author)}>이 사람 글 숨기기</button></p>
+        )}
+        {pop?.startsWith("report") && <Report trip={trip} mark={trip.marks.find((m) => m.id === pop.slice(7))} />}
       </div>
     </article>
+  );
+}
+
+/** 기록이나 댓글 하나 신고 */
+function Report({ trip, mark }: { trip: TripFull; mark?: Mark }) {
+  const who = mark ? mark.author : trip.author;
+  return (
+    <Pane title={mark ? "댓글 신고하기" : "기록 신고하기"}>
+      <p className="muted set-note">한땅연구소가 확인해요. 누가 신고했는지는 팀원에게 알리지 않아요.</p>
+      <DeskLinks className="set-row" about={`${mark ? `댓글: ${mark.body}\n` : ""}기록: ${trip.title}\n쓴 사람: ${who || "이름 없음"}\n번호: ${mark?.id ?? trip.id}`} />
+      {who && <><hr /><Row label="이 사람 글 숨기기" sub="내 폰에서만 안 보여요" onClick={() => void hide(who)} /></>}
+    </Pane>
   );
 }

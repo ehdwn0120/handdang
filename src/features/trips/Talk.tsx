@@ -1,5 +1,7 @@
 // 기록 하나에 가족이 남기는 발도장과 한 줄 댓글
 import { useState } from "react";
+import { go } from "../../lib/router";
+import { hasDesk } from "../../lib/diag";
 import type { TripFull } from "../../data/repo";
 import { ask } from "../../lib/Dialog";
 import { isMine, pawsOf, say, togglePaw, unmark } from "../../lib/marks";
@@ -20,7 +22,8 @@ export default function Talk({ trip }: { trip: TripFull }) {
           {says.map((m) => (
             <li key={m.id}>
               <p><b>{m.author || "팀원"}</b>{m.body}</p>
-              {isMine(m) && <button className="icon-btn" aria-label={`'${m.body}' 지우기`} onClick={async () => { if (await ask({ title: "이 댓글을 지울까요?", ok: "지우기", danger: true })) void unmark(m.id); }}><X size={16} /></button>}
+              {isMine(m) ? <button className="icon-btn" aria-label={`'${m.body}' 지우기`} onClick={async () => { if (await ask({ title: "이 댓글을 지울까요?", ok: "지우기", danger: true })) void unmark(m.id); }}><X size={16} /></button>
+                : hasDesk && <button className="talk-report" aria-label={`'${m.body}' 신고하기`} onClick={() => go({ pop: `report:${m.id}` })}>신고</button>}
             </li>
           ))}
         </ul>

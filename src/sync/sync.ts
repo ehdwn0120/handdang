@@ -572,7 +572,7 @@ export async function clearAll() {
   for (const k of [OWNER, BASE, NOW, TEAMS]) localStorage.removeItem(k);
   sessionStorage.removeItem(DRAFT);
   history.replaceState(history.state, "", "#/r/KR"); // 다음에 들어오면 첫 지도부터
-  usePrefs.setState({ home: null });
+  usePrefs.setState({ home: null, hidden: [] });
   useTeams.setState({ teams: [] });
   setFam(null);
 }

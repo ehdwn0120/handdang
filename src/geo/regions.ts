@@ -154,7 +154,7 @@ export function searchRegions(q: string, limit = 12): Region[] {
 /** "서울특별시 동작구" 같은 상위 포함 짧은 설명 */
 export function regionCaption(code: string): string {
   const p = placePath(code).slice(0, -1).filter((c) => c !== "KR" && !JEJU_ZONES[c]);
-  return p.map((c) => getRegion(c)?.name).filter(Boolean).join(" ");
+  return p.map((c) => getRegion(c)?.name.replace(/시(?=\S+구$)/, "시 ")).filter(Boolean).join(" ");
 }
 
 // ───────── 해외 도시 (한국어 이름) ─────────

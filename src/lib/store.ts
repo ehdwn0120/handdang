@@ -16,6 +16,7 @@ type Prefs = {
   cat: string; // 지도 위에 세운 고양이 그림 (이 폰에만)
   setCat: (c: string) => void;
   setHome: (h: Prefs["home"]) => void;
+  hidden: string[]; // 글을 숨긴 팀원 (이 폰에만). 팀마다 따로라 이름 앞에 팀이 붙음 (lib/hide.ts)
   setNav: (n: Prefs["nav"]) => void;
 };
 
@@ -35,6 +36,7 @@ export const usePrefs = create<Prefs>()(
       cat: "nyang",
       setCat: (cat) => set({ cat }),
       setHome: (home) => set({ home }),
+      hidden: [],
       setNav: (nav) => set({ nav }),
     }),
     { name: "handdang-prefs" },

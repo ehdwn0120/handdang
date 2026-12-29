@@ -27,7 +27,6 @@
 .goal > span { min-width: 0; display: grid; gap: 1px; word-break: keep-all; }
 .goal b { font-size: 18px; line-height: 1.25; }
 .goal small { line-height: 1.35; }
-.goal b, .goal small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 370px) { .goal small { font-size: 13px; } }
 @media (max-width: 340px) { .goal b { font-size: 15px; } }
 .flag-btn { flex: none; min-width: 0; border: 0; padding: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.25; text-align: center; word-break: keep-all; }

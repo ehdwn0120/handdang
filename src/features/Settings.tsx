@@ -14,6 +14,7 @@ import { Pane, Row, Seg } from "../ui/Pane";
 import { DeskLinks } from "./Help";
 import { TeamList } from "./Teams";
 import { TeamFace, TeamPicPane } from "./TeamPic";
+import { unhide, useHidden } from "../lib/hide";
 import { famNow } from "../data/scope";
 import { canPush, usePush } from "../sync/push";
 import { PushPane } from "./PushPane";
@@ -43,7 +44,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const teams = useTeams((s) => s.teams), many = teams.length > 1, pic = teams.find((t) => t.id === famNow())?.pic;
   const [names, setNames] = useState<{ id: string; name: string; owner: boolean }[]>([]);
   useEffect(() => { if (me?.family_id) familyNames().then(setNames); }, [me?.family_id, me?.name]);
-  const push = usePush();
+  const push = usePush(), hidden = useHidden();
   const [name, setName] = useState(author);
   const pop = useRoute().pop;
   const [invite, setInvite] = useState<string | null>(null);
@@ -142,7 +143,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
           {(me?.admin || me?.open_signup) && <Row label="다른 집에 앱 소개하기" onClick={() => go({ pop: "set-share" })} />}
         </section>
 
-        <p className="set-foot muted"><button onClick={() => go({ pop: "set-about" })}>앱 정보</button> · <a href="./privacy.html">개인정보 안내</a></p>
+        <p className="set-foot muted"><button onClick={() => go({ pop: "set-about" })}>앱 정보</button> · <a href="./terms.html">이용약관</a> · <a href="./privacy.html">개인정보 안내</a></p>
 
         {pop === "set-me" && (
           <Pane title="내 이름">
@@ -179,6 +180,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 {n.owner ? <span className="set-v">팀장</span> : me.role === "owner" && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
               </div>
             ))}
+            {hidden.length > 0 && <h3>글을 숨긴 사람</h3>}
+            {hidden.map((n) => <div className="set-row" key={n}><span className="set-l">{n}</span><button className="set-act" onClick={() => { unhide(n); toast(`'${n}' 님 글이 다시 보여요`); }}>다시 보기</button></div>)}
             {(many || me.admin || me.open_signup) && <>{many ? <h3 className="set-line">내 팀</h3> : <hr />}<TeamList onSame={back} /></>}
             {((many && names.length > 1) || me.role === "owner") && <hr />}
             {many && names.length > 1 && <Row label="이 팀에서 나가기" onClick={() => void quit()} />}
