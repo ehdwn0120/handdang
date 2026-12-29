@@ -85,7 +85,7 @@ export const mapPath = (code: string) => pathOf(code).flatMap((c) => (cityOfGu[c
 const SIDO = "11 41 28 51 36 30 43 44 27 47 26 31 48 52 12 50".split(" ");
 export const sidos = () => childrenOf("KR").sort((a, b) => SIDO.indexOf(a.code.slice(3)) - SIDO.indexOf(b.code.slice(3)));
 
-export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return code.startsWith("JP-") ? shortPref(n) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length) : n; };
+export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return code.startsWith("JP-") ? shortPref(n) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length).trim() : n; };
 
 // 제주만 시군구(제주시·서귀포시) 대신 여행 구역 4개로 들어감: 제주 → 동쪽 → 성산읍 (scripts/build-jeju.mjs)
 const JEJU_ZONES: Record<string, string> = { "KR-50N": "공항·동문시장", "KR-50E": "성산·우도", "KR-50S": "서귀포·중문", "KR-50W": "애월·협재" };

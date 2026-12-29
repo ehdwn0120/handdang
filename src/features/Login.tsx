@@ -12,14 +12,17 @@ import "./login.css";
 import "./game.css";
 
 const LAST = "handdang-last-email";
+// 메일을 보러 간 사이 폰이 앱을 닫아도 코드 칸에서 이어 가게, 보낸 때를 코드가 살아 있는 10분 동안 기억 (Supabase의 Email OTP Expiration과 같아야 함)
+const SENT = "handdang-code-sent", LIFE = 600;
+const sentAgo = () => { const s = (Date.now() - Number(localStorage.getItem(SENT) ?? 0)) / 1000; return s >= 0 && s < LIFE ? s : null; };
 
 export default function Login() {
   const [email, setEmail] = useState(() => localStorage.getItem(LAST) ?? "");
-  const [step, setStep] = useState<"start" | "email" | "code" | "password">(KAKAO_LOGIN ? "start" : "email");
+  const [step, setStep] = useState<"start" | "email" | "code" | "password">(() => (sentAgo() != null && localStorage.getItem(LAST) ? "code" : KAKAO_LOGIN ? "start" : "email"));
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(kakaoError() || null);
-  const [wait, setWait] = useState(0); // 다시 보내기까지 남은 초
+  const [wait, setWait] = useState(() => Math.max(0, Math.ceil(60 - (sentAgo() ?? 60)))); // 다시 보내기까지 남은 초
   const codeRef = useRef<HTMLInputElement>(null);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
@@ -39,6 +42,8 @@ export default function Login() {
     try {
       await sendCode(e);
       localStorage.setItem(LAST, e);
+      localStorage.setItem(SENT, String(Date.now()));
+      setCode("");
       setEmail(e);
       setStep("code");
       setWait(60);
@@ -55,11 +60,12 @@ export default function Login() {
   async function verify(c = code) {
     if (c.length < 6) return;
     setBusy(true); setErr(null);
-    try { await (step === "password" ? passwordLogin : verifyCode)(email, c); }
+    try { await (step === "password" ? passwordLogin : verifyCode)(email, c); localStorage.removeItem(SENT); }
     catch (x) { setErr(why(x)); setBusy(false); }
   }
 
   const sheet = usePop("login");
+  useEffect(() => { if (step === "code" && !sheet.on) sheet.open(); }, []); // 코드를 기다리던 중이면 바로 그 칸으로
   const invited = !!localStorage.getItem("handdang-invite"), toApp = canOpenApp(), info = useInviteInfo();
 
   return (
@@ -114,7 +120,7 @@ export default function Login() {
           </form>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); void verify(); }}>
-            <p className="login-sent"><b>{email}</b>으로 보낸 숫자 8자리를 넣어 주세요.<br /><span className="muted">메일이 안 보이면 스팸함도 확인해 주세요.</span></p>
+            <p className="login-sent"><b>{email}</b>으로 보낸 숫자 8자리를 넣어 주세요.<br />코드는 10분 동안 쓸 수 있어요.<br /><span className="muted">메일이 안 보이면 스팸함도 확인해 주세요. 새 코드를 받으면 먼저 온 코드는 못 써요.</span></p>
             <label className="field">
               <span>코드</span>
               <input
@@ -137,9 +143,9 @@ export default function Login() {
               {busy ? "확인 중…" : "들어가기"}
             </button>
             <div className="login-row">
-              <button type="button" className="link-btn" onClick={() => { setStep("email"); setCode(""); setErr(null); }}>이메일 바꾸기</button>
+              <button type="button" className="link-btn" onClick={() => { localStorage.removeItem(SENT); setStep("email"); setCode(""); setErr(null); }}>이메일 바꾸기</button>
               <button type="button" className="link-btn" disabled={wait > 0 || busy} onClick={() => void send()}>
-                {wait > 0 ? `다시 보내기 (${wait}초)` : "코드 다시 보내기"}
+                {wait > 0 ? "1분 뒤 다시 보낼 수 있어요" : "코드 다시 보내기"}
               </button>
             </div>
           </form>

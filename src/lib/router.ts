@@ -1,6 +1,7 @@
 // 해시 라우터: #/r/KR-11590?trip=ID&edit=new&tab=timeline
-// 지역 이동·시트 열기가 모두 history에 쌓여서 휴대폰 뒤로가기로 한 단계씩 돌아감.
+// 시트 열기는 history에 쌓여서 휴대폰 뒤로가기로 하나씩 닫히고, 지도의 지역은 눌렀던 순서와 상관없이 한 단계 위로 감.
 import { useSyncExternalStore } from "react";
+import { mapPath } from "../geo/regions";
 
 export type Route = {
   region: string | null;
@@ -64,22 +65,62 @@ export function currentRoute(): Route {
 }
 
 // 기록 한 칸마다 몇 번째인지(i)와 어디서 왔는지(from)를 적어 둠
-type Mark = { i?: number; from?: string };
+// 지도에서는 몇 단계째인지(d)와 이 지도를 연 단계(b)도: 뒤로 가면 그 단계의 위 지역으로 바꿔 보여 줌
+type Mark = { i?: number; from?: string; d?: number; b?: number };
 const mark = () => (history.state ?? {}) as Mark;
 const here = () => location.hash || "#/";
 const changed = () => window.dispatchEvent(new HashChangeEvent("hashchange"));
 let pickFrom: number | null = null;
 
+const onMap = (r: Route) => r.tab === "map" && !(r.trip || r.rec || r.recap || r.home || r.pop) && (r.pick || !r.edit);
+const chain = (code: string | null) => (code ? mapPath(code) : []); // 세계는 빈 경로라 -1단계
+const depth = (r: Route): Mark => (onMap(r) ? { d: chain(r.region).length - 1, b: chain(r.region).length - 1 } : {});
+let at: { route: Route; m: Mark } | null = null; // 지금 화면. 뒤로 간 뒤에 어디서 왔는지 알려고
+let landing: { next: string; m: Mark } | null = null; // 여러 단계 위로 갈 때 내려설 곳
+const remember = () => { at = { route: currentRoute(), m: mark() }; };
+remember();
+
+window.addEventListener("popstate", () => {
+  const s = mark(), was = at;
+  if (landing) history.replaceState({ ...s, ...landing.m }, "", landing.next);
+  else if (was && s.d != null && was.m.d != null && s.d < was.m.d && s.d >= was.m.b!) {
+    const up = s.d < 0 ? null : chain(was.route.region)[s.d];
+    if (up !== undefined) history.replaceState(s, "", format({ ...currentRoute(), region: up }));
+  }
+  landing = null;
+  remember();
+});
+
+/** 지도에서 다른 지역으로. 쌓인 칸 수를 늘 그 지역의 단계에 맞춤 */
+function move(next: string, region: string | null) {
+  const path = chain(region), t = path.length - 1, now = currentRoute(), m = { ...depth(now), ...mark() }, d = m.d!, b = m.b!;
+  if (t < d && d > b) { // 위로
+    if (leaving) return;
+    const to = Math.max(t, b);
+    landing = { next, m: { d: t, b: Math.min(b, t) } };
+    return step(to - d);
+  }
+  if (t <= d) history.replaceState({ ...m, d: t, b: Math.min(b, t) }, "", next);
+  else {
+    if (mark().d == null) history.replaceState(m, "");
+    for (let k = d + 1; k <= t; k++) history.pushState({ i: (mark().i ?? 0) + 1, from: here(), d: k, b }, "", format({ ...now, region: path[k] }));
+  }
+  remember();
+  changed();
+}
+
 /** 현재 경로를 바탕으로 일부만 바꿔 이동. 위에 뜬 창(pop)은 따로 말하지 않으면 닫힘
  *  방금 있던 화면으로 가는 거면 새로 쌓지 않고 뒤로 감 (뒤로 가기가 같은 자리를 맴돌지 않게) */
 export function go(patch: Partial<Route>, opts: { replace?: boolean } = {}) {
-  const next = format({ ...currentRoute(), pop: null, ...patch });
+  const now = currentRoute(), to = { ...now, pop: null, ...patch }, next = format(to);
   if (next === here()) return;
+  if (!opts.replace && now.region !== to.region && onMap(now) && next === format({ ...now, region: to.region })) return move(next, to.region);
   const m = mark();
   if (next === m.from) return back();
   if (patch.pick) pickFrom = m.i ?? 0;
-  if (opts.replace) history.replaceState(m, "", next);
-  else history.pushState({ i: (m.i ?? 0) + 1, from: here() }, "", next);
+  if (opts.replace) history.replaceState({ i: m.i, from: m.from, ...depth(to) }, "", next);
+  else history.pushState({ i: (m.i ?? 0) + 1, from: here(), ...depth(to) }, "", next);
+  remember();
   changed();
 }
 
