@@ -1,16 +1,16 @@
 // 입체 점토 지도: 색 없는 3D 그림(art/map.py로 만듦)에 다녀온 만큼 색을 입혀 지도 위에 덮음
-export type Clay = { at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray; seams?: ReturnType<typeof seams>; look?: string /* 마지막으로 입힌 색 */ };
+export type Clay = { key: string; at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray; seams?: ReturnType<typeof seams>; edge?: { color: string; canvas: HTMLCanvasElement }; look?: string /* 마지막으로 입힌 색 */ };
 const cache = new Map<string, Promise<Clay | null>>();
 
 /** 이 지역의 점토 지도. 없거나 못 불러오면 null (그러면 평면 지도 그대로) */
 export function loadClay(key: string): Promise<Clay | null> {
   const f = key === "KR" ? "kr" : /^KR-(\d{2})$/.exec(key)?.[1]; // 전국과 시·도 안쪽
   if (!f) return Promise.resolve(null);
-  if (!cache.has(key)) cache.set(key, build(`geo/clay/${f}`).catch(() => { cache.delete(key); return null; }));
+  if (!cache.has(key)) cache.set(key, build(`geo/clay/${f}`, key).catch(() => { cache.delete(key); return null; }));
   return cache.get(key)!;
 }
 
-async function build(path: string): Promise<Clay> {
+async function build(path: string, key: string): Promise<Clay> {
   const pixels = async (url: string) => {
     const img = new Image();
     img.src = url;
@@ -22,7 +22,7 @@ async function build(path: string): Promise<Clay> {
     return { canvas, data: x.getImageData(0, 0, canvas.width, canvas.height) };
   };
   const [meta, art, id] = await Promise.all([fetch(`${path}.json`).then((r) => r.json()), pixels(`${path}.webp`), pixels(`${path}-id.png`)]);
-  return { at: meta.at, codes: meta.codes, far: meta.far, names: meta.names, canvas: art.canvas, art: art.data, ids: id.data.data };
+  return { key, at: meta.at, codes: meta.codes, far: meta.far, names: meta.names, canvas: art.canvas, art: art.data, ids: id.data.data };
 }
 
 // 배포판에서는 #ffffff가 #fff로 줄어들어 있어서 둘 다 읽음

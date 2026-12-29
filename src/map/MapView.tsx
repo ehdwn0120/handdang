@@ -11,7 +11,7 @@ import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
 import { shortPref, ZONES } from "../geo/japan";
-import { clayAt, loadClay, tint } from "./clay";
+import { clayAt, loadClay, tint, type Clay } from "./clay";
 import "./map.css";
 
 type Props = {
@@ -79,6 +79,33 @@ function css(name: string) {
 /** 이 단계에서 한 덩어리로 보일 땅: 시·도 안에서는 구 대신 시, 시 안에서는 구 */
 const unitOf = (layer: string) => (isWhole(layer) ? (c: string) => c : cityOf);
 
+const NEAR = "near"; // 지금 보는 곳 둘레의 시·군·구
+/** 우리나라 시·도나 시·군·구를 볼 때: 둘레에 걸친 시·도들의 시·군·구 경계 (지금 보는 곳은 뺌) */
+async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection | null> {
+  const r = getRegion(region);
+  if (!r || !/^KR-/.test(r.code)) return null;
+  const path = mapPath(r.code), own = new Set(path), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
+  const over = (b: number[]) => b[0] < e + x && b[2] > w - x && b[1] < n + y && b[3] > s - y;
+  const sido = (await loadGeo(childLayerUrl("KR")!)).features.map((f) => f.properties!.code as string).filter((c) => over(getRegion(c)!.bbox) && !(path.length === 2 && own.has(c)));
+  const all = (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
+  const features = all.filter((f) => !own.has(f.properties!.code) && !own.has(cityOf(f.properties!.code)) && over(getRegion(f.properties!.code)?.bbox ?? [0, 0, 0, 0]));
+  return features.length ? { type: "FeatureCollection", features } : null; // 제주는 둘레가 바다
+}
+
+/** 입체 땅 둘레의 테두리와 그림자 */
+function edgeOf(c: Clay, color: string, shade: string) {
+  if (c.edge?.color === color) return c.edge.canvas;
+  const to = Object.assign(document.createElement("canvas"), { width: c.canvas.width, height: c.canvas.height }), x = to.getContext("2d")!, R = c.canvas.width / 150;
+  const one = Object.assign(document.createElement("canvas"), { width: to.width, height: to.height }), y = one.getContext("2d")!;
+  // 그림에 든 옅은 그림자는 빼고 땅만
+  const d = new ImageData(new Uint8ClampedArray(c.art.data), to.width, to.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 235 ? 255 : 0;
+  y.putImageData(d, 0, 0); y.globalCompositeOperation = "source-in"; y.fillStyle = color; y.fillRect(0, 0, to.width, to.height);
+  x.shadowColor = shade; x.shadowBlur = R * 5; x.shadowOffsetY = R * 2; x.drawImage(one, 0, 0); x.shadowColor = "transparent";
+  for (let k = 0; k < 24; k++) x.drawImage(one, Math.cos(k * Math.PI / 12) * R, Math.sin(k * Math.PI / 12) * R);
+  c.edge = { color, canvas: to };
+  return to;
+}
+
 /** 현재 지역까지의 경로에서 보여 줄 경계 레이어 목록 */
 function layersFor(region: string | null): LayerSpec[] {
   const out: LayerSpec[] = [{ key: "world", url: WORLD_URL, depth: 0, hide: null }];
@@ -123,6 +150,7 @@ export default function MapView(p: Props) {
   const ready = useRef<Promise<void> | null>(null);
   const active = useRef<LayerSpec[]>([]);
   const labels = useRef<maplibregl.Marker[]>([]);
+  const near = useRef<GeoJSON.FeatureCollection | null>(null), nearNames = useRef<maplibregl.Marker[]>([]), inner = useRef<GeoJSON.Feature[]>([]);
   const homeMarker = useRef<maplibregl.Marker | null>(null);
   const worldGeo = useRef<Map<string, { geom: GeoJSON.Geometry; at: [number, number] | null }>>(new Map());
   const clay = useRef<Awaited<ReturnType<typeof loadClay>>>(null); // 지금 단계의 입체 지도
@@ -162,6 +190,8 @@ export default function MapView(p: Props) {
       const seen = clay.current && clayAt(clay.current, e.lngLat.lng, e.lngLat.lat);
       if (seen) return props.current.onTap(cityOf(seen), { drillable: !!childLayerUrl(cityOf(seen)), inFocus: true });
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
+      const by = m.getLayer("fill-near") && !m.queryRenderedFeatures(e.point, { layers: [ids.at(-1)!] }).length && m.queryRenderedFeatures(e.point, { layers: ["fill-near"] })[0];
+      if (by) { const c = cityOf(by.properties.code); return props.current.onTap(c, { drillable: !!childLayerUrl(c), inFocus: false }); }
       const hits = m.queryRenderedFeatures(e.point, { layers: ids });
       if (!hits.length) return props.current.onBackground();
       // 가장 깊은 레이어의 지역을 고름
@@ -188,7 +218,7 @@ export default function MapView(p: Props) {
       const m = map.current!;
       const want = layersFor(p.region);
       const deep = want[want.length - 1].key;
-      const [datas, art] = await Promise.all([Promise.all(want.map(async (l) => {
+      const [around, datas, art] = await Promise.all([nearOf(p.region), Promise.all(want.map(async (l) => {
         const g = await loadGeo(l.url);
         return isWhole(l.key) ? { ...g, features: g.features.filter((f) => partsOf(l.key).includes(f.properties!.code)) } : g;
       })), loadClay(deep)]);
@@ -223,9 +253,18 @@ export default function MapView(p: Props) {
         m.moveLayer(`line-${l.key}`, "ofm-water");
       }
       for (const l of want) { m.moveLayer(`plan-${l.key}`); m.moveLayer(`sel-${l.key}`); }
+      for (const id of ["line-near", "fill-near"]) if (m.getLayer(id)) m.removeLayer(id);
+      if (m.getSource(NEAR)) m.removeSource(NEAR);
+      near.current = around;
+      inner.current = datas.at(-1)!.features;
+      if (around) {
+        m.addSource(NEAR, { type: "geojson", data: around });
+        m.addLayer({ id: "fill-near", type: "fill", source: NEAR, paint: {} }, `shade-${deep}`);
+        m.addLayer({ id: "line-near", type: "line", source: NEAR, layout: { "line-join": "round" }, paint: { "line-width": 1.2 } }, `shade-${deep}`);
+      }
       active.current = want;
       clay.current = art;
-      if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
+      for (const id of ["clay", "edge"]) if (m.getLayer(id)) { m.removeLayer(id); m.removeSource(id); }
       worldGeo.current = new Map(mainland(datas[0].features).map((f) => [f.properties!.code as string, {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
       }]));
@@ -271,7 +310,7 @@ export default function MapView(p: Props) {
     const { region, bottomInset, topInset } = props.current;
     const r = getRegion(region);
     const h = m.getContainer().clientHeight;
-    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: 20, right: 20 };
+    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: near.current ? 44 : 20, right: near.current ? 44 : 20 };
     // padding을 카메라에 누적시키지 않도록 매번 0으로 되돌린 뒤 이동
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     if (!r) {
@@ -343,6 +382,8 @@ export default function MapView(p: Props) {
       if (art.look !== look) tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"), mine, unit);
       art.look = look;
       if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
+      if (m.getLayer("edge")) { m.removeLayer("edge"); m.removeSource("edge"); }
+      if (art.key !== "KR") { m.addSource("edge", { type: "canvas", canvas: edgeOf(art, css("--map-edge"), css("--map-edge-shade")), animate: false, coordinates: art.at }); m.addLayer({ id: "edge", type: "raster", source: "edge", paint: { "raster-fade-duration": 0 } }, "ofm-water"); }
       m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
       m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");
     }
@@ -355,6 +396,11 @@ export default function MapView(p: Props) {
       m.addLayer({ id: "far", type: "fill", source: "far", paint: { "fill-color": ["match", ["get", "code"], ...[...col].flat(), css("--map-land")] as unknown as ExpressionSpecification } }, "ofm-water");
     }
 
+    if (near.current && m.getLayer("fill-near")) {
+      const been = near.current.features.map((f) => f.properties!.code as string).filter((c) => visits.has(c) || visits.has(cityOf(c)));
+      m.setPaintProperty("fill-near", "fill-color", been.length ? ["match", ["get", "code"], been, css("--map-far-v"), css("--map-far")] : css("--map-far"));
+      m.setPaintProperty("line-near", "line-color", lineC);
+    }
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
       // 군까지만 기록했으면 안쪽 동네는 아주 연하게
@@ -387,7 +433,9 @@ export default function MapView(p: Props) {
       for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
       if (art && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 입체 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
       const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
-      m.setPaintProperty(`shade-${l.key}`, "line-color", css("--map-shade"));
+      const ring = l.key.startsWith("KR-"); // 우리나라 안에서는 지금 보는 곳에 테두리를 둘러 둘레와 구분
+      m.setPaintProperty(`shade-${l.key}`, "line-color", css(ring ? "--map-edge" : "--map-shade"));
+      if (ring) { m.setPaintProperty(`shade-${l.key}`, "line-width", 11); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, 1.5]); }
       m.setPaintProperty(`rim-${l.key}`, "line-color", l.key === "JP" ? ["match", ["get", "code"], "JP-47", shade("JP-47") || lineC, lineC] : lineC); // 오키나와는 작아서 테두리까지 칠해야 보임
       for (const k of ["shade", "rim"]) m.setPaintProperty(`${k}-${l.key}`, "line-opacity", thick);
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
@@ -465,6 +513,81 @@ export default function MapView(p: Props) {
     });
     placeCat();
     declutter();
+  }
+
+  /** 둘레 이름: 화면에 보이는 부분의 가운데쯤에. 지금 보는 곳과 다른 이름을 안 가리는 자리를 찾고, 좁으면 작은 글씨로 */
+  const named = useRef("");
+  function nameNear() {
+    const m = map.current!, G = 3, art = clay.current, view = [props.current.region, m.getCenter(), m.getZoom(), props.current.bottomInset, props.current.pick].join();
+    if (view === named.current) return; // 지도가 그대로면 다시 찾지 않음
+    named.current = view;
+    nearNames.current.forEach((mk) => mk.remove());
+    nearNames.current = [];
+    if (!near.current) return;
+    const { bottomInset, topInset } = props.current, W = Math.floor(m.getContainer().clientWidth / G), H = Math.floor((m.getContainer().clientHeight - bottomInset) / G), top = Math.ceil(topInset / G);
+    const x = Object.assign(document.createElement("canvas"), { width: W, height: H }).getContext("2d", { willReadFrequently: true })!;
+    const at = (p: GeoJSON.Position) => { const q = m.project(p as [number, number]); return [q.x / G, q.y / G] as const; };
+    const fill = (f: GeoJSON.Feature, color: string) => {
+      x.fillStyle = color; x.beginPath();
+      const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon;
+      for (const poly of g.type === "Polygon" ? [g.coordinates] : g.coordinates) for (const ring of poly) { ring.forEach((p, i) => (i ? x.lineTo(...at(p)) : x.moveTo(...at(p)))); x.closePath(); }
+      x.fill("evenodd");
+    };
+    const codes = [...new Set(near.current.features.map((f) => cityOf(f.properties!.code)))];
+    for (const f of near.current.features) fill(f, `rgb(${codes.indexOf(cityOf(f.properties!.code)) + 1},0,0)`);
+    if (!art) for (const f of inner.current) fill(f, "rgb(255,0,0)");
+    const px = x.getImageData(0, 0, W, H).data, id = new Uint8Array(W * H);
+    for (let i = 0; i < id.length; i++) id[i] = px[i * 4 + 3] <= 250 ? 0 : px[i * 4] > codes.length ? 255 : px[i * 4]; // 경계에서 섞인 색은 지금 보는 곳으로
+    if (art) { // 입체 그림은 둥글게 펴져 있어서 보이는 그대로 뺌
+      const [l, t] = at(art.at[0]), [r, b] = at(art.at[2]);
+      x.clearRect(0, 0, W, H); x.drawImage(art.canvas, l, t, r - l, b - t);
+      const o = x.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < id.length; i++) if (o[i * 4 + 3] > 150) id[i] = 255;
+    }
+    const spots = new Map<number, number[]>();
+    for (let j = top; j < H; j += 2) for (let i = 1; i < W; i += 2) { const c = id[j * W + i]; if (c && c < 255) (spots.get(c) ?? spots.set(c, []).get(c)!).push(j * W + i); }
+    const boxes = labels.current.map((mk) => mk.getElement()).filter((e) => !e.classList.contains("is-hidden")).map((e) => e.getBoundingClientRect()).map((r) => [r.left / G, r.top / G, r.right / G, r.bottom / G]);
+    const done = new Set<string>();
+    // 구가 너무 작아 이름을 하나도 못 쓴 광역시는 통째로 한 번 ("대전")
+    const cities = () => {
+      const by = new Map<string, { ids: number[]; list: number[]; city: string }>();
+      for (const [c, list] of spots) {
+        const city = codes[c - 1].slice(0, 5);
+        if (!/구$/.test(getRegion(codes[c - 1])!.name) || done.has(city) || props.current.region?.startsWith(city)) continue;
+        const o = by.get(city) ?? by.set(city, { ids: [], list: [], city }).get(city)!;
+        o.ids.push(c); o.list.push(...list);
+      }
+      return [...by.values()];
+    };
+    const jobs = [...spots].sort((a, z) => z[1].length - a[1].length).map(([c, list]) => ({ ids: [c], list, city: "" }));
+    for (let q = 0, all: { ids: number[]; list: number[]; city: string }[] = jobs, more = true; ; q++) {
+      if (q === all.length) { if (!more) break; more = false; all = [...all, ...cities()]; if (q === all.length) break; }
+      const { ids, list, city } = all[q], c = ids[0];
+      if (list.length < 14) continue;
+      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : r.name;
+      const cx = list.reduce((s, p) => s + (p % W), 0) / list.length, cy = list.reduce((s, p) => s + Math.floor(p / W), 0) / list.length;
+      let best: { s: number; i: number; j: number; w: number; h: number; big: boolean } | null = null;
+      for (const big of [true, false]) {
+        const w = (text.length * (big ? 12.5 : 10.5)) / G / 2, h = (big ? 16 : 13) / G / 2;
+        for (const p of list) {
+          const i = p % W, j = Math.floor(p / W);
+          if (i - w < 1 || i + w > W - 1 || j - h < top || j + h > H - 1 || boxes.some((q) => i - w < q[2] + 1 && i + w > q[0] - 1 && j - h < q[3] && j + h > q[1])) continue;
+          let mine = 0, n = 0, bad = false;
+          for (let y = Math.ceil(j - h); y <= j + h && !bad; y++) for (let z = Math.ceil(i - w); z <= i + w; z++) { const v = id[y * W + z]; if (v === 255) { bad = true; break; } n++; if (ids.includes(v)) mine++; }
+          if (bad || mine / n < (big ? .85 : .55)) continue;
+          const score = mine / n * 30 - Math.hypot(i - cx, j - cy);
+          if (!best || score > best.s) best = { s: score, i, j, w, h, big };
+        }
+        if (best) break;
+      }
+      if (!best) continue;
+      if (/구$/.test(r.name)) done.add(r.code.slice(0, 5));
+      const div = document.createElement("div");
+      div.className = `map-label map-near${best.big ? "" : " small"}`;
+      div.textContent = text;
+      boxes.push([best.i - best.w, best.j - best.h, best.i + best.w, best.j + best.h]);
+      nearNames.current.push(new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(m.unproject([best.i * G, best.j * G])).addTo(m));
+    }
   }
 
   // 냥이: 지금 단계에서 가장 최근에 간 지역 위에
@@ -545,7 +668,8 @@ export default function MapView(p: Props) {
     const f = () => declutter();
     m.on("move", spreadBadges);
     m.on("moveend", f);
-    return () => { m.off("move", spreadBadges); m.off("moveend", f); };
+    m.on("idle", nameNear);
+    return () => { m.off("move", spreadBadges); m.off("moveend", f); m.off("idle", nameNear); };
   }, []);
 
   // 내 집. 세계 지도에서는 국기와 겹쳐서 나라 안으로 들어왔을 때만. 눌러도 아래 지역이 눌리게 함

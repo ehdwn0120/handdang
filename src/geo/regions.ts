@@ -38,6 +38,7 @@ function joinGus() {
     w.b = w.b.map((x, i) => (i < 2 ? Math.min : Math.max)(x, r.b[i]));
     w.c = [0, 1].map((i) => w.gus.reduce((s, g) => s + index![g].c[i], 0) / w.gus.length);
     cityOfGu[code] = key;
+    r.n = `${n} ${r.n.slice(n.length).trim()}`; // 자료에는 "전주시완산구"로 붙어 있음
   }
   // 일본 지방도 같은 방법으로: 일본 → 간사이 → 오사카부
   for (const { code, name, at, prefs } of ZONES) {
@@ -154,7 +155,7 @@ export function searchRegions(q: string, limit = 12): Region[] {
 /** "서울특별시 동작구" 같은 상위 포함 짧은 설명 */
 export function regionCaption(code: string): string {
   const p = placePath(code).slice(0, -1).filter((c) => c !== "KR" && !JEJU_ZONES[c]);
-  return p.map((c) => getRegion(c)?.name.replace(/시(?=\S+구$)/, "시 ")).filter(Boolean).join(" ");
+  return p.map((c) => getRegion(c)?.name).filter(Boolean).join(" ");
 }
 
 // ───────── 해외 도시 (한국어 이름) ─────────

@@ -355,9 +355,9 @@ function mix(lists: Rec[][]): Rec[] {
   return [...out.values()];
 }
 
-/** 시군구 이름 줄이기: 수원시장안구 → 수원 장안구 */
+/** 시군구 이름 줄이기: 수원시 장안구 → 수원 장안구 */
 function shortSgg(n: string) {
-  const m = n.match(/^(.+?)시(.+구)$/);
+  const m = n.match(/^(.+?)시 (.+구)$/);
   return m ? `${m[1]} ${m[2]}` : n;
 }
 

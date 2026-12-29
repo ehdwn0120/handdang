@@ -1,4 +1,5 @@
 import type { TripFull } from "../../data/repo";
+import { getRegion } from "../../geo/regions";
 import { pawsOf } from "../../lib/marks";
 import { fmtRange, usePrefs } from "../../lib/store";
 import { go } from "../../lib/router";
@@ -26,7 +27,7 @@ export default function TripCard({ trip, i = 0 }: { trip: TripFull; i?: number }
   const bl = trip.media.filter((m) => m.kind === "blog").length;
   const photos = trip.media.filter((m) => m.kind === "photo");
   const paws = pawsOf(trip.marks).length, says = trip.marks.filter((m) => m.kind === "say").length;
-  const places = trip.places.map((p) => p.name).slice(0, 3).join(" · ") + (trip.places.length > 3 ? ` 외 ${trip.places.length - 3}` : "");
+  const places = trip.places.map((p) => (p.poi ? p.name : getRegion(p.regionCode)?.name ?? p.name)).slice(0, 3).join(" · ") + (trip.places.length > 3 ? ` 외 ${trip.places.length - 3}` : "");
   return (
     <button className="trip-card" onClick={() => go({ trip: trip.id })}>
       <div className="polaroid" style={{ width: 64, height: 72, transform: `rotate(${i % 2 ? 2 : -2}deg)` }}>

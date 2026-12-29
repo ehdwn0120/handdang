@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { justName, naverUrl, searchJapan } from "../../lib/jpfood";
 import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
 import { locate } from "../../geo/locate";
@@ -39,6 +39,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const [placeMsg, setPlaceMsg] = useState<string | null>(null);
   const [photoRegions, setPhotoRegions] = useState<string[]>([]); // 사진 GPS로 찾은 지역 (제안)
   const [photoDays, setPhotoDays] = useState<[string, string] | null>(null);
+  const [noSpot, setNoSpot] = useState(false); // 사진에 위치가 없음 (카톡으로 받은 사진 등)
+  const dated = useRef(false); // 날짜를 직접 골랐으면 사진 날짜로 안 바꿈
   const pop = useRoute().pop;
 
   const [citiesReady, setCitiesReady] = useState(false);
@@ -205,16 +207,23 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     patch({ photos: [...d.photos, ...ps] });
     // 촬영 날짜 → 날짜 맞추기 제안
     const days = [...d.photos, ...ps].map((p) => p.takenAt).filter((x): x is number => !!x).map(dayOf).sort();
-    if (days.length) setPhotoDays([days[0], days[days.length - 1]]);
+    const fresh = !d.id && d.status !== "draft"; // 새 기록이면 아직 안 고른 칸을 바로 채움. 아니면 물어봄
+    if (days.length) {
+      if (fresh && !dated.current) patch({ startDate: days[0], endDate: days.at(-1) !== days[0] ? days.at(-1)! : null });
+      setPhotoDays([days[0], days[days.length - 1]]);
+    }
     // 촬영 위치 → 아직 안 고른 동네 제안
     const have = new Set([...d.regionCodes, ...d.pois.map((x) => x.regionCode)]);
     const found = new Set<string>();
+    setNoSpot(ps.every((p) => p.lat == null));
     for (const p of ps) {
       if (p.lat == null || p.lng == null) continue;
       const code = await locate(p.lng, p.lat, null).catch(() => null);
       if (code && !have.has(code)) found.add(code);
     }
-    if (found.size) setPhotoRegions((x) => [...new Set([...x, ...found])]);
+    const now = useDraft.getState().draft;
+    if (found.size && now && fresh && !now.regionCodes.length && !now.pois.length) patch({ regionCodes: [...found] });
+    else if (found.size) setPhotoRegions((x) => [...new Set([...x, ...found])]);
   }
 
   function addBlog(text: string) {
@@ -288,6 +297,28 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
       </li>
     ))}
   </>;
+  // 사진에 날짜와 장소가 들어 있어서 다녀온 기록은 사진부터. 계획은 아직 사진이 없으니 아래에
+  const photos = (
+        <div className="field" style={isPlan ? { marginTop: 18 } : undefined}>
+          <span>사진 {draft.photos.length > 0 && `· ${draft.photos.length}장`}</span>
+          <div className={`ph-grid${draft.photos.length ? "" : " ph-none ph-row"}`}>
+            <PhotoStrip
+              ids={draft.photos.map((p) => p.id)}
+              onOpen={(i) => go({ pop: `photo:${i}` })}
+              onRemove={(id) => { patch({ photos: draft.photos.filter((p) => p.id !== id) }); void dropDraftBlobs([id]); }}
+            />
+            <PhotoPick onAdd={addPhotos} label={isPlan ? undefined : draft.photos.length ? "더 넣기" : "사진 먼저 고르기"} />
+          </div>
+          {!isPlan && !draft.id && (!draft.photos.length || (noSpot && !placeCount)) && <p className="hint" style={{ marginTop: 8 }}>{draft.photos.length ? "사진에 찍은 곳이 안 들어 있어요. 아래에서 골라 주세요." : "사진에 들어 있는 날짜와 장소를 채워 줘요"}</p>}
+          {daysDiffer && photoDays && (
+            <div className="ph-hint">
+              <button className="btn btn-sm" onClick={() => { patch({ startDate: photoDays[0], endDate: photoDays[1] !== photoDays[0] ? photoDays[1] : null }); setPhotoDays(null); }}>
+                날짜를 사진에 맞추기 ({fmtRange(photoDays[0], photoDays[1])})
+              </button>
+            </div>
+          )}
+        </div>
+  );
   return (
     <div className="page form-page" hidden={hidden} aria-label="기록 추가">
       <div className="page-inner">
@@ -295,8 +326,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
 
         {!draft.id && <TeamField />}
 
+        {!isPlan && photos}
         {/* 장소 */}
-        <div className="field">
+        <div className="field" style={isPlan ? undefined : { marginTop: 18 }}>
           <span>{city && `${city.name} `}{isPlan ? "어디 가 볼까요?" : "어디 다녀왔어요?"} {placeCount > 0 && `· ${placeCount}곳`}</span>
           {city && (
             <div className="gu-pick" role="group" aria-label={`${city.name}의 ${city.code.startsWith("JP") ? "현" : "구"}`}>
@@ -442,28 +474,10 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         <div className="field" style={{ marginTop: 18 }}>
           <span>{draft.status === "draft" ? "언제 가요?" : "언제 다녀왔어요?"}</span>
           <DatePick past={draft.status !== "draft"} value={[draft.startDate ?? today(), draft.endDate ?? draft.startDate ?? today()]}
-            onChange={([a, b]) => patch({ startDate: a, endDate: b !== a ? b : null })} />
+            onChange={([a, b]) => { dated.current = true; patch({ startDate: a, endDate: b !== a ? b : null }); }} />
         </div>
 
-        {/* 사진 */}
-        <div className="field" style={{ marginTop: 18 }}>
-          <span>사진 {draft.photos.length > 0 && `· ${draft.photos.length}장`}</span>
-          <div className={`ph-grid${draft.photos.length ? "" : " ph-none ph-row"}`}>
-            <PhotoStrip
-              ids={draft.photos.map((p) => p.id)}
-              onOpen={(i) => go({ pop: `photo:${i}` })}
-              onRemove={(id) => { patch({ photos: draft.photos.filter((p) => p.id !== id) }); void dropDraftBlobs([id]); }}
-            />
-            <PhotoPick onAdd={addPhotos} />
-          </div>
-          {daysDiffer && photoDays && (
-            <div className="ph-hint">
-              <button className="btn btn-sm" onClick={() => { patch({ startDate: photoDays[0], endDate: photoDays[1] !== photoDays[0] ? photoDays[1] : null }); setPhotoDays(null); }}>
-                날짜를 사진에 맞추기 ({fmtRange(photoDays[0], photoDays[1])})
-              </button>
-            </div>
-          )}
-        </div>
+        {isPlan && photos}
         {pop?.startsWith("photo:") && draft.photos[+pop.slice(6)] && <Lightbox ids={draft.photos.map((p) => p.id)} index={+pop.slice(6)} onClose={back} />}
 
         <label className="field" style={{ marginTop: 18 }}>
