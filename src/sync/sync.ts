@@ -111,12 +111,14 @@ export type MyInfo = { family_id: string | null; role: "owner" | "member" | null
 export const useMe = create<{ me: MyInfo | null }>(() => ({ me: null }));
 const INVITE = "handdang-invite";
 export const pendingInvite = () => localStorage.getItem(INVITE);
+/** 이번에 타고 들어온 초대. 웹에서 이미 썼어도 앱으로 넘겨 줄 수 있게 */
+export let cameWith: string | null = null;
 /** 초대 링크(?invite=코드)로 들어오면 코드를 기억해 두고 주소에서 지움 */
 export function captureInvite() {
   const u = new URL(location.href);
   const c = u.searchParams.get("invite");
   if (!c) return;
-  if (/^[0-9a-f]{32}$/.test(c)) localStorage.setItem(INVITE, c);
+  if (/^[0-9a-f]{32}$/.test(c)) localStorage.setItem(INVITE, cameWith = c);
   if (!inApp) cleanUrl(); // 카톡 안: '다른 브라우저로 열기'로 넘어가도 초대가 따라가게 주소에 남겨 둠
 }
 function cleanUrl() {

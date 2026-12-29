@@ -127,6 +127,7 @@ p { margin: 0; }
 .muted { color: var(--ink-2); }
 
 .btn {
+  text-decoration: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 54px; padding: 6px 18px; line-height: 1.25; word-break: keep-all; border-radius: 16px;
   border: 0; background: var(--well); font-weight: 600; font-size: 15px;

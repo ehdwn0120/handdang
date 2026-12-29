@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { installMode, isIOS, promptInstall, useInstall } from "../lib/install";
+import { appLink, canOpenApp, installMode, isIOS, promptInstall, useInstall } from "../lib/install";
+import { cameWith, pendingInvite } from "../sync/sync";
 import { Seal, X } from "../ui/bits";
 import { back, usePop, useRoute } from "../lib/router";
 import { usePrefs } from "../lib/store";
@@ -11,18 +12,27 @@ const DISMISS = "handdang-install-dismissed";
 /** 지도 위 작은 설치 안내 (한 번 닫으면 안 뜸, 설정에서 다시 볼 수 있음) */
 export default function InstallPrompt() {
   const { evt, installed } = useInstall();
-  const [hidden, setHidden] = useState(() => localStorage.getItem(DISMISS) === "1");
+  const [hidden, setHidden] = useState(() => localStorage.getItem(DISMISS) === "1"), toApp = canOpenApp();
+  const [gone, setGone] = useState(false);
   const guide = usePop("howto");
   const mode = installMode(evt, installed);
   const route = useRoute();
   const author = usePrefs((s) => s.author);
   // 지도 첫 화면에서만, '누가 쓰나요?'에 답한 뒤에
   const onHome = route.tab === "map" && (!route.region || route.region === "KR") && !route.edit && !route.trip && !route.pick && !!author;
-  if (!mode) return null;
+  if (!mode && !toApp) return null;
   const close = () => { localStorage.setItem(DISMISS, "1"); setHidden(true); };
   return (
     <>
-      {!hidden && onHome && (
+      {toApp && onHome && (!hidden || cameWith) && !gone && (
+        <div className="install-card card" role="region" aria-label="앱으로 열기">
+          <Seal size={36} />
+          <div className="install-text"><b>한땅한땅 앱으로 열기</b><span className="muted">앱이 있으면 바로 열려요</span></div>
+          <a className="btn btn-sm btn-primary" href={appLink(cameWith ?? pendingInvite())}>열기</a>
+          <button className="icon-btn" aria-label="안내 닫기" onClick={() => { close(); setGone(true); }}><X size={18} /></button>
+        </div>
+      )}
+      {!toApp && !hidden && onHome && (
         <div className="install-card card" role="region" aria-label="앱 설치">
           <Seal size={36} />
           <div className="install-text">
@@ -35,7 +45,7 @@ export default function InstallPrompt() {
           <button className="icon-btn" aria-label="안내 닫기" onClick={close}><X size={18} /></button>
         </div>
       )}
-      {guide.on && <InstallGuide mode={mode} onClose={back} />}
+      {guide.on && mode && <InstallGuide mode={mode} onClose={back} />}
     </>
   );
 }

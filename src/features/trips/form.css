@@ -29,4 +29,4 @@
 
 .jp-more { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
 .jp-more p { width: 100%; margin: 0; font-size: 13px; }
-.jp-more .btn { flex: 1; color: var(--fact); text-decoration: none; white-space: nowrap; }
+.jp-more .btn { flex: 1; color: var(--fact); white-space: nowrap; }

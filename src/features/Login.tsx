@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { back, usePop } from "../lib/router";
 import { isReview, passwordLogin, sendCode, verifyCode } from "../sync/auth";
 import { goKakao, KAKAO_LOGIN, kakaoError } from "../sync/kakao";
-import { installMode, isStandalone, useInstall } from "../lib/install";
+import { appLink, canOpenApp, installMode, isStandalone, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { Pane } from "../ui/Pane";
 import "./login.css";
@@ -60,14 +60,15 @@ export default function Login() {
   }
 
   const sheet = usePop("login");
-  const invited = !!localStorage.getItem("handdang-invite"), info = useInviteInfo();
+  const invited = !!localStorage.getItem("handdang-invite"), toApp = canOpenApp(), info = useInviteInfo();
 
   return (
     <main className="gate">
       {info ? <Invited info={info} /> : <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅. 우리 가족이 한 땅 한 땅 칠하는 여행 지도" /></h1>}
       <div className="gate-foot">
         {!info && invited && <p className="gate-sub">한땅한땅에 초대받았어요!</p>}
-        <button className="btn btn-primary" onClick={sheet.open}>시작하기</button>
+        {toApp && <a className="btn btn-primary" href={appLink(localStorage.getItem("handdang-invite"))}>앱으로 열기</a>}
+        <button className={`btn ${toApp ? "" : "btn-primary"}`} onClick={sheet.open}>{toApp ? "웹에서 시작하기" : "시작하기"}</button>
       </div>
       <HelpButton />
       {sheet.on && (
@@ -113,7 +114,7 @@ export default function Login() {
           </form>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); void verify(); }}>
-            <p className="login-sent"><b>{email}</b>으로 보낸 숫자 코드를 넣어 주세요.<br /><span className="muted">메일이 안 보이면 스팸함도 확인해 주세요.</span></p>
+            <p className="login-sent"><b>{email}</b>으로 보낸 숫자 8자리를 넣어 주세요.<br /><span className="muted">메일이 안 보이면 스팸함도 확인해 주세요.</span></p>
             <label className="field">
               <span>코드</span>
               <input
@@ -125,14 +126,14 @@ export default function Login() {
                 maxLength={10}
                 value={code}
                 onChange={(e) => {
-                  const c = e.target.value.replace(/\D/g, "");
+                  const c = e.target.value.replace(/\D/g, "").slice(0, 8);
                   setCode(c);
-                  if (c.length === 6 || c.length === 8) void verify(c);
+                  if (c.length === 8) void verify(c);
                 }}
-                placeholder="123456"
+                placeholder="12345678"
               />
             </label>
-            <button className="btn btn-primary" disabled={busy || code.length < 6} style={{ width: "100%", marginTop: 14 }}>
+            <button className="btn btn-primary" disabled={busy || code.length < 8} style={{ width: "100%", marginTop: 14 }}>
               {busy ? "확인 중…" : "들어가기"}
             </button>
             <div className="login-row">
@@ -144,7 +145,7 @@ export default function Login() {
           </form>
         )}
         {err && <p className="hint" role="alert">{err}</p>}
-      {mode && !isStandalone() && (
+      {mode && !toApp && !isStandalone() && (
         <p className="login-install muted">
           {mode === "inapp"
             ? "카카오톡 안에서 열었다면 먼저 Safari·Chrome으로 열어 주세요."

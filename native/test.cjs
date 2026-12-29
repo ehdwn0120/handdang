@@ -87,6 +87,9 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   // 초대 주소로 열기 (켜져 있을 때, 꺼져 있을 때)
   await home(); sh(`am start -n ${A} -a android.intent.action.VIEW -d "http://localhost:5190/?team=hot"`);
   ok("켜져 있을 때 받은 주소", await until(() => p.evaluate(() => location.search === "?team=hot" || performance.getEntriesByType("navigation")[0].name.includes("team=hot")).catch(() => false)));
+  // 웹의 '앱으로 열기'(intent 주소)와 같은 부름. 시험용은 서명이 달라 폰이 링크를 확인하지 못한 상태인데도 열려야 함
+  console.log(sh(`pm get-app-links ${P}`)); sh("input keyevent 3"); await wait(1500); sh(`am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "https://ehdwn0120.github.io/handdang/?noapp-test=1" -p ${P}`);
+  ok("설정이 꺼져 있어도 앱으로 열기", await until(() => top().includes(P)), top());
   ok("멈춤 없음", !/FATAL EXCEPTION/.test(adb("logcat", "-d", "-b", "crash")), adb("logcat", "-d", "-b", "crash").slice(0, 3000));
   await dev.close();
 
