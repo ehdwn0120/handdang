@@ -80,14 +80,17 @@ function css(name: string) {
 const unitOf = (layer: string) => (isWhole(layer) ? (c: string) => c : cityOf);
 
 const NEAR = "near"; // 지금 보는 곳 둘레의 시·군·구
-/** 우리나라 시·도나 시·군·구를 볼 때: 둘레에 걸친 시·도들의 시·군·구 경계 (지금 보는 곳은 뺌) */
+/** 둘레에서 한 덩어리로 볼 땅: 시, 일본은 현 */
+const nearUnit = (c: string) => (c.startsWith("JP") ? c : cityOf(c));
+/** 우리나라 시·도나 시·군·구를 볼 때: 둘레에 걸친 시·도들의 시·군·구 경계 (지금 보는 곳은 뺌). 일본 지방을 볼 때는 둘레의 현 */
 async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection | null> {
   const r = getRegion(region);
-  if (!r || !/^KR-/.test(r.code)) return null;
-  const path = mapPath(r.code), own = new Set(path), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
+  const path = r ? mapPath(r.code) : [], zone = path.find((c) => c.startsWith("JP:"));
+  if (!r || !(zone || /^KR-/.test(r.code))) return null;
+  const own = new Set(zone ? partsOf(zone) : path), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
   const over = (b: number[]) => b[0] < e + x && b[2] > w - x && b[1] < n + y && b[3] > s - y;
-  const sido = (await loadGeo(childLayerUrl("KR")!)).features.map((f) => f.properties!.code as string).filter((c) => over(getRegion(c)!.bbox) && !(path.length === 2 && own.has(c)));
-  const all = (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
+  const sido = zone ? [] : (await loadGeo(childLayerUrl("KR")!)).features.map((f) => f.properties!.code as string).filter((c) => over(getRegion(c)!.bbox) && !(path.length === 2 && own.has(c)));
+  const all = zone ? (await loadGeo(childLayerUrl("JP")!)).features : (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
   const features = all.filter((f) => !own.has(f.properties!.code) && !own.has(cityOf(f.properties!.code)) && over(getRegion(f.properties!.code)?.bbox ?? [0, 0, 0, 0]));
   return features.length ? { type: "FeatureCollection", features } : null; // 제주는 둘레가 바다
 }
@@ -191,7 +194,7 @@ export default function MapView(p: Props) {
       if (seen) return props.current.onTap(cityOf(seen), { drillable: !!childLayerUrl(cityOf(seen)), inFocus: true });
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       const by = m.getLayer("fill-near") && !m.queryRenderedFeatures(e.point, { layers: [ids.at(-1)!] }).length && m.queryRenderedFeatures(e.point, { layers: ["fill-near"] })[0];
-      if (by) { const c = cityOf(by.properties.code); return props.current.onTap(c, { drillable: !!childLayerUrl(c), inFocus: false }); }
+      if (by) { const c = nearUnit(by.properties.code); return props.current.onTap(c, { drillable: !!childLayerUrl(c), inFocus: false }); }
       const hits = m.queryRenderedFeatures(e.point, { layers: ids });
       if (!hits.length) return props.current.onBackground();
       // 가장 깊은 레이어의 지역을 고름
@@ -397,7 +400,7 @@ export default function MapView(p: Props) {
     }
 
     if (near.current && m.getLayer("fill-near")) {
-      const been = near.current.features.map((f) => f.properties!.code as string).filter((c) => visits.has(c) || visits.has(cityOf(c)));
+      const been = near.current.features.map((f) => f.properties!.code as string).filter((c) => visits.has(c) || visits.has(nearUnit(c)));
       m.setPaintProperty("fill-near", "fill-color", been.length ? ["match", ["get", "code"], been, css("--map-far-v"), css("--map-far")] : css("--map-far"));
       m.setPaintProperty("line-near", "line-color", lineC);
     }
@@ -533,8 +536,8 @@ export default function MapView(p: Props) {
       for (const poly of g.type === "Polygon" ? [g.coordinates] : g.coordinates) for (const ring of poly) { ring.forEach((p, i) => (i ? x.lineTo(...at(p)) : x.moveTo(...at(p)))); x.closePath(); }
       x.fill("evenodd");
     };
-    const codes = [...new Set(near.current.features.map((f) => cityOf(f.properties!.code)))];
-    for (const f of near.current.features) fill(f, `rgb(${codes.indexOf(cityOf(f.properties!.code)) + 1},0,0)`);
+    const codes = [...new Set(near.current.features.map((f) => nearUnit(f.properties!.code)))];
+    for (const f of near.current.features) fill(f, `rgb(${codes.indexOf(nearUnit(f.properties!.code)) + 1},0,0)`);
     if (!art) for (const f of inner.current) fill(f, "rgb(255,0,0)");
     const px = x.getImageData(0, 0, W, H).data, id = new Uint8Array(W * H);
     for (let i = 0; i < id.length; i++) id[i] = px[i * 4 + 3] <= 250 ? 0 : px[i * 4] > codes.length ? 255 : px[i * 4]; // 경계에서 섞인 색은 지금 보는 곳으로
@@ -564,7 +567,7 @@ export default function MapView(p: Props) {
       if (q === all.length) { if (!more) break; more = false; all = [...all, ...cities()]; if (q === all.length) break; }
       const { ids, list, city } = all[q], c = ids[0];
       if (list.length < 14) continue;
-      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : r.name;
+      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : r.code.startsWith("JP") ? shortPref(r.name) : r.name;
       const cx = list.reduce((s, p) => s + (p % W), 0) / list.length, cy = list.reduce((s, p) => s + Math.floor(p / W), 0) / list.length;
       let best: { s: number; i: number; j: number; w: number; h: number; big: boolean } | null = null;
       for (const big of [true, false]) {
