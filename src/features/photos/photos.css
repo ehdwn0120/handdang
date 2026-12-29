@@ -28,17 +28,4 @@
 .lightbox .muted { color: #b0b8c1; }
 .lb-close { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; color: #fff; background: rgba(0,0,0,.35); border-radius: 50%; }
 .lb-count { position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: #e5e8eb; font-size: 13px; font-variant-numeric: tabular-nums; }
-
-/* 처음 쓰는 사람에게 보이는 사진 안내 */
-.ph-tip-pic { position: relative; margin: 44px 0 36px; }
-.ph-tip-pic > svg { display: block; width: 100%; height: clamp(90px, 32dvh, 190px); border-radius: 20px; }
-.ph-tip-tag { position: absolute; top: -16px; left: 14px; display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700;
-  box-shadow: 0 2px 10px rgba(0,20,50,.18); animation: ph-tag .25s .45s cubic-bezier(.23, 1, .32, 1) backwards; }
-.ph-tip-tag + .ph-tip-tag { top: auto; left: auto; right: 14px; bottom: -16px; animation-delay: .75s; }
-.ph-tip-tag svg { color: var(--fact); }
-.gate-sheet.ph-tip h2 { margin: 0 0 18px; padding: 0; text-align: center; line-height: 1.35; word-break: keep-all; }
-.ph-tip .btn { width: 100%; }
-@keyframes ph-tag { from { opacity: 0; transform: translateY(8px) scale(.95); } }
-@media (prefers-reduced-motion: reduce) { .ph-tip-tag { animation: none; } }
-@media (max-height: 480px) { .ph-tip-pic { margin: 16px 0 24px; } .gate-sheet.ph-tip h2 { margin-bottom: 10px; } } /* 눕힌 폰 */
 .ph-why { min-height: 44px; border: 0; background: none; padding: 0; font-family: inherit; text-align: left; }

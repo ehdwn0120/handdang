@@ -1,0 +1,21 @@
+.tip-pic { position: relative; margin: 44px 0 36px; }
+.tip-pic > svg, .tip-cards { display: block; width: 100%; height: clamp(90px, 32dvh, 190px); border-radius: 20px; }
+.tip-cards { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px; background: var(--sky); }
+.tip-cards div { flex: 1; max-width: 104px; border-radius: 16px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 2px var(--fact); }
+.tip-cards svg { display: block; width: 100%; height: clamp(28px, 11dvh, 62px); }
+.tip-cards span { display: flex; align-items: center; justify-content: center; gap: 4px; padding: clamp(4px, 1.6dvh, 12px) 0; font-size: 13px; font-weight: 700; color: var(--fact); }
+.tip-cards span svg { width: 14px; height: 14px; }
+.tip-tag { position: absolute; right: 14px; bottom: -16px; display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 16px; font-weight: 700; box-shadow: 0 2px 10px rgba(0,20,50,.18); }
+.tip-tag svg { color: var(--fact); }
+.tip-top { top: -16px; bottom: auto; left: 14px; right: auto; }
+/* 하나씩 톡톡 붙고 멈춤 */
+.tip-tag, .tip-cards span { animation: tip-in .25s .75s cubic-bezier(.23, 1, .32, 1) backwards; }
+.tip-top, .tip-cards div:nth-child(2) span { animation-delay: .45s; }
+.tip-cards div:nth-child(1) span { animation-delay: .3s; }
+.tip-cards div:nth-child(3) span { animation-delay: .6s; }
+.tip-cards ~ .tip-tag { animation-delay: .9s; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(8px) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .tip-tag, .tip-cards span { animation: none !important; } }
+.gate-sheet.tip h2 { margin: 0 0 18px; padding: 0; text-align: center; line-height: 1.35; word-break: keep-all; }
+.tip .btn { width: 100%; }
+@media (max-height: 480px) { .tip-pic { margin: 16px 0 24px; } .gate-sheet.tip h2 { margin-bottom: 10px; } } /* 눕힌 폰 */

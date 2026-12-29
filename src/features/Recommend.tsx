@@ -6,14 +6,16 @@ import { locate } from "../geo/locate";
 import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
+import { myId } from "../lib/marks";
 import { hasKakao, nick, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
-import { emptyDraft, useDates, useDraft } from "../lib/store";
+import { emptyDraft, useDates, useDraft, usePrefs } from "../lib/store";
 import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
 import { objJosa } from "../lib/josa";
 import { PageBar, Check, KindIcon, Plus } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
+import { PickTip } from "./Tips";
 import Roulette from "./Roulette";
 import Weekend from "./Weekend";
 import Modes, { NoFit } from "./Modes";
@@ -98,6 +100,14 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const picking = pop === "area" || !!pop?.startsWith("area:"); // 제목 아래 지역 이름 → 지역 바꾸기
 
   const isCountry = code === "KR" || code === "JP"; // 나라 전체면 시도부터 고르기
+  // 아직 담거나 계획을 만든 적이 없는 사람이 지역을 처음 고르면 한 번
+  useEffect(() => {
+    if (isCountry || pop || localStorage.getItem("handdang-pick-tip")) return;
+    localStorage.setItem("handdang-pick-tip", "1");
+    const me = usePrefs.getState().author;
+    if (!picks.some((p) => p.by === myId()) && !trips.some((t) => t.status === "draft" && t.author === me)) go({ pop: "pick-tip" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCountry]);
   const at = r && !isCountry ? { lng: r.center[0], lat: r.center[1] } : null;
   const radius = r ? reach(r) : 0;
   // 시 전체는 구마다 찾아 섞음 (한 원으로는 넓은 시의 가장자리가 빠지고, 한 구에 몰림)
@@ -326,6 +336,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
           {mineNow.length ? `담은 곳 ${mineNow.length}곳으로 계획 만들기` : `${callName(code)} 여행 계획 만들기`}
         </button>
       </div>
+      {pop === "pick-tip" && <PickTip />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
       {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={open.rec.from ?? at} base={open.rec.from ? nick(open.rec.from.name) : `${callName(code)} 중심`} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
     </main>

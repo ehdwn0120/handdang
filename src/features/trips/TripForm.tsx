@@ -4,7 +4,7 @@ import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, search
 import { locate } from "../../geo/locate";
 import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPhoto, type TripFull } from "../../data/repo";
 import { PhotoPick, PhotoStrip, Lightbox } from "../photos/Photos";
-import PhotoTip from "../photos/PhotoTip";
+import { PhotoTip } from "../Tips";
 import { dayOf } from "../../lib/photo";
 import { fmtRange } from "../../lib/store";
 import { useCart } from "../../lib/cart";
