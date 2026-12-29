@@ -4,7 +4,7 @@ import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, cityOf, getRegion, isWhole, partsOf, pathOf, shortSido, type Region, sidos } from "../geo/regions";
 import { callPref } from "../geo/japan";
 import { locate } from "../geo/locate";
-import { findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
+import { byDist, closest, findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { myId } from "../lib/marks";
@@ -68,7 +68,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const [rels, setRels] = useState<Rel[] | null>(null);
   const [extra, setExtra] = useState<Record<string, Tagged[]>>({}); // 담은 곳마다
   const [courses, setCourses] = useState<Course[] | null>(null);
-  const [byNear, setByNear] = useState(true); // 가까운 순 ↔ 추천순
+  const [byNear, setByNear] = useState<boolean | null>(null); // 가까운 순 ↔ 추천순. 고르기 전(null)에는 다른 종류를 담은 목록만 가까운 순
   const places = [...new Set([code, ...mineNow.map((p) => p.code)])].join();
   useEffect(() => {
     let live = true;
@@ -241,7 +241,9 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
 
   const toggle = ({ hit, img }: Rec, kind: Kind) => { const had = inCart(hit); setPicks(had ? picks.filter((p) => p !== had) : [...picks, { hit, img, code, kind }]); };
   const near1 = pickKeys.split(",").flatMap((k) => extra[k] ?? []);
-  const sorted = (list: Rec[] | null, kind: Kind, only = false) => list && (byNear ? byPicks(list, kind, mineNow, near1, only) : list);
+  const sorted = (list: Rec[] | null, kind: Kind, only = false) => list && (byNear === false ? list : mineNow.some((p) => p.kind !== kind) ? byPicks(list, kind, mineNow, near1, only) : byNear ? byDist(list, mineNow) : list);
+  // 함께 많이 가는 곳은 그 이유가 된 곳에서 잰 거리를 그대로 보여 줌
+  const nearOf = (x: Rec) => (x.from && x.why?.includes("함께 많이") ? undefined : closest(mineNow, x.hit)?.hit);
   const count = (c: string) => picks.filter((p) => p.code === c).length;
   const city = cityOf(code), family = [...new Set([city, code, ...partsOf(city)])]; // 수원 전체 · 지금 보는 구 · 나머지 구
   const others = [...trip].filter((c) => !family.includes(c) && count(c));
@@ -267,18 +269,18 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   const section = (title: string, n: number, moreTerm?: string, hideEmpty = true) => {
     const [list, kind] = lists[n];
     if (list && list.length === 0 && hideEmpty) return null;
-    const canSort = n > 0 && mineNow.some((p) => p.kind !== kind);
+    const canSort = n > 0 && !(mode && n === 1) && mineNow.length > 0, isNear = byNear ?? mineNow.some((p) => p.kind !== kind);
     const shown = list && list.filter((x, i) => i < 5 || inCart(x.hit)); // 담은 카드는 밀려나도 보이게
     return (
       <section className="rec-sec">
         <div className="rec-head">
           <h3>{title}</h3>
-          {canSort && <button className="rec-sort" onClick={() => setByNear(!byNear)} aria-label={`${byNear ? "추천순" : "가까운 순"}으로 바꾸기`}>{byNear ? "가까운 순" : "추천순"} ⇅</button>}
+          {canSort && <button className="rec-sort" onClick={() => setByNear(!isNear)} aria-label={`${isNear ? "추천순" : "가까운 순"}으로 바꾸기`}>{isNear ? "가까운 순" : "추천순"} ⇅</button>}
           {moreTerm && <a href={more(moreTerm)} target="_blank" rel="noopener noreferrer">더 보기 ›</a>}
         </div>
         {!shown ? <p className="muted rec-wait">찾는 중…</p> : shown.length === 0 ? <p className="muted rec-wait">지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p> : (
           <div className="rec-row" key={`${code} ${key(shown[0].hit)}`}>{/* 앞에 새 추천이 오면 줄을 처음부터 보여 줌 */}
-            {shown.map((x) => <Card key={key(x.hit)} rec={x} kind={kind} on={!!inCart(x.hit)} been={wasHere(x.hit)} from={x.from ?? at} onToggle={() => toggle(x, kind)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
+            {shown.map((x) => <Card key={key(x.hit)} rec={x} kind={kind} on={!!inCart(x.hit)} been={wasHere(x.hit)} from={x.from ?? at} near={nearOf(x)} onToggle={() => toggle(x, kind)} onOpen={() => go({ pop: `place:${key(x.hit)}` })} />)}
           </div>
         )}
       </section>
@@ -332,7 +334,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       </div>
       {pop === "pick-tip" && <PickTip />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
-      {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={open.rec.from ?? at} base={open.rec.from ? nick(open.rec.from.name) : `${callName(code)} 중심`} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
+      {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={nearOf(open.rec) ?? open.rec.from ?? at} base={nearOf(open.rec) ? nick(nearOf(open.rec)!.name) : open.rec.from ? nick(open.rec.from.name) : `${callName(code)} 중심`} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
     </main>
   );
 }
@@ -450,7 +452,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   );
 }
 
-export function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
+export function Card({ rec, kind, on, been, from, near, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; near?: PoiHit; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
   // 사진 없는 카카오 가게: 다음 이미지 검색 사진 (화면에 보일 때만 찾기)
   const [img, setImg] = useState(rec.img ?? ""), [flat, setFlat] = useState(false); // flat: 사진을 못 찾은 일본 카드는 한 줄로
@@ -478,9 +480,10 @@ export function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec
       <button className="rec-body" onClick={onOpen}>
         <b>{h.name}</b>
         {been && flat && <span className="rec-why">가 봤어요</span>}
+        {near && <span className="rec-why rec-near"><i>{nick(near.name)}</i>에서 {fmtDist(distM(near, h))}</span>}
         {/* 카드마다 같은 말은 빼고 상세에서만 */}
-        {rec.why && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
-        <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [`${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
+        {rec.why && !(near && rec.why.endsWith("에서 가까워요")) && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
+        <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [!near && `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
       </button>
       <div className="rec-acts">
         {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}

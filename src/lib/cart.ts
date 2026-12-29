@@ -17,6 +17,14 @@ export const keyOf = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
 /** 담은 곳 중 이 가게 (관광공사·카카오에서 따로 온 같은 곳도) */
 export const findPick = (picks: Pick[], h: PoiHit) => picks.find((p) => samePlace(p.hit, h));
 
+/** 담은 곳 중 가장 가까운 곳 (자기 자신은 빼고) */
+export const closest = (picks: Pick[], h: PoiHit) => picks.filter((p) => !samePlace(p.hit, h)).reduce<Pick | null>((a, b) => (a && distM(a.hit, h) <= distM(b.hit, h) ? a : b), null);
+/** 담은 곳에서 가까운 순. 담은 곳은 맨 앞 */
+export function byDist<T extends { hit: PoiHit }>(list: T[], picks: Pick[]): T[] {
+  const far = (x: T) => (picks.length ? Math.min(...picks.map((p) => (samePlace(p.hit, x.hit) ? 0 : distM(p.hit, x.hit)))) : 0);
+  return list.map((x) => ({ x, d: far(x) })).sort((a, b) => a.d - b.d).map((o) => o.x);
+}
+
 type CartState = {
   picks: Pick[];
   links: [string, string][]; // 옆 동네로 넘어간 길 (권선구 → 영통구 → 기흥구를 한 여행으로)

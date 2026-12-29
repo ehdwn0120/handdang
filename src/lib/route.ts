@@ -47,14 +47,14 @@ export async function findScenic(o: Here, t: Here): Promise<Scenic[]> {
 export const idOf = (s: Here) => `${s.lat},${s.lng}`;
 
 /** 출발지에서 모두 도는 짧은 순서 (직선거리 기준). 1·2등을 돌려주고, 진짜 도로 비교는 review에서 */
-export function bestOrders(from: Here, stops: Stop[]): Stop[][] {
+export function bestOrders<T extends Here>(from: Here, stops: T[]): T[][] {
   if (stops.length > 7) { // 너무 많으면 가까운 곳부터 차례로
-    const left = [...stops], out: Stop[] = [];
+    const left = [...stops], out: T[] = [];
     for (let at = from; left.length; at = out.at(-1)!) out.push(left.splice(left.reduce((b, x, i) => (distM(at, x) < distM(at, left[b]) ? i : b), 0), 1)[0]);
     return [out];
   }
-  const found: { d: number; o: Stop[] }[] = [];
-  const walk = (at: Here, d: number, done: Stop[], left: Stop[]) => {
+  const found: { d: number; o: T[] }[] = [];
+  const walk = (at: Here, d: number, done: T[], left: T[]) => {
     if (!left.length) {
       found.push({ d, o: done });
       if (found.length > 2) found.sort((a, b) => a.d - b.d).pop();
@@ -64,6 +64,13 @@ export function bestOrders(from: Here, stops: Stop[]): Stop[][] {
   };
   walk(from, 0, [], stops);
   return found.sort((a, b) => a.d - b.d).map((f) => f.o);
+}
+
+/** 출발지를 정하지 않고 모두 도는 짧은 순서 (직선거리) */
+export function dayOrder<T extends Here>(stops: T[]): T[] {
+  const long = (o: Here[]) => o.reduce((a, x, i) => a + (i ? distM(o[i - 1], x) : 0), 0);
+  return stops.map((s) => [s, ...bestOrders(s, stops.filter((x) => x !== s))[0]])
+    .reduce<T[]>((a, b) => (!a.length || long(b) < long(a) ? b : a), []);
 }
 
 type Leg = { m: number; s: number };

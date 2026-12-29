@@ -124,6 +124,15 @@ const forGoogle = (name: string, p: { lat: number | null; lng: number | null; po
   p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "") ? `${p.lat},${p.lng}` : p.poi?.source === "jp" && p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi?.address ?? ""}`.trim());
 /** 해외: 지금 있는 곳에서 거기까지 (출발지를 비우면 구글이 지금 위치로) */
 export const wayLink = (name: string, p: Parameters<typeof forGoogle>[1]) => `https://www.google.com/maps/dir/?api=1&destination=${forGoogle(name, p)}`;
+/** 해외: 순서대로 도는 길. 폰의 구글 지도는 한 번에 다섯 곳까지라 나눔 (앞 묶음의 끝에서 이어서) */
+export function dayLinks(stops: PoiHit[]): { from: number; to: number; href: string }[] {
+  const mode = stops.some((x, i) => i && distM(stops[i - 1], x) > 5000) ? "driving" : "walking", out = [];
+  for (let i = 0; i < stops.length - 1; i += 4) {
+    const at = stops.slice(i, i + 5).map((h) => forGoogle(h.name, h)), via = at.slice(1, -1).join("%7C");
+    out.push({ from: i + 1, to: i + at.length, href: `https://www.google.com/maps/dir/?api=1&origin=${at[0]}&destination=${at.at(-1)}${via && `&waypoints=${via}`}&travelmode=${mode}` });
+  }
+  return out;
+}
 /** 지도 앱 주소. 일본은 카카오맵에 없어서 구글 지도에서 일본어 이름으로 */
 export const mapLink = (h: PoiHit) => (h.poi.url ? h.poi.url.replace(/^http:/, "https:")
   : h.country === "JP" ? `https://www.google.com/maps/search/?api=1&query=${forGoogle(h.name, h)}`

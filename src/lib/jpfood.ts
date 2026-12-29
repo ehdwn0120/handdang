@@ -30,7 +30,8 @@ const fold = (s: string) => s && s.normalize("NFKD").replace(/[^a-z0-9]/g, "")
 
 type Row = { name: string; ko: string; keys: string[]; lat: number; lng: number; kind: string; pop: number; id: string };
 const files = new Map<string, Promise<Row[]>>();
-const grab = (path: string) => fetch(`${import.meta.env.BASE_URL}geo/jp/1/${path}.json`).then((r) => { if (!r.ok) throw new Error(`jp ${r.status}`); return r.json(); });
+// ?2: 명소 위치만 고친 판. 폰에 저장된 옛 파일 대신 새로 받게
+const grab = (path: string) => fetch(`${import.meta.env.BASE_URL}geo/jp/1/${path}.json${path === "spots" ? "?2" : ""}`).then((r) => { if (!r.ok) throw new Error(`jp ${r.status}`); return r.json(); });
 function keep(path: string, make: (j: any) => Row[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (!files.has(path)) files.set(path, grab(path).then(make).catch((e) => { files.delete(path); throw e; }));
   return files.get(path)!;

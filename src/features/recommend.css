@@ -192,6 +192,16 @@
 .cart-undo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cart-undo button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font-weight: 800; }
 
+.cart-day { font-size: 13px; color: var(--ink-2); line-height: 1.5; word-break: keep-all; }
+.cart-day b { margin-right: 4px; color: var(--fact); }
+.cart-pic { flex: none; position: relative; }
+.cart-no { position: absolute; left: -6px; top: -6px; width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; background: var(--fact); color: var(--card); font-size: 13px; font-weight: 700; font-style: normal; }
+.cart-ways { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
+.cart-ways .btn { flex: 1; min-height: 54px; white-space: nowrap; text-decoration: none; }
+/* 이름이 길면 이름만 줄이고 거리는 늘 보이게 */
+.rec-near { display: flex; white-space: pre; }
+.rec-near i { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
+
 /* 추천 코스 · 가까운 순 */
 .rec-head h3 { flex: 1; }
 .rec-head { gap: 12px; }

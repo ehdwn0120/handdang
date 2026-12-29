@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion } from "../geo/regions";
 import { byFame, callPref, shortPref, TOP_JP, townsIn, ZONES, zoneOf } from "../geo/japan";
-import { findPick, keyOf, tripAround, useCart } from "../lib/cart";
+import { byDist, findPick, keyOf, closest, tripAround, useCart } from "../lib/cart";
 import { kindOfFood, walkCourses } from "../lib/course";
 import { distM } from "../lib/here";
+import { nick } from "../lib/poi";
 import { eatsIn, naverUrl, spotsIn } from "../lib/jpfood";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft } from "../lib/store";
@@ -87,13 +88,17 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
   const toggle = (x: Rec) => { const had = inCart(x); set(had ? picks.filter((p) => p !== had) : [...picks, { hit: x.hit, code, kind: eats.includes(x) ? kindOfFood(x.hit) : "spot" }]); };
   const beside = sorted(zoneOf(code)?.prefs ?? []).filter((c) => c !== code);
   const open = pop?.startsWith("place:") ? [...(spots ?? []), ...eats].find((x) => `place:${keyOf(x.hit)}` === pop) : undefined;
-  const cards = (list: Rec[], id: string) => {
+  const [near, setNear] = useState(false); // 담은 곳에서 가까운 순
+  const sortBtn = mine.length > 0 && <button className="rec-sort" onClick={() => setNear(!near)} aria-label={`${near ? "추천순" : "가까운 순"}으로 바꾸기`}>{near ? "가까운 순" : "추천순"} ⇅</button>;
+  const cards = (all0: Rec[], id: string) => {
+    const list = near ? byDist(all0, mine) : all0;
     const shown = list.filter((x, i) => all.includes(id) || i < 6 || inCart(x)), more = list.length - shown.length;
     return <>
-      <div className="rec-two">{shown.map((x) => <Card key={keyOf(x.hit)} rec={x} kind={id === "eat" ? kindOfFood(x.hit) : "spot"} on={!!inCart(x)} been={wasHere(x)} from={at(code)} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${keyOf(x.hit)}` })} />)}</div>
+      <div className="rec-two">{shown.map((x) => <Card key={keyOf(x.hit)} rec={x} kind={id === "eat" ? kindOfFood(x.hit) : "spot"} on={!!inCart(x)} been={wasHere(x)} from={at(code)} near={closest(mine, x.hit)?.hit} onToggle={() => toggle(x)} onOpen={() => go({ pop: `place:${keyOf(x.hit)}` })} />)}</div>
       {more > 0 && <button className="btn rec-more" onClick={() => setAll(all + id)}>{more}곳 더 보기</button>}
     </>;
   };
+  const openNear = open && closest(mine, open.hit)?.hit;
   const savePlan = () => {
     const pois = mine.map(({ hit: h }) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
     useDraft.getState().setDraft({ ...emptyDraft(), title: pois.length ? "" : `${name} 여행`, status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
@@ -116,12 +121,12 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
         <CourseRow name={name} title={towns.length > 1 ? "처음이라면" : undefined} courses={courses} inCart={(h) => !!findPick(mine, h)} onOpen={(x) => go({ pop: `place:${keyOf(x.rec.hit)}` })}
           onAll={(c, on) => set(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec)).map((x) => ({ hit: x.rec.hit, code, kind: x.kind }))] : picks.filter((p) => !c.recs.some((x) => inCart(x.rec) === p)))} />
         <section className="rec-sec">
-          <div className="rec-head"><h3>꼭 가 볼 곳</h3></div>
+          <div className="rec-head"><h3>꼭 가 볼 곳</h3>{sortBtn}</div>
           {!spots ? <p className="muted rec-wait">찾는 중…</p> : !spots.length ? <p className="muted rec-wait">{failed ? "지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "아직 모아 둔 명소가 없어요."}</p> : cards(spots, "spot")}
         </section>
         {eats.length > 0 && (
           <section className="rec-sec">
-            <div className="rec-head"><h3>널리 알려진 식당·카페</h3></div>
+            <div className="rec-head"><h3>널리 알려진 식당·카페</h3>{sortBtn}</div>
             {cards(eats, "eat")}
           </section>
         )}
@@ -134,14 +139,14 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
         {picks.length > 0 && (
           <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
-            <b>담은 곳</b><span>{mine.length ? [...trip].filter(count).map((c) => `${callPref(c)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span><em>보기 ›</em>
+            <b>담은 곳</b><span>{mine.length ? [...trip].filter(count).map((c) => `${callPref(c)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span><em>{mine.length > 1 ? "경로 보기" : "보기"} ›</em>
           </button>
         )}
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} onClick={savePlan}>{mine.length ? `담은 곳 ${mine.length}곳으로 계획 만들기` : `${name} 여행 계획 만들기`}</button>
       </div>
       {pop === "pick-tip" && <PickTip />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
-      {open && <PlaceSheet key={keyOf(open.hit)} rec={{ hit: open.hit }} from={at(code)} base="" been={wasHere(open)} on={!!inCart(open)} onToggle={() => toggle(open)} onClose={back} />}
+      {open && <PlaceSheet key={keyOf(open.hit)} rec={{ hit: open.hit }} from={openNear ?? at(code)} base={openNear ? nick(openNear.name) : ""} been={wasHere(open)} on={!!inCart(open)} onToggle={() => toggle(open)} onClose={back} />}
     </main>
   );
 }
