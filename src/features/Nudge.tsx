@@ -116,7 +116,7 @@ function NudgeCard({ trips, children }: { trips: TripFull[]; children: ReactNode
       <div className="nudge card" role="region" aria-label="선물 고양이">
         <button className="nudge-open" onClick={() => { ok(); sessionStorage.setItem(GIFT_OPEN, "1"); go({ tab: "land", pop: "land-cat" }); }}>
           <div className="nudge-cover nudge-cat"><img src={catSrc(id)} alt="" /></div>
-          <div className="nudge-body"><h4>{n > 1 ? `선물 고양이 ${n}마리가 왔어!` : `선물이야! ${name}`}</h4><p className="nudge-cap">도장 {stamps}개 모은 선물 · 골라 보기</p></div>
+          <div className="nudge-body"><h4>{n > 1 ? `선물 고양이 ${n}마리가 왔어!` : `${name} 선물!`}</h4><p className="nudge-cap">도장 {stamps}개 모았어!</p></div>
         </button>
         <button className="icon-btn nudge-x" aria-label="선물 카드 닫기" onClick={ok}><X size={18} /></button>
       </div>
