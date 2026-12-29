@@ -647,6 +647,12 @@ export default function MapView(p: Props) {
       const at: [number, number][] = [[0, up], [0, down], [right, 0], [left, 0], [right, up / 2], [left, up / 2], [right, down / 2], [left, down / 2]];
       return at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); // 가장 조금 움직이는 자리부터
     };
+    /** 화면 가장자리에 걸린 이름은 안쪽으로 밀고, 땅 가운데가 화면 밖이면 숨김 → 글자가 반만 보이지 않게 */
+    const wide = map.current!.getContainer().getBoundingClientRect();
+    const inside = (r: DOMRect, off: { x: number; y: number }): [number, number][] => {
+      const l = r.left - off.x - wide.left - 4, rr = wide.right - 4 - (r.right - off.x), dx = l < 0 ? -l : rr < 0 ? rr : 0;
+      return Math.abs(dx) > r.width / 2 + 4 ? [] : [[dx, 0]];
+    };
     // 집 표시와 겹치는 이름은 맨 뒤로 → 다른 이름의 자리를 빼앗지 않고 남은 자리로 비켜 감
     const last = (mk: maplibregl.Marker) => Number(onHouse(mk.getElement().getBoundingClientRect(), mk.getOffset()));
     const names = labels.current.filter((mk) => !isBadge(mk));
@@ -656,7 +662,7 @@ export default function MapView(p: Props) {
       const r0 = el.getBoundingClientRect();
       if (r0.width === 0) { el.classList.add("is-hidden"); continue; }
       const tries = onHouse(r0, off) ? besideHouse(r0, off) // 집 표시와 겹치는 이름만 비켜 줌
-        : [[0, 0] as [number, number]];
+        : inside(r0, off);
       let ok: [number, number] | null = null;
       for (const [dx, dy] of tries) {
         const r = { left: r0.left - off.x + dx, right: r0.right - off.x + dx, top: r0.top - off.y + dy, bottom: r0.bottom - off.y + dy };

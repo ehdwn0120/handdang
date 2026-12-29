@@ -162,7 +162,7 @@
 /* 아래 고정: 담은 곳 요약 + 계획 만들기 */
 .form-save.with-cart { flex-direction: column; align-items: center; gap: 8px; background: var(--ground); border-top: 1px solid var(--line); padding-top: 8px; }
 .rec-page.has-cart { padding-bottom: calc(var(--safe-bottom) + 150px); }
-.cart-bar { width: 100%; max-width: 640px; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 4px; border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
+.cart-bar { width: 100%; max-width: 640px; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
 .cart-bar b { flex: none; font-weight: 800; }
 .cart-bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 .cart-bar em { flex: none; font-style: normal; font-weight: 700; color: var(--fact); }
@@ -183,7 +183,7 @@
 .cart-img { flex: none; width: 48px; height: 48px; border-radius: 12px; background: var(--well) center / cover; display: grid; place-items: center; font-size: 18px; }
 .cart-name { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .cart-name b, .cart-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cart-name b { font-size: 15px; }
+.cart-name b { font-size: 15px; white-space: normal; word-break: keep-all; }
 .cart-name small { font-size: 13px; color: var(--ink-2); }
 .cart-sec li .icon-btn { flex: none; color: var(--ink-2); margin-right: -10px; }
 .cart-other { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 600; color: var(--ink-2); }
@@ -218,8 +218,7 @@
 .when > button:nth-of-type(odd) { border-right: 1px solid var(--line); }
 .when > button:nth-of-type(-n+2) { border-bottom: 1px solid var(--line); }
 .when > button small { display: block; margin-bottom: 2px; color: var(--ink-2); font-size: 13px; font-weight: 600; }
-.when > button b { display: block; font: var(--serif-w) 18px/1.3 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.when > button:first-child b { font: 700 16px/1.38 var(--sans); }
+.when > button b { display: block; font: 700 16px/1.38 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .when > button b.on { color: var(--fact); }
 .when > button b.no { color: var(--ink-2); }
 .fit { width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto; padding: 14px 20px calc(var(--safe-bottom) + 16px); background: var(--card); border-radius: 20px 20px 0 0; animation: ps-up .25s cubic-bezier(.2, .8, .2, 1); }
@@ -246,7 +245,7 @@
 .where-go { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .where-go .btn { min-height: 60px; border-radius: 16px; padding: 0 8px; background: var(--fact-soft); color: var(--fact); font: var(--serif-w) 18px var(--serif); }
 .where-cart { grid-column: 1 / -1; min-height: 44px; border: 0; background: none; color: var(--fact); font-size: 15px; font-weight: 700; }
-.where-h { margin: 26px 2px 12px; font-size: 18px; }
+.where-h { margin: 26px 0 12px; font-size: 18px; }
 .sido-grid.four { grid-template-columns: repeat(4, 1fr); gap: 10px 8px; }
 .sido-grid.four .btn { min-height: 56px; padding: 0 2px; font: var(--serif-w) 16px var(--serif); }
 

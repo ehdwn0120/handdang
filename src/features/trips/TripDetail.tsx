@@ -131,7 +131,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
               <div style={{ minWidth: 0 }}>
                 <b>{p.name}</b>
                 <p className="muted">{[p.poi!.category, getRegion(p.regionCode)?.name].filter(Boolean).join(" · ")}</p>
-                {p.poi!.address && <p className="muted">{p.poi!.address}</p>}
+                {p.poi!.address && p.poi!.address !== getRegion(p.regionCode)?.name && <p className="muted">{p.poi!.address}</p>}
                 {p.poi!.phone && <a className="muted" href={`tel:${p.poi!.phone}`}>{p.poi!.phone}</a>}
               </div>
             </div>

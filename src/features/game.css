@@ -134,7 +134,7 @@ button.cat-say:active img { transform: scale(.92) rotate(-4deg); }
 .chain-names { margin-top: 4px; font-size: 15px; line-height: 1.5; word-break: keep-all; }
 .btn.chain-next { width: 100%; margin-top: 12px; font-size: 15px; font-weight: 400; }
 .chain-next b { color: var(--fact); }
-.stamps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; }
+.stamps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; gap: 14px 8px; }
 .stamps li { display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 13px; line-height: 1.3; word-break: keep-all; }
 .stamps i { width: 70px; height: 70px; border-radius: 50%; display: grid; place-items: center; background: var(--foam); border: 2.5px solid var(--deep); transform: rotate(-5deg); }
 .stamps li:nth-child(3n + 2) i { transform: rotate(4deg); }
@@ -213,6 +213,9 @@ button.cat-say:active img { transform: scale(.92) rotate(-4deg); }
 .old .spin-map { padding: 6px 0; }
 .old .spin-map canvas { cursor: pointer; }
 .old-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-height: 27dvh; overflow-y: auto; padding: 4px 2px 10px; scrollbar-width: none; }
+.old-names.four { display: grid; grid-template-columns: repeat(4, 1fr); }
+.old-names.four button { position: relative; justify-content: center; padding: 0 4px; }
+.old-names.four b { position: absolute; top: -4px; right: 0; }
 .old-names button { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; padding: 0 13px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; }
 .old-names button.on { background: var(--deep); color: #fff; }
 .old-names button:disabled { opacity: .55; }

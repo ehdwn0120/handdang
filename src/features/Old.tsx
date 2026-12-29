@@ -64,7 +64,7 @@ export default function Old({ trips }: { trips: TripFull[] }) {
       <PageBar title={sido ? shortSido(getRegion(sido)?.name ?? "") : "예전에 다녀온 곳"} />
       <p className="old-tip">{sido ? "다녀온 곳을 모두 눌러 주세요" : "시·도를 누르면 안으로 들어가요"}</p>
       <div className="spin-map"><canvas ref={canvas} aria-hidden="true" onClick={(e) => { const z = at.current?.(e.clientX, e.clientY); if (z) (sido ? toggle(own(z)) : open(z)); }} /></div>
-      <div className="old-names">
+      <div className={sido ? "old-names" : "old-names four"}>
         {list.map((r) => {
           const lock = !!sido && locked.has(r.code), yes = sido ? lock || has(r.code) : n(r.code) > 0;
           return (

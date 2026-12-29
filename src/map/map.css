@@ -6,9 +6,10 @@
   color: var(--ink);
   white-space: nowrap;
 }
-.map-label { z-index: 1; } /* 냥이보다 앞: 이름이 가려지지 않게 */
+.map-label, .map-pin { z-index: 1; } /* 냥이보다 앞: 이름이 가려지지 않게 */
 .map-near { font-weight: 500; color: var(--ink-2); text-shadow: 0 0 2px var(--map-far), 0 0 4px var(--map-far); }
 .map-near.small { font-size: 11px; }
+.map-label { text-align: center; }
 .map-label small { display: block; font-size: 11px; font-weight: 500; line-height: 1.2; }
 .map-label.selected { font-size: 16px; }
 .map-label.selected::before { content: "✓ "; }

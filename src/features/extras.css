@@ -5,7 +5,7 @@
 .recap-years .icon-btn:disabled { opacity: .3; }
 .recap-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .recap-tile { padding: 16px; display: grid; gap: 2px; }
-.recap-tile b { font-size: 34px; font-weight: 800; color: var(--fact); letter-spacing: -.5px; }
+.recap-tile b { font-variant-numeric: proportional-nums; font-size: 34px; font-weight: 800; color: var(--fact); letter-spacing: -.5px; }
 .recap-tile small { font-size: 16px; margin-left: 2px; }
 .recap-tile span { font-size: 13px; color: var(--ink-2); }
 .recap-line { margin-top: 10px; padding: 14px 16px; font-size: 15px; }
@@ -30,12 +30,12 @@
 
 .conq-hero { margin-top: 8px; padding: 18px; }
 .conq-big { font-size: 18px; margin: 2px 0 10px; }
-.conq-big b { font-size: 34px; font-weight: 800; color: var(--fact); letter-spacing: -.8px; }
+.conq-big b { font-variant-numeric: proportional-nums; font-size: 34px; font-weight: 800; color: var(--fact); letter-spacing: -.8px; }
 .conq-big span { color: var(--ink-2); }
 .conq-sub { margin-top: 10px; font-size: 13px; }
 .conq-bar { display: block; height: 8px; border-radius: 99px; background: var(--well); overflow: hidden; }
 .conq-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
-.conq-row { width: 100%; display: grid; grid-template-columns: 64px 1fr 52px; align-items: center; gap: 10px; min-height: 48px; border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
+.conq-row { width: 100%; display: grid; grid-template-columns: 64px 1fr 52px; align-items: center; gap: 10px; min-height: 48px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
 .conq-row + .conq-row { border-top: 1px solid var(--line); }
 .conq-row small { color: var(--ink-2); font-size: 13px; text-align: right; }
 .rs-conq { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; margin: 0; min-height: 44px; font-size: 13px; color: var(--ink-2); }
@@ -60,7 +60,6 @@
 .ask-push img { display: block; margin: 0 auto 12px; object-fit: contain; }
 .gate-sheet.ask-push h2 { font-size: 24px; line-height: 1.35; margin: 0 0 8px; padding: 0; }
 .ask-push p { font-size: 15px; color: var(--ink-2); }
-.nudge ~ .fab { align-self: end; } /* 카드가 커도 ? 버튼 아래에 */
 .nudge-no { color: var(--ink-2); }
 .nudge-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; color: var(--ink-2); }
 .year-title-btn { min-height: 44px; border: 0; background: none; padding: 0; font: inherit; color: inherit; display: flex; align-items: baseline; gap: 8px; }
@@ -93,16 +92,16 @@ body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 17
 @keyframes dlg-up { from { transform: translateY(100%); } }
 @keyframes dlg-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dlg, .dlg-dim, .toast { animation: none; } }
-.conq-legend { flex-wrap: wrap; justify-content: center; margin-top: 12px; font-size: 13px; }
+.legend.conq-legend { flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; font-size: 13px; }
 .conq-legend > :first-child { flex-basis: 100%; justify-content: center; }
 .conq-bar > i { background: var(--v3); }
 .conq-row small b { font-family: var(--serif); font-weight: var(--serif-w); color: var(--fact); }
 
 /* 팀 초대 */
 .team-back { position: fixed; z-index: 60; }
-.team-sheet { position: relative; max-height: 96dvh; overflow-y: auto; display: grid; gap: 10px; }
+.team-sheet { position: relative; max-height: 96dvh; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 10px; }
 .team-sheet .btn { min-height: 56px; }
-.team-x { position: absolute; top: 12px; right: 12px; }
+.team-x { position: absolute; top: 20px; right: 8px; } /* 제목 줄과 같은 높이, 오른쪽 여백에 맞춤 */
 .team-head { display: flex; align-items: center; gap: 12px; padding-right: 36px; word-break: keep-all; }
 @media (max-width: 359px) { .team-head { gap: 8px; } .team-head img { width: 64px; height: 64px; } .team-head h2 { font-size: 18px; } }
 .team-qr { width: 176px; height: 176px; margin: 2px auto 0; padding: 6px; border: 3px solid var(--v1); border-radius: 16px; background: #fff; overflow: hidden; }
@@ -180,7 +179,7 @@ img.bust { object-fit: cover !important; object-position: bottom; padding: 12% 6
 .pic-zoom input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgb(15 58 80 / .35); }
 .set-foot { margin: 14px 0 0; text-align: center; font-size: 13px; }
 .set-foot button, .set-foot a { display: inline-block; min-height: 44px; padding: 12px 8px; border: 0; background: none; color: inherit; font: inherit; line-height: 20px; }
-.set-pane { position: relative; max-height: 92dvh; overflow-y: auto; }
+.set-pane { position: relative; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
 .set-pane h2 { margin-bottom: 8px; padding-right: 40px; word-break: keep-all; }
 .set-pane h3 { margin: 14px 0 4px; font: 600 15px Pretendard, sans-serif; color: var(--ink-2); }
 .set-pane hr { margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
@@ -191,7 +190,7 @@ img.bust { object-fit: cover !important; object-position: bottom; padding: 12% 6
 .set-pane .set-seg > .set-pick:only-child { max-width: none; }
 .set-note { font-size: 15px; line-height: 1.5; word-break: keep-all; }
 a.set-row { text-decoration: none; }
-.form-more { margin-top: 18px; }
+.form-more { width: 100%; margin-top: 18px; }
 
 /* 일본 */
 .rs-todo h3 { font-size: 15px; margin: 2px 0 6px; }

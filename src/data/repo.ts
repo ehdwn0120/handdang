@@ -18,7 +18,7 @@ export function useAllTrips(): TripFull[] | undefined {
     const kBy = group(marks.filter((k) => !k.deletedAt), (k) => k.target);
     return trips
       .filter((t) => !t.deletedAt)
-      .map((t) => ({ ...t, places: pBy[t.id] ?? [], media: (mBy[t.id] ?? []).sort((a, b) => a.sort - b.sort), marks: kBy[t.id] ?? [] }))
+      .map((t) => ({ ...t, places: (pBy[t.id] ?? []).sort((a, b) => +!a.poi - +!b.poi || a.updatedAt - b.updatedAt), media: (mBy[t.id] ?? []).sort((a, b) => a.sort - b.sort), marks: kBy[t.id] ?? [] }))
       .sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? "") || b.createdAt - a.createdAt);
   });
 }
@@ -117,19 +117,20 @@ export async function saveTrip(input: TripInput): Promise<string> {
     const oldPlaces = (await db.places.where("tripId").equals(id).toArray()).filter((p) => !p.deletedAt);
     const keyOf = (p: { regionCode: string; poi?: Poi | null }) => (p.poi ? `${p.poi.source}:${p.poi.id}` : `r:${p.regionCode}`);
     const want = new Map<string, Omit<Place, "id" | "tripId" | "updatedAt" | "deletedAt">>();
-    for (const code of input.regionCodes)
-      want.set(`r:${code}`, { regionCode: code, regionPath: placePath(code), name: getRegion(code)?.name ?? code, lat: null, lng: null, visitedOn: null, memo: "", poi: null });
     for (const d of input.pois)
       want.set(keyOf(d), { regionCode: d.regionCode, regionPath: placePath(d.regionCode), name: d.name, lat: d.lat, lng: d.lng, visitedOn: null, memo: "", poi: d.poi });
+    for (const code of input.regionCodes)
+      want.set(`r:${code}`, { regionCode: code, regionPath: placePath(code), name: getRegion(code)?.name ?? code, lat: null, lng: null, visitedOn: null, memo: "", poi: null });
+    const nth = [...want.keys()], at = (k: string) => now + nth.indexOf(k); // 순서 칸이 따로 없어, 고친 시각을 1ms씩 달리해 고른 순서를 남김
     const have = new Set<string>();
     for (const p of oldPlaces) {
       const k = keyOf(p);
       if (!want.has(k)) await db.places.update(p.id, { deletedAt: now, updatedAt: now });
-      else { have.add(k); await db.places.update(p.id, { ...want.get(k)!, updatedAt: now }); }
+      else { have.add(k); await db.places.update(p.id, { ...want.get(k)!, updatedAt: at(k) }); }
     }
     for (const [k, v] of want) {
       if (have.has(k)) continue;
-      await db.places.put({ id: uid(), tripId: id, ...v, updatedAt: now, deletedAt: null });
+      await db.places.put({ id: uid(), tripId: id, ...v, updatedAt: at(k), deletedAt: null });
     }
 
     // 유튜브
