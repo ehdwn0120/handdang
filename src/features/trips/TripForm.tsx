@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { justName, naverUrl, searchJapan } from "../../lib/jpfood";
 import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
 import { locate } from "../../geo/locate";
 import { computeVisits, dropDraftBlobs, findYoutubeOwner, saveTrip, type DraftPhoto, type TripFull } from "../../data/repo";
@@ -47,6 +48,23 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const biasCode = draft ? [...draft.pois.map((x) => x.regionCode), ...draft.regionCodes].reverse().find((c) => !c.startsWith("KR")) ?? (initialRegion && !initialRegion.startsWith("KR") ? initialRegion : null) : null;
   const bias = biasCode ? getRegion(biasCode)?.center ?? null : null;
   const biasKey = bias?.join(",") ?? "";
+  // 일본: 지금 고른 일본 지역, 없으면 지금 있는 일본. "교토 이치란"처럼 도시를 써도 됨
+  const hereJp = localStorage.getItem("handdang-here"), jpCode = /^JP./.test(biasCode ?? "") ? biasCode : hereJp?.startsWith("JP-") ? hereJp : biasCode === "JP" ? "JP" : null, inJapan = !!jpCode;
+  const lastPoi = draft?.pois.filter((x) => x.regionCode === biasCode && x.lat != null).at(-1);
+  const [jp, setJp] = useState<{ q: string; hits: PoiHit[]; pref: string | null; bad?: boolean } | null>(null);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return setJp(null);
+    let live = true;
+    const t = setTimeout(() => void (async () => {
+      const here = inJapan ? await Promise.race([getHere(), new Promise<null>((r) => setTimeout(() => r(null), 300))]) : null;
+      const near = here && !inKorea(here) ? here : lastPoi ? { lat: lastPoi.lat!, lng: lastPoi.lng! } : null;
+      const r = await searchJapan(term, jpCode, near).catch(() => ({ hits: [], pref: null, bad: true }));
+      if (live) setJp({ q: term, ...r });
+    })(), 350);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, jpCode, lastPoi]);
   const romaji = useMemo(() => romajiCandidates(q), [q]);
 
   // 가게·장소 검색 (입력 멈추고 0.35초 뒤)
@@ -155,7 +173,8 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const ourKeys = new Set(ourHits.map((o) => keyOf(o.hit)));
   const nearShown = near.filter((h) => !ourKeys.has(keyOf(h)));
   const nearKeys = new Set(nearShown.map(keyOf));
-  const restHits = hits.filter((h) => !ourKeys.has(keyOf(h)) && !nearKeys.has(keyOf(h)));
+  const jpHits = q.trim().length < 2 ? [] : (jp?.hits ?? []).filter((h) => !ourKeys.has(keyOf(h))).slice(0, inJapan || jp?.pref ? 12 : 3), jpNames = jp && jp.q === q.trim() && jp.pref && /[가-힣]/.test(q) ? justName(q, jpCode) : null;
+  const restHits = hits.filter((h) => (inJapan ? h.country !== "KR" : true) && !ourKeys.has(keyOf(h)) && !nearKeys.has(keyOf(h)));
   const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
   const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
   const city = !draft.id && isWhole(initialRegion) ? getRegion(initialRegion)! : null, gus = city ? partsOf(city.code) : [];
@@ -258,6 +277,17 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const suggestRegions = photoRegions.filter((c) => !allCodes.includes(c));
   const daysDiffer = photoDays && (photoDays[0] !== draft.startDate || (photoDays[1] !== photoDays[0] ? photoDays[1] : null) !== draft.endDate);
 
+  const jpList = jpHits.length > 0 && <>
+    <li className="results-head">일본 식당·명소</li>
+    {jpHits.map((h) => (
+      <li key={keyOf(h)}>
+        <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
+          <Pin size={16} />
+          <span style={{ minWidth: 0 }}><b>{h.name}</b><span className="muted poi-cap">{h.caption}</span></span>
+        </button>
+      </li>
+    ))}
+  </>;
   return (
     <div className="page form-page" hidden={hidden} aria-label="기록 추가">
       <div className="page-inner">
@@ -302,7 +332,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               enterKeyHint="search"
             />
           </div>
-          {(ourHits.length > 0 || nearShown.length > 0 || results.length > 0 || cityHits.length > 0 || hits.length > 0 || hitsBusy) && (
+          {(ourHits.length > 0 || nearShown.length > 0 || results.length > 0 || cityHits.length > 0 || jpHits.length > 0 || restHits.length > 0 || hitsBusy) && (
             <ul className="results" role="listbox">
               {ourHits.length > 0 && <li className="results-head">우리가 간 곳</li>}
               {ourHits.map((o) => (
@@ -330,6 +360,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   </button>
                 </li>
               ))}
+              {inJapan && jpList}
               {results.length > 0 && <li className="results-head">동네·지역</li>}
               {results.map((r) => {
                 const on = draft.regionCodes.includes(r.code);
@@ -350,6 +381,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   </button>
                 </li>
               ))}
+              {!inJapan && jpList}
               {(restHits.length > 0 || hitsBusy) && (
                 <li className="results-head">
                   가게·장소 {hitsBusy && <span className="muted">찾는 중…</span>}
@@ -370,7 +402,15 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               ))}
             </ul>
           )}
-          {q.trim().length >= 2 && hasHangul(q) && !hitsBusy && !hits.some((h) => h.country !== "KR") && (
+          {jpNames && (
+            <div className="jp-more">
+              <p className="muted">{jp!.bad ? "일본 식당 목록을 못 받았어요. 인터넷을 확인해 주세요." : jpHits.length ? "찾는 곳이 없나요?" : "목록에 없는 가게예요."}</p>
+              <a className="btn btn-sm" href={naverUrl(q, jpCode)} target="_blank" rel="noopener noreferrer">네이버에서 찾아보기</a>
+              <button className="btn btn-sm" onClick={() => void addPoi(jpNames)}>이 이름으로 남기기</button>
+            </div>
+          )}
+          {inJapan && q.trim().length >= 2 && jp && !jp.pref && <p className="hint">도시를 같이 써 주세요. 예: 오사카 이치란</p>}
+          {q.trim().length >= 2 && !(jpNames && jpHits.length) && hasHangul(q) && !hitsBusy && !hits.some((h) => h.country !== "KR") && (
             <button
               className="btn btn-sm"
               onClick={async () => {

@@ -223,13 +223,13 @@ function osmLabel(key: string, value: string) {
 
 /** 다른 지도 앱에서 열기 */
 export function mapLinks(name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) {
-  const q = encodeURIComponent(p.poi?.address ? `${name} ${p.poi.address}` : name);
+  const q = encodeURIComponent(p.poi?.source === "jp" ? (p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi.address}`) : p.poi?.address ? `${name} ${p.poi.address}` : name);
   const links: { label: string; href: string }[] = [];
   if (p.poi?.source === "kakao") links.push({ label: "카카오맵", href: p.poi.url });
-  links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
+  links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address && p.poi.source !== "jp" ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
   links.push({
     label: "구글 지도",
-    href: p.lat != null && p.lng != null && p.poi?.source !== "kakao"
+    href: p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "")
       ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
       : `https://www.google.com/maps/search/?api=1&query=${q}`,
   });

@@ -1,0 +1,102 @@
+// 일본 식당·명소를 한글로 찾기: 일본어 이름의 소리와 한글을 소리 뼈대로 견줌. 현별 파일은 쓸 때 한 번만 받음 (scripts/build-jpfood.py)
+//  자료: Overture Maps · Foursquare (CDLA-Permissive-2.0, Apache-2.0)
+import { cityIn, shortPref, zoneOf, ZONES } from "../geo/japan";
+import { getRegion, searchCities } from "../geo/regions";
+import { distM, type Here } from "./here";
+import type { PoiHit } from "./poi";
+
+const KIND = ["식당", "라멘 식당", "초밥 식당", "우동·소바 식당", "고기 식당", "이자카야 식당", "카페", "빵집·베이커리", "디저트 카페", "술집", "햄버거·패스트푸드", "양식 식당", "중식 식당", "한식 식당", "해산물 식당", "카레 식당", "오코노미야키 식당"];
+
+const CHO = "K K n T T r m P P S S . C C C K T P H".split(" "), JUNG = "a e a e o e o e o a e e o u o e i u u i i".split(" ");
+/** 소리 뼈대: 카/가, 도/토, 츠/쓰/즈, 긴소리처럼 사람마다 다르게 적는 것을 하나로. "킨류라멘" "긴류 라면"… */
+export function soundKey(s: string): string {
+  let o = "", latin = "";
+  const flush = () => { o += fold(latin); latin = ""; };
+  for (const ch of s.normalize("NFC").toLowerCase()) {
+    const n = ch.charCodeAt(0) - 0xac00;
+    if (n >= 0 && n < 11172) {
+      flush();
+      const c = Math.floor(n / 588), v = Math.floor((n % 588) / 28), t = n % 28;
+      o += (CHO[c] === "." ? "" : (c === 9 || c === 10) && v === 18 ? "C" : CHO[c]) + JUNG[v] + (t === 4 || t === 16 || t === 21 ? "N" : ""); // 쓰 = 츠
+    } else if (/[a-z0-9\u00e0-\u024f]/.test(ch)) latin += ch;
+    else if (/[぀-ヿ一-鿿]/.test(ch)) { flush(); o += ch; }
+  }
+  flush();
+  return o.replace(/ou/g, "o").replace(/ei/g, "e").replace(/([aiueo])\1+/g, "$1");
+}
+const fold = (s: string) => s && s.normalize("NFKD").replace(/[^a-z0-9]/g, "")
+  .replace(/tsu/g, "Cu").replace(/tch|ts|ch|[jz]/g, "C").replace(/sh/g, "S").replace(/ph|[hfv]/g, "H").replace(/[kgqcx]/g, "K").replace(/[td]/g, "T").replace(/[bp]/g, "P").replace(/s/g, "S").replace(/l/g, "r")
+  .replace(/[wy](?=[aiueo])/g, "").replace(/[mn](?![aiueo])/g, "N").replace(/([KTPSC])\1+/g, "$1");
+
+type Row = { name: string; ko: string; keys: string[]; lat: number; lng: number; kind: string; pop: number; id: string };
+const files = new Map<string, Promise<Row[]>>();
+const grab = (path: string) => fetch(`${import.meta.env.BASE_URL}geo/jp/1/${path}.json`).then((r) => { if (!r.ok) throw new Error(`jp ${r.status}`); return r.json(); });
+function keep(path: string, make: (j: any) => Row[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (!files.has(path)) files.set(path, grab(path).then(make).catch((e) => { files.delete(path); throw e; }));
+  return files.get(path)!;
+}
+const food = (pref: string) => keep(pref.slice(3), (j: { x: number; y: number; rows: string }) => j.rows.split("\n").map((l) => {
+  const [name, says, x, y, k, pop] = l.split("|"), all = says ? says.split(";") : [];
+  return { name, ko: all[0] ?? "", keys: [...new Set([...all, ...(all.length ? [] : [name])].map(soundKey))], lng: j.x + Number(x) / 1e4, lat: j.y + Number(y) / 1e4, kind: KIND[Number(k)], pop: Number(pop), id: `${pref}:${x}:${y}:${name}` };
+}));
+/** 명소: 한글 이름과 다르게 부르는 이름들 [이름, "별명 별명", 일본어, 현, 경도, 위도, 종류] */
+const spots = () => keep("spots", (j: [string, string, string, string, number, number, string][]) => j.map(([ko, also, ja, p, lng, lat, kind]) => (
+  { name: ja, ko, keys: [ko, ...also.split(",").filter(Boolean), ja].map(soundKey), lng, lat, kind, pop: 9, id: `JP-${p}:${ko}` })));
+
+/** 가게 이름이 아니라 종류라서, 이름에 없어도 되는 말 */
+const PLAIN = /^(라멘|라면|스시|초밥|우동|소바|식당|맛집|카페|커피|이자카야|야키니쿠|본점|지점|점|일본|가게)$/;
+
+/** 검색어 앞뒤의 도시·현 이름으로 어느 현인지 ("교토 이치란"). 없으면 지금 보는 곳 */
+function prefFrom(words: string[], code: string | null): { pref: string | null; named: boolean; rest: string[]; at?: Here } {
+  for (const w of words.length > 1 ? words : []) {
+    const pref = ZONES.flatMap((z) => z.prefs).find((p) => cityIn(p) === w || shortPref(getRegion(p)?.name ?? "") === w || getRegion(p)?.name === w);
+    if (pref) return { pref, named: true, rest: words.filter((x) => x !== w) };
+    const c = searchCities(w).find((x) => x.country === "JP" && x.name.replace(/시$/, "") === w.replace(/시$/, ""));
+    const near = c && ZONES.flatMap((z) => z.prefs).map((p) => ({ p, d: distM(c, { lng: getRegion(p)!.center[0], lat: getRegion(p)!.center[1] }) })).sort((a, b) => a.d - b.d)[0];
+    if (c && near) return { pref: near.p, named: true, rest: words.filter((x) => x !== w), at: c };
+  }
+  const zone = code?.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null;
+  return { pref: zone ? zone.prefs.find((p) => cityIn(p) === zone.city)! : code?.startsWith("JP-") ? code : null, named: false, rest: words };
+}
+
+export type JapanFind = { hits: PoiHit[]; pref: string | null };
+/** code: 지금 보는 일본 지역. near: 가까운 곳부터 보여 줄 기준점 */
+export async function searchJapan(q: string, code: string | null, near: Here | null): Promise<JapanFind> {
+  const { pref, rest, at, named } = prefFrom(q.trim().split(/\s+/), code), from = at ?? near;
+  const list = await Promise.all([spots().catch(() => []), pref ? food(pref) : Promise.resolve([])]);
+  const words = rest.map((w) => (w.length > 3 ? w.replace(/점$/, "") : w));
+  const find = (ws: string[], rows: Row[]) => {
+    const ks = ws.map(soundKey).filter(Boolean), one = ks.join(""), raw = ws.join("").toLowerCase();
+    if (!one) return [];
+    return rows.map((r) => {
+      let s = r.ko.replace(/\s/g, "") === raw || r.name.toLowerCase() === raw ? 6 : r.name.toLowerCase().includes(raw) ? 3 : 0;
+      for (const k of r.keys) s = Math.max(s, k === one ? 5 : k.startsWith(one) ? 4 : one.length > 4 && k.includes(one) ? 2 : ks.length > 1 && ks.every((x) => k.includes(x)) ? 2 : 0);
+      if (s && r.ko.replace(/\s/g, "").includes(raw)) s += .9; // 뼈대만이 아니라 글자까지 같은 것 먼저
+      return { r, s };
+    }).filter((x) => x.s);
+  };
+  const every = q.trim().split(/\s+/), sights = () => { const all = find(every, list[0]); return all.length || !named ? all : run(list[0].filter((r) => r.id.startsWith(pref!))); }; // "나라 공원"의 나라는 도시가 아니라 이름
+  const run = (rows: Row[]) => { const all = find(words, rows); return all.length ? all : find(words.filter((w) => !PLAIN.test(w)), rows); };
+  const far = (r: Row) => (from ? Math.min(6, Math.log2(1 + distM(from, r) / 1000) * 2) : 0);
+  const rank = (x: { r: Row; s: number }) => x.s * 4 + x.r.pop * (from ? 0.1 : 0.5) - far(x.r);
+  const sort = (all: { r: Row; s: number }[]) => all.sort((a, b) => rank(b) - rank(a)).map((x) => x.r).filter((r, i, l) => from || l.findIndex((x) => x.name === r.name) === i); // 거리를 모르면 같은 이름은 구별이 안 되니 하나만
+  const where = (r: Row) => getRegion(r.id.slice(0, 5))?.name ?? "";
+  const hits = [...sort(sights()).slice(0, 3), ...sort(run(list[1])).slice(0, 12)].map((r): PoiHit => ({
+    name: r.ko || r.name, lat: r.lat, lng: r.lng, country: "JP",
+    caption: `${r.ko && r.ko !== r.name ? `${r.name} · ` : ""}${r.kind} · ${where(r)}${from && distM(from, r) < 30_000 ? ` · ${(distM(from, r) / 1000).toFixed(1)}km` : ""}`,
+    poi: { source: "jp", id: r.id, address: `${r.ko && r.ko !== r.name ? `${r.name}, ` : ""}${where(r)}`, /* 일본어 이름은 현지에서 보여 주거나 지도에서 찾을 때 씀 */ category: r.kind, phone: "", url: "" },
+  }));
+  return { hits, pref };
+}
+/** 네이버에서 찾아볼 말: 도시를 앞에 붙임 */
+export const naverUrl = (q: string, code: string | null) => {
+  const { pref, rest } = prefFrom(q.trim().split(/\s+/), code), city = pref ? cityIn(pref) : zoneOf(code ?? "")?.city ?? "일본";
+  return `https://search.naver.com/search.naver?query=${encodeURIComponent(`${city} ${rest.join(" ")}`)}`;
+};
+/** 어디에도 없는 가게를 이름만으로: 지금 보는 현(말한 도시)의 가운데에 */
+export function justName(q: string, code: string | null): PoiHit | null {
+  const { pref, rest, at } = prefFrom(q.trim().split(/\s+/), code);
+  if (!pref) return null;
+  const city = at ?? searchCities(cityIn(pref) ?? "").find((c) => c.country === "JP"), [lng, lat] = city ? [city.lng, city.lat] : getRegion(pref)!.center, name = rest.join(" ");
+  return { name, lat, lng, country: "JP", caption: getRegion(pref)!.name, poi: { source: "mine", id: `${pref}:${name}`, address: getRegion(pref)!.name, category: "", phone: "", url: "" } };
+}

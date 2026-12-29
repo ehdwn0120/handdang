@@ -45,4 +45,4 @@ export function distM(a: Here, b: Here) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 export const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`);
-export const inKorea = (p: Here) => p.lat > 32.8 && p.lat < 38.9 && p.lng > 124 && p.lng < 132;
+export const inKorea = (p: Here) => p.lat > 32.8 && p.lat < 38.9 && p.lng > 124 && p.lng < 132 && !(p.lng > 129 && p.lat < 34.9); // 후쿠오카·쓰시마 빼고
