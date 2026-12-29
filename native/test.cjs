@@ -99,7 +99,8 @@ const home = async () => { sh(`am start -n ${A}`); await until(() => top().inclu
   sh("cmd statusbar expand-notifications"); await wait(1500); shot("noti"); sh("cmd statusbar collapse"); await wait(800);
 
   // 알림을 눌러 꺼져 있던 앱을 켬
-  sh(`am force-stop ${P}`); sh(`am start -W -n ${A} -a android.intent.action.VIEW -d 'https://ehdwn0120.github.io/handdang/?team=f&open=trip-one'`); await wait(6000);
+  sh(`am force-stop ${P}`); console.log("켜기", sh(`am start -W -n ${A} -a android.intent.action.VIEW -d 'https://ehdwn0120.github.io/handdang/?team=f&open=trip-one'`)); await wait(6000);
+  console.log("켠 뒤", top().trim().slice(0, 200), "pid", sh(`pidof ${P} || true`)); console.log(adb("logcat", "-d", "-b", "crash").slice(-2500)); console.log(adb("logcat", "-d", "-b", "main,system,events").split("\n").filter((l) => l.includes(P) && /Force|Kill|died|am_|wm_|START|crash/i.test(l)).slice(-40).join("\n"));
   const p1 = await (await (await _android.devices())[0].webView({ pkg: P }, { timeout: 60000 })).page();
   ok("꺼져 있을 때 누른 알림", await until(() => p1.evaluate(() => performance.getEntriesByType("navigation")[0].name).then((u) => u.includes("open=trip-one")).catch(() => false)), p1.url());
 
