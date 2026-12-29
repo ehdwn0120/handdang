@@ -44,6 +44,7 @@
 .crumb-up button { gap: 3px; }
 .crumb-up b { color: var(--fact); }
 .map-cat { width: 62px; height: 62px; pointer-events: none; }
+.map-cat.small { width: 44px; height: 44px; }
 .map-cat i { display: block; height: 100%; background: center / contain no-repeat; filter: drop-shadow(0 3px 3px rgba(43, 58, 74, .28)); }
 /* 지금 있는 곳을 찾으면 폴짝 */
 .map-cat.hop i { transform-origin: 50% 100%; animation: cat-hop .5s cubic-bezier(.3, 1.5, .5, 1); }

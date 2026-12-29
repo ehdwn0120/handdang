@@ -269,7 +269,12 @@
 .wk-wait .btn { color: var(--ink); }
 /* 일본: 명소를 두 줄로, 룰렛 단추 하나는 넓게 */
 .where-go .wide { grid-column: 1 / -1; }
-.rec-two { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.rec-two { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; grid-auto-flow: dense; } /* 한 줄 카드 앞에 빈칸이 안 남게 */
 .rec-two .rec-card { width: auto; }
+.rec-two .flat { grid-column: 1 / -1; flex-direction: row; align-items: center; padding: 8px 12px 8px 8px; }
+.flat .rec-img { flex: none; width: 48px; height: 48px; border-radius: 12px; background: var(--paper-2); }
+.flat .rec-body { min-width: 0; padding: 0 12px; }
+.flat .rec-acts { flex: none; border: 0; }
+.flat .rec-acts button { padding: 0 14px; border-radius: 12px; background: var(--fact-soft); }
 .sido-grid a.btn { color: var(--ink); text-decoration: none; }
 .rec-more { width: 100%; margin-top: 12px; }

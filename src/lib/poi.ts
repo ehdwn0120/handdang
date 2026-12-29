@@ -237,11 +237,12 @@ function osmLabel(key: string, value: string) {
 export function mapLinks(name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null; regionCode?: string }) {
   const links: { label: string; href: string }[] = [];
   if (p.poi?.source === "kakao") links.push({ label: "카카오맵", href: p.poi.url });
-  links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address && p.poi.source !== "jp" ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
+  const abroad = !!p.regionCode && !p.regionCode.startsWith("KR");
+  if (abroad) links.push({ label: "가는 길", href: wayLink(name, p) });
+  else links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address && p.poi.source !== "jp" ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
   links.push({
     label: "구글 지도",
     href: `https://www.google.com/maps/search/?api=1&query=${forGoogle(name, p)}`,
   });
-  if (p.regionCode && !p.regionCode.startsWith("KR")) links.unshift({ label: "가는 길", href: wayLink(name, p) });
   return links;
 }

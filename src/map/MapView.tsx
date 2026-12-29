@@ -603,10 +603,12 @@ export default function MapView(p: Props) {
     if (!at || active.current.length === 1) return;
     const d = document.createElement("div"), pic = d.appendChild(document.createElement("i")); // 바깥 상자는 지도가 옮기므로 움직임은 안쪽 그림에
     d.className = catWas.current === props.current.cat ? "map-cat" : "map-cat hop";
+    const small = props.current.region === "JP"; // 이름이 촘촘한 일본 전체 지도: 작게, 옆 이름에 안 닿게 왼쪽으로
+    d.classList.toggle("small", small);
     catWas.current = props.current.cat ?? null;
     pic.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
-    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -7] }).setLngLat(at.at).addTo(map.current!);
+    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [small ? -9 : 0, -7] }).setLngLat(at.at).addTo(map.current!);
   }
 
   /** 국기 배지끼리 겹치면 서로 조금씩 밀어냄. 지도가 움직이는 동안 매 순간 계산 → 확대하면 제 나라로 부드럽게 돌아감 */

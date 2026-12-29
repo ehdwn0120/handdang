@@ -453,7 +453,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
 export function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
   // 사진 없는 카카오 가게: 다음 이미지 검색 사진 (화면에 보일 때만 찾기)
-  const [img, setImg] = useState(rec.img ?? "");
+  const [img, setImg] = useState(rec.img ?? ""), [flat, setFlat] = useState(false); // flat: 사진을 못 찾은 일본 카드는 한 줄로
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (rec.img || !box.current) return;
@@ -461,29 +461,30 @@ export function Card({ rec, kind, on, been, from, onToggle, onOpen }: { rec: Rec
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      photoFor(h.name, areaOf(h)).then((ph) => live && ph && setImg(ph.uri));
+      photoFor(h.name, areaOf(h)).then((ph) => { if (live) { if (ph) setImg(ph.uri); else setFlat(h.country === "JP"); } });
     }, { rootMargin: "200px" });
     io.observe(box.current);
     return () => { live = false; io.disconnect(); };
   }, [rec.img, h]);
   const mapUrl = mapLink(h);
   return (
-    <article ref={box} className={`rec-card${on ? " on" : ""}`}>
+    <article ref={box} className={`rec-card${on ? " on" : ""}${flat ? " flat" : ""}`}>
       <div className="rec-img" onClick={onOpen} style={img ? { backgroundImage: `url(${img})` } : undefined}>
-        {!img && <KindIcon kind={kind} size={30} />}
-        {been && <span className="rec-been">가 봤어요</span>}
+        {!img && <KindIcon kind={kind} size={flat ? 22 : 30} />}
+        {been && !flat && <span className="rec-been">가 봤어요</span>}
         {rec.badge && <span className="rec-badge">{rec.badge}</span>}
         {img && !rec.img && <small className="rec-g">다음</small>}
       </div>
       <button className="rec-body" onClick={onOpen}>
         <b>{h.name}</b>
+        {been && flat && <span className="rec-why">가 봤어요</span>}
         {/* 카드마다 같은 말은 빼고 상세에서만 */}
         {rec.why && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
         <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [`${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
       </button>
       <div className="rec-acts">
         {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}
-        <a href={mapUrl} target="_blank" rel="noopener noreferrer">지도</a>
+        {!flat && <a href={mapUrl} target="_blank" rel="noopener noreferrer">지도</a>}
         <button onClick={onToggle} aria-pressed={on}>{on ? <><Check size={14} /> 담음</> : <><Plus size={14} /> 담기</>}</button>
       </div>
     </article>
