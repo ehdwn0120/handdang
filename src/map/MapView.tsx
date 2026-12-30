@@ -718,7 +718,7 @@ export default function MapView(p: Props) {
     for (const size of tiny ? [44] : [62, 44]) for (const [x, y] of [[0, 0], [-12, 0], [12, 0], [-24, 0], [24, 0], [size / 2 + 18, size / 2 + 7], [-size / 2 - 18, size / 2 + 7], [0, size + 16]]) {
       const l = x0 + fx + x - size / 2 + 6, r = l + size - 12, b = y0 + fy + y - 4, t = b - size + 8;
       const over = words.reduce((sum, q) => sum + Math.max(0, Math.min(r, q.right) - Math.max(l, q.left)) * Math.max(0, Math.min(b, q.bottom) - Math.max(t, q.top)), 0);
-      const cost = over * 9 + Math.hypot(x, y) + (size < 62 ? 12 : 0);
+      const cost = over * .3 + Math.hypot(x, y) + (size < 62 ? 12 : 0);
       if (cost < best.cost) best = { x: fx + x, y: fy + y, small: size < 62, cost };
     }
     el.classList.toggle("small", best.small);
