@@ -25,6 +25,7 @@ function hit(fc: FeatureCollection, lng: number, lat: number): string | null {
 
 /** country를 모르면(사진 GPS 등) 세계 경계에서 먼저 나라를 찾음 */
 export async function locate(lng: number, lat: number, country: string | null): Promise<string | null> {
+  if (lat > 37.2 && lat < 37.3 && lng > 131.8 && lng < 131.95) return "KR-4794025000"; // 독도 (울릉읍). 단순화한 경계에 없음
   if (!country) country = hit(await loadGeo(WORLD_URL), lng, lat);
   if (!country) return null;
   if (!getRegion(country)) return null;

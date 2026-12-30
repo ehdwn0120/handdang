@@ -10,6 +10,7 @@ export function loadClay(key: string): Promise<Clay | null> {
   return cache.get(key)!;
 }
 
+const V = "?2"; // 그림을 바꾸면 올림: 폰에 남은 옛 그림과 섞이지 않게 (2: 독도)
 async function build(path: string, key: string): Promise<Clay> {
   const pixels = async (url: string) => {
     const img = new Image();
@@ -21,7 +22,7 @@ async function build(path: string, key: string): Promise<Clay> {
     x.drawImage(img, 0, 0);
     return { canvas, data: x.getImageData(0, 0, canvas.width, canvas.height) };
   };
-  const [meta, art, id] = await Promise.all([fetch(`${path}.json`).then((r) => r.json()), pixels(`${path}.webp`), pixels(`${path}-id.png`)]);
+  const [meta, art, id] = await Promise.all([fetch(`${path}.json${V}`).then((r) => r.json()), pixels(`${path}.webp${V}`), pixels(`${path}-id.png${V}`)]);
   return { key, at: meta.at, codes: meta.codes, far: meta.far, names: meta.names, canvas: art.canvas, art: art.data, ids: id.data.data };
 }
 

@@ -123,13 +123,18 @@ export const areaOf = (h: PoiHit) => (h.poi.source === "jp" ? callPref(h.poi.id.
 const forGoogle = (name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) => encodeURIComponent(
   p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "") ? `${p.lat},${p.lng}` : p.poi?.source === "jp" && p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi?.address ?? ""}`.trim());
 /** 해외: 지금 있는 곳에서 거기까지 (출발지를 비우면 구글이 지금 위치로) */
-export const wayLink = (name: string, p: Parameters<typeof forGoogle>[1]) => `https://www.google.com/maps/dir/?api=1&destination=${forGoogle(name, p)}`;
+export const wayLink = (name: string, p: Parameters<typeof forGoogle>[1]) => `https://www.google.com/maps/dir/?api=1&destination=${forGoogle(name, p)}&travelmode=${p.poi?.source === "jp" ? "transit" : "driving"}`;
+const WALK = 1500;
+/** 해외: 두 곳 사이. 걸을 만하면 걷기, 아니면 전철·버스 (한국에서 온 사람은 차가 없을 때가 많음) */
+export const legLink = (a: PoiHit, b: PoiHit) => `https://www.google.com/maps/dir/?api=1&origin=${forGoogle(a.name, a)}&destination=${forGoogle(b.name, b)}&travelmode=${distM(a, b) <= WALK ? "walking" : "transit"}`;
 /** 해외: 순서대로 도는 길. 들르는 곳을 따로 적는 주소(api=1&waypoints)는 구글 지도 앱이 한 곳을 빠뜨려서 순서대로 이어 적음. 한 번에 다섯 곳 (앞 묶음의 끝에서 이어서) */
 export function dayLinks(stops: PoiHit[]): { from: number; to: number; href: string }[] {
   const out = [];
   for (let i = 0; i < stops.length - 1; i += 4) {
     const at = stops.slice(i, i + 5).map((h) => forGoogle(h.name, h));
-    out.push({ from: i + 1, to: i + at.length, href: `https://www.google.com/maps/dir/${at.join("/")}` });
+    // 이동 방법을 안 적으면 구글이 마지막에 쓰던 것(자전거 등)으로 엶. 모두 걸을 만하면 걷기(3e2), 아니면 차(3e0). 여러 곳은 전철이 안 됨
+    const near = stops.slice(i, i + 5).every((h, k, xs) => !k || distM(xs[k - 1], h) <= WALK);
+    out.push({ from: i + 1, to: i + at.length, href: `https://www.google.com/maps/dir/${at.join("/")}/data=!4m2!4m1!3e${near ? 2 : 0}` });
   }
   return out;
 }
