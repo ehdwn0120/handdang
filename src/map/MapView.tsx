@@ -24,7 +24,7 @@ type Props = {
   theme: string; // 바뀌면 색 다시 칠함
   onTap: (code: string, opts: { drillable: boolean; inFocus: boolean }) => void;
   onBackground: () => void;
-  onOut?: () => void; // 나라 지도를 두 손가락으로 확 줄였을 때
+  onZoomTo?: (code: string | null) => void; // 나라 지도를 확 줄이면 세계(null)로, 세계를 늘리면 그 나라로
   pins?: { lng: number; lat: number; name: string; tripId: string }[];
   plans?: string[]; // 계획 지역 (연한 살구색)
   home?: { lat: number; lng: number } | null; // 내 집 표시
@@ -41,6 +41,11 @@ const OFM = "https://tiles.openfreemap.org/planet";
 let flagColors: Record<string, string> | null = null;
 /** 멀리 떨어진 섬까지 담으면 본토가 너무 작아지는 나라: 처음 보여 줄 범위 */
 const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6], JP: [127.2, 26.1, 145.9, 45.6], "JP:규슈": [128.6, 31, 132.1, 34.7] };
+/** 나라를 화면에 맞출 때의 범위. 날짜변경선에 걸친 나라(미국·러시아 등)는 가운데만 */
+const boxOf = (r: { code: string; bbox: [number, number, number, number]; center: [number, number] }): [number, number, number, number] => {
+  const [w, s, e, n] = MAIN[r.code] ?? r.bbox;
+  return e - w > 180 ? [r.center[0] - 30, s, r.center[0] + 30, n] : [w, s, e, n];
+};
 /** 일본 전체에서는 현 대신 지방 경계만 (scripts/build-japan.py) */
 const EDGE = "geo/world/a1/JP-edge.json";
 /** 딸린 섬이 같은 코드를 쓰는 나라(호주)는 맨 앞의 본토만 */
@@ -166,7 +171,7 @@ export default function MapView(p: Props) {
   props.current = p;
   const look = usePrefs((s) => s.cat);
 
-  const fit = useRef(-9); // 나라가 화면에 꼭 맞을 때의 배율
+  const fit = useRef(-9); // 지금 지도가 화면에 꼭 맞을 때의 배율
 
   // ---------- 생성 ----------
   useEffect(() => {
@@ -211,10 +216,21 @@ export default function MapView(p: Props) {
       const deepest = depthOf(f.layer.id) === active.current.length - 1;
       props.current.onTap(code, { drillable: !!childLayerUrl(code), inFocus: deepest });
     });
-    // 처음 크기의 반보다 작게 줄이면 세계로. 살짝 줄인 건 그대로 둠
-    m.on("zoomend", (e) => {
-      const { region, pick, onOut } = props.current;
-      if (e.originalEvent && !pick && getRegion(region)?.level === 0 && m.getZoom() < fit.current - 1) onOut?.();
+    // 처음 크기의 반보다 작게 줄이면 세계로, 세계에서 늘리면 손가락 가운데의 나라로. 살짝 움직인 건 그대로 둠
+    let mid = new maplibregl.Point(0, 0), hand = false; // 앱이 스스로 움직인 것과 구분
+    m.on("touchmove", (e) => { if (e.points.length > 1) { mid = e.point; hand = true; } });
+    m.on("wheel", (e) => { const r = m.getContainer().getBoundingClientRect(); mid = new maplibregl.Point(e.originalEvent.clientX - r.left, e.originalEvent.clientY - r.top); hand = true; });
+    m.on("zoomend", () => {
+      const { region, pick, visits, onZoomTo } = props.current, z = m.getZoom();
+      if (!hand || pick) return;
+      hand = false;
+      if (region) { if (getRegion(region)?.level === 0 && z < fit.current - 1) onZoomTo?.(null); return; }
+      // 우리나라와 다녀온 나라는 근처만 짚어도, 나머지는 짚은 땅으로
+      const far = (d: { at: [number, number] }) => m.project(d.at).dist(mid);
+      const near = labelData.current.filter((d) => (d.code === "KR" || visits.has(d.code)) && far(d) < 40).sort((a, b) => far(a) - far(b))[0];
+      const hit = near ? null : m.queryRenderedFeatures(mid, { layers: ["fill-world"].filter((id) => m.getLayer(id)) })[0];
+      const to = getRegion(near?.code ?? (hit && unitOf("world")(hit.properties.code as string)));
+      if (to && z > (m.cameraForBounds(boxOf(to), { padding: 20 })?.zoom ?? 99) - (near ? 3.6 : 2.5) && z > fit.current + .8) onZoomTo?.(to.code);
     });
     m.on("mousemove", (e) => {
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
@@ -336,19 +352,21 @@ export default function MapView(p: Props) {
         const gap = x.map((v, i) => (i + 1 < x.length ? x[i + 1] : x[0] + 360) - v), g = gap.indexOf(Math.max(...gap));
         const w = x[(g + 1) % x.length], e = x[g] < w ? x[g] + 360 : x[g];
         const side = { left: 34, right: 34, top: pad.top + 20, bottom: pad.bottom + 20 };
-        m.fitBounds([[w, Math.min(...y)], [e, Math.max(...y)]], { padding: side, duration: 700, maxZoom: 1.6 });
+        const box: [number, number, number, number] = [w, Math.min(...y), e, Math.max(...y)], to = { padding: side, maxZoom: 1.6 };
+        fit.current = m.cameraForBounds(box, to)?.zoom ?? 0;
+        m.fitBounds(box, { ...to, duration: 700 });
         return;
       }
-      m.easeTo({ center: [127, 28], zoom: m.getContainer().clientWidth < 600 ? 0.8 : 1.6, duration: 700 });
+      fit.current = m.getContainer().clientWidth < 600 ? 0.8 : 1.6;
+      m.easeTo({ center: [127, 28], zoom: fit.current, duration: 700 });
       return;
     }
-    let [w, s, e, n] = MAIN[r.code] ?? r.bbox;
+    let [w, s, e, n] = boxOf(r);
     const art = clay.current;
     if (art?.far) [[w, n], , [e, s]] = art.at; // 먼 섬까지 다 넣으면 본토가 너무 작아짐
     const spot = props.current.spot?.at;
     if (spot) [w, s, e, n] = [Math.min(w, spot[0]), Math.min(s, spot[1]), Math.max(e, spot[0]), Math.max(n, spot[1])]; // 독도처럼 지역 범위 밖에 있는 곳도 보이게
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
-    if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
     const to = { padding: pad, maxZoom: r.level >= 3 ? 15.5 : 13 };
     fit.current = m.cameraForBounds([[w, s], [e, n]], to)?.zoom ?? -9;
     m.fitBounds([[w, s], [e, n]], { ...to, duration: 750 });

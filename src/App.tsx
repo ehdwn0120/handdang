@@ -269,7 +269,7 @@ function Main() {
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
-        onOut={() => go({ region: null })}
+        onZoomTo={(code) => go({ region: code })}
         pins={picking ? [] : pins}
         plans={planCodes}
         home={home}
