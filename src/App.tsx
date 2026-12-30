@@ -156,7 +156,7 @@ function Main() {
   const atHome = !region || region === "KR" || region === "JP"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
   const hud = !picking && (!region || pathOf(region).length === 1); // 지역 안에서는 이름이 아래 시트에 있으니 위 카드를 빼고 지도를 넓게
   const showSheet = route.tab === "map" && !atHome && !picking && !route.trip && !formOpen && !route.rec;
-  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home && route.pop !== "find";
+  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home;
 
   const stats = useMemo(() => {
     let sido = 0;
@@ -279,7 +279,7 @@ function Main() {
       />
 
       {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
-      <header className="top">
+      {route.pop !== "find" && <header className="top">
         {!picking && !hud && <TeamPill />}
         {hud && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} trips={all} />)}
         <div className="top-row">
@@ -288,7 +288,7 @@ function Main() {
           {!picking && <button className="find" onClick={() => go({ pop: "find" })} aria-label="지역 찾기"><Search size={18} />{hud && <span><i>지역 </i>찾기</span>}</button>}
           {(region === "KR" || region === "JP") && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
         </div>
-      </header>
+      </header>}
 
       {/* 빈 화면 안내 */}
       {empty && route.tab === "map" && atHome && !formOpen && (
@@ -339,7 +339,7 @@ function Main() {
 
       {trips && (route.pop === "old" || route.pop?.startsWith("old:")) && <Old trips={all} />}
       {route.home && <HomeSearch />}
-      {route.pop === "find" && <FindRegion visits={visits} />}
+      {route.pop === "find" && <FindRegion region={region} visits={visits} />}
       {route.pop === "team" && <TeamInvite lands={firstVisits(all).size} onClose={back} />}
 
       {route.pop === "teams" && <TeamPick onClose={back} />}

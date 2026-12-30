@@ -13,6 +13,28 @@
 .find ~ .where { margin-left: 0; }
 .crumb:not(.crumb-up) + .find { margin-left: auto; padding: 0; }
 @media (max-width: 340px) { .find i { display: none; } }
+.find-layer { position: absolute; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: 8px; padding: calc(var(--safe-top) + 10px) 12px 0; pointer-events: none; }
+.find-layer > * { width: 100%; max-width: 520px; pointer-events: auto; }
+.find-layer > .find-out { position: absolute; inset: 0; max-width: none; border: 0; background: rgba(20, 30, 40, .16); animation: fade-in .16s ease-out; }
+.find-bar { position: relative; display: flex; align-items: center; height: 52px; padding: 0 4px; border-radius: 99px; background: var(--card); box-shadow: var(--shadow); }
+.find-bar button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 99px; background: none; color: var(--ink-2); }
+.find-bar input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 16px; font-weight: 600; caret-color: var(--fact); }
+.find-bar input::placeholder { color: var(--ink-2); font-weight: 500; }
+.find-layer > .find-quick { position: relative; display: flex; gap: 6px; width: calc(100% + 24px); max-width: 544px; margin: 0 -12px; padding: 0 12px 12px; overflow-x: auto; scrollbar-width: none; }
+.find-quick button { flex: none; min-height: 44px; padding: 0 15px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; box-shadow: var(--shadow); }
+/* 배경은 스크롤되지 않는 바깥에: 목록에 주면 크롬이 그 아래 지도까지 가려졌다고 보고 안 그림 */
+.find-card { position: relative; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+.find-hits { list-style: none; margin: 0; padding: 6px; max-height: min(42dvh, 340px); overflow-y: auto; overscroll-behavior: contain; }
+.find-hits button { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 10px; border: 0; border-radius: 16px; background: none; color: var(--ink); text-align: left; }
+.find-hits button:active { background: var(--well); }
+.find-hits i { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--well) center / cover; box-shadow: inset 0 0 0 1px rgba(43, 58, 74, .12); color: var(--ink-2); }
+.find-hits span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.find-hits b, .find-hits small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-hits b { font-size: 16px; font-weight: 600; }
+.find-hits mark { background: none; color: var(--fact); }
+.find-hits small { font-size: 13px; color: var(--ink-2); }
+.find-hits em { flex: none; padding: 4px 9px; border-radius: 99px; background: var(--fact-soft); color: var(--fact); font-style: normal; font-size: 13px; font-weight: 600; }
+.find-none { position: relative; margin: 0; padding: 18px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); color: var(--ink-2); font-size: 15px; line-height: 1.5; text-align: center; word-break: keep-all; }
 .hud, .goal { border: 0; color: var(--ink); text-align: left; display: flex; align-items: center; gap: 12px; }
 .hud { width: 100%; max-width: 520px; justify-self: center; padding: 10px 14px 10px 10px; border-radius: 20px; }
 .hud:active, .goal:active { transform: scale(.985); }
