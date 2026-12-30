@@ -2,7 +2,7 @@
 import type { Course, Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { nick, type PoiHit } from "../lib/poi";
-import { Check, Plus } from "../ui/bits";
+import { Check } from "../ui/bits";
 import { Thumb } from "./CartSheet";
 
 export default function CourseRow({ name, title = `${name}, 처음이라면`, courses, inCart, onOpen, onAll }: {
@@ -29,7 +29,7 @@ export default function CourseRow({ name, title = `${name}, 처음이라면`, co
                   </li>
                 ))}
               </ol>
-              <button className="course-add" aria-pressed={on} onClick={() => onAll(c, !on)}>{on ? <><Check size={16} /> 담았어요</> : <><Plus size={16} /> 이 코스 담기</>}</button>
+              <button className="course-add" aria-pressed={on} onClick={() => onAll(c, !on)}>{on ? <><Check size={16} /> 추가했어요</> : "이 코스 추가"}</button>
             </article>
           );
         })}

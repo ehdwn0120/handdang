@@ -1,6 +1,7 @@
 // 한국관광공사 관광정보 — Supabase 서버 기능(tour)을 거쳐서 부름 (키는 서버에만)
 import { supabase } from "../sync/supabase";
-import { squash } from "./poi";
+import { create } from "zustand";
+import { areaOf, squash, type PoiHit } from "./poi";
 
 export type TourItem = {
   contentid: string; contenttypeid: string; title: string; addr1?: string; tel?: string;
@@ -137,28 +138,55 @@ export async function blogSays(name: string, area: string, word: "주차" | "예
 }
 
 /** 가게 사진: 다음 이미지 검색 (서버 기능 blog, kind=image). 한 번 찾은 건 다시 안 부름
- *  1순위 카카오맵 사진, 없으면 가로이고 너비 400px 넘는 사진만 (영수증·메뉴판은 대개 세로라 걸러짐) */
-export type Photo = { uri: string; site: string };
+ *  이름만 같은 다른 회사·물건 사진을 뒤로 보내고 가장 그럴듯한 것을 고름 (숨기지는 않음) */
+export type Photo = { uri: string; site: string; id: string };
 type ImgDoc = { thumbnail_url: string; image_url: string; width: number; height: number; display_sitename: string; doc_url: string };
 const photoCache = new Map<string, Promise<Photo | null>>();
+
+/** '사진이 달라요'로 숨긴 사진 (이 폰에만, 최근 300장) */
+const BAD = "handdang-badpic";
+export const useBadPics = create<string[]>(() => { try { return JSON.parse(localStorage.getItem(BAD) ?? "[]"); } catch { return []; } });
+export function badPic(p: Photo) {
+  const xs = [...useBadPics.getState(), p.id].slice(-300);
+  photoCache.clear(); // 다음으로 그럴듯한 사진을 다시 고름
+  useBadPics.setState(xs, true);
+  try { localStorage.setItem(BAD, JSON.stringify(xs)); } catch { /* 저장이 안 되면 켜 둔 동안만 */ }
+}
 
 /** 사진이 실제로 열리는지 미리 불러 봄 */
 const loads = (u: string) => new Promise<boolean>((res) => { const i = new Image(); i.onload = () => res(i.naturalWidth > 1); i.onerror = () => res(false); i.src = u; });
 
-export function photoFor(name: string, area: string): Promise<Photo | null> {
-  const query = `${area} ${name}`.trim();
-  if (!photoCache.has(query)) {
-    photoCache.set(query, callFn("blog", { query, kind: "image" }).then(async (raw) => {
-      const docs: ImgDoc[] = JSON.parse(raw)?.documents ?? [];
-      const kakao = docs.find((d) => /카카오맵|kakaomap/i.test(d.display_sitename) || /map\.kakao\.com/.test(d.doc_url));
-      const wide = docs.find((d) => d.width >= 400 && d.width >= d.height);
-      const d = kakao ?? wide;
-      if (!d) return null;
-      // 원본은 블로그가 외부 표시를 막는 경우가 많아 카카오(다음) 사진 서버를 거쳐 크게, 안 되면 카카오가 만든 작은 사진
-      const big = `https://img1.daumcdn.net/thumb/R640x0/?fname=${encodeURIComponent(httpsImg(d.image_url))}`;
-      const uri = (await loads(big)) ? big : httpsImg(d.thumbnail_url);
-      return uri ? { uri, site: d.display_sitename || "다음 검색" } : null;
-    }).catch((e) => { console.warn("photo", e); return null; }));
-  }
-  return photoCache.get(query)!;
+const SHOP = /스토어|쇼핑|쿠팡|11번가|지마켓|옥션|인터파크|위메프|티몬|롯데온|알리익스프레스|중고|번개장터|당근|다나와|smartstore|coupang|11st|gmarket|auction|danawa|aliexpress|[/.](shop|mall|store|product|goods)/i;
+const FOOD = /맛집|식당|메뉴|음식|맛있|먹|카페|커피|디저트|점심|저녁/;
+const isBlog = (d: ImgDoc) => /블로그|카페|티스토리|브런치/.test(d.display_sitename) || /blog\.|cafe\.|tistory|brunch/.test(d.doc_url);
+const isMap = (d: ImgDoc) => /카카오맵|kakaomap/i.test(d.display_sitename) || /(map|place)\.kakao\.com/.test(d.doc_url);
+/** 같은 글인지: 주소의 m.과 https만 다른 것은 같게 */
+const post = (u: string) => u.replace(/^https?:\/\/(m\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "");
+
+export function photoFor(h: PoiHit): Promise<Photo | null> {
+  const base = `${areaOf(h)} ${h.name}`.trim();
+  if (!photoCache.has(base)) photoCache.set(base, findPhoto(h, base).catch((e) => { console.warn("photo", e); return null; }));
+  return photoCache.get(base)!;
+}
+async function findPhoto(h: PoiHit, base: string): Promise<Photo | null> {
+  // 식당·카페는 종류를 붙여 찾음: "경북 영주시 나드리 분식"
+  const eat = h.poi.source === "kakao" && /^음식점/.test(h.poi.category), word = eat ? h.poi.category.split(" > ").at(-1)!.split(",")[0] : "";
+  const query = word && !h.name.includes(word) ? `${base} ${word}` : base, bad = useBadPics.getState();
+  const search = async (q: string) => ((JSON.parse(await callFn("blog", { query: q.slice(0, 100), kind: "image" }))?.documents ?? []) as ImgDoc[]).filter((d) => !bad.includes(d.image_url));
+  let docs = await search(query);
+  // 이 가게를 다룬 글: 제목에 가게 이름이 있고 음식 이야기가 있는 글
+  const posts = eat && !docs.some(isMap) ? (await blogSearch(query.slice(0, 100)).catch(() => [])).filter((b) => isAbout(b, h.name) && (FOOD.test(b.title + b.contents) || b.title.includes(word))) : [];
+  const urls = posts.map((b) => post(b.url));
+  const score = (d: ImgDoc) => (isMap(d) ? 16 : 0) + (urls.includes(post(d.doc_url)) ? 8 : 0) + (d.width >= 400 && d.width >= d.height ? 4 : 0) + (eat && isBlog(d) ? 2 : 0) - (eat && SHOP.test(`${d.display_sitename} ${d.doc_url}`) ? 12 : 0); // 세로는 영수증·메뉴판이 많음
+  const best = () => docs.reduce<ImgDoc | null>((a, b) => (a && score(a) >= score(b) ? a : b), null);
+  let d = best();
+  if (query !== base && (!d || score(d) < 4)) { docs = [...docs, ...await search(base)]; d = best(); }
+  // 물건 파는 곳 사진밖에 없으면 확인된 글의 작은 사진이 나음
+  const own = posts.find((b) => b.thumbnail && !bad.includes(b.thumbnail));
+  if (own && (!d || score(d) < 0)) return { uri: own.thumbnail, site: own.blogname || "블로그", id: own.thumbnail };
+  if (!d) return null;
+  // 원본은 블로그가 외부 표시를 막는 경우가 많아 카카오(다음) 사진 서버를 거쳐 크게, 안 되면 카카오가 만든 작은 사진
+  const big = `https://img1.daumcdn.net/thumb/R640x0/?fname=${encodeURIComponent(httpsImg(d.image_url))}`;
+  const uri = (await loads(big)) ? big : httpsImg(d.thumbnail_url);
+  return uri ? { uri, site: d.display_sitename || "다음 검색", id: d.image_url } : null;
 }

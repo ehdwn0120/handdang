@@ -42,6 +42,10 @@
 .route-list span { flex: 1; min-width: 0; font-size: 15px; }
 .route-list small { display: block; font-size: 13px; color: var(--ink-2); }
 .route-list button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--well); color: var(--ink-2); font-size: 16px; }
+.route-leg { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0 -4px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
+.route-leg em { font-style: normal; font-weight: 700; color: var(--fact); }
+.route-go { display: grid; gap: 8px; margin-top: 12px; }
+.route-go .btn { text-decoration: none; }
 .route-tip { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 15px; line-height: 1.5; }
 .route-tip span { flex: 1; min-width: 0; }
 .route-tip button { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--card); color: var(--fact); font-weight: 700; font-size: 15px; }
@@ -126,6 +130,7 @@
 .ps-head h2 { flex: 1; min-width: 0; }
 .ps-head .icon-btn { margin-right: -10px; }
 .ps-img { position: relative; }
+.ps-bad { position: absolute; left: 0; bottom: 0; min-height: 44px; padding: 0 10px; border: 0; background: none; color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 0 4px rgba(0, 0, 0, .9), 0 1px 2px rgba(0, 0, 0, .8); }
 .ps-credit { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, .45); border-radius: 99px; padding: 2px 6px; }
 .rec-img .rec-g { position: absolute; right: 5px; bottom: 4px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, .4); border-radius: 99px; padding: 0 4px; }
 .dp-year { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 12px 0; }
@@ -191,16 +196,6 @@
 .cart-undo { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 4px 6px 4px 16px; border-radius: 12px; background: var(--ink); color: var(--paper); font-size: 15px; }
 .cart-undo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cart-undo button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; color: inherit; font-weight: 800; }
-
-.cart-day { font-size: 13px; color: var(--ink-2); line-height: 1.5; word-break: keep-all; }
-.cart-day b { margin-right: 4px; color: var(--fact); }
-.cart-pic { flex: none; position: relative; }
-.cart-no { position: absolute; left: -6px; top: -6px; width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; background: var(--fact); color: var(--card); font-size: 13px; font-weight: 700; font-style: normal; }
-.cart-ways { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
-.cart-ways .btn { flex: 1; min-height: 54px; white-space: nowrap; text-decoration: none; }
-/* 이름이 길면 이름만 줄이고 거리는 늘 보이게 */
-.rec-near { display: flex; white-space: pre; }
-.rec-near i { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-style: normal; }
 
 /* 추천 코스 · 가까운 순 */
 .rec-head h3 { flex: 1; }
@@ -284,6 +279,6 @@
 .flat .rec-img { flex: none; width: 48px; height: 48px; border-radius: 12px; background: var(--paper-2); }
 .flat .rec-body { min-width: 0; padding: 0 12px; }
 .flat .rec-acts { flex: none; border: 0; }
-.flat .rec-acts button { padding: 0 14px; border-radius: 12px; background: var(--fact-soft); }
+.flat .rec-acts button { min-width: 78px; padding: 0 12px; border-radius: 12px; background: var(--fact-soft); }
 .sido-grid a.btn { color: var(--ink); text-decoration: none; }
 .rec-more { width: 100%; margin-top: 12px; }

@@ -131,7 +131,7 @@ export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code:
       )}
 
       {empty && !waiting && (
-        <p className="route-sum">담은 곳이 없어서 <b>{office ? office.name : `${middle.name} 가운데`}</b>{office ? toJosa(office.name) : "로"} 안내해요. 가고 싶은 곳을 담으면 그곳으로 안내할게요.</p>
+        <p className="route-sum">추가한 곳이 없어서 <b>{office ? office.name : `${middle.name} 가운데`}</b>{office ? toJosa(office.name) : "로"} 안내해요. 가고 싶은 곳을 추가하면 그곳으로 안내할게요.</p>
       )}
       {(!empty || chosen) && (
         <ol className="route-list">

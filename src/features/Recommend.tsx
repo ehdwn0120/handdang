@@ -8,12 +8,12 @@ import { byDist, closest, findPick, keyOf, loadAdj, near, neighbors, tripAround,
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
 import { distM, fmtDist } from "../lib/here";
 import { myId } from "../lib/marks";
-import { areaOf, hasKakao, mapLink, nick, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
+import { hasKakao, mapLink, nick, searchKakao, searchKakaoCategory, type PoiHit } from "../lib/poi";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft, usePrefs } from "../lib/store";
-import { httpsImg, photoFor, tour, type TourItem } from "../lib/tour";
+import { httpsImg, photoFor, tour, type TourItem, useBadPics } from "../lib/tour";
 import { objJosa } from "../lib/josa";
-import { PageBar, Check, KindIcon, Plus } from "../ui/bits";
+import { PageBar, Check, KindIcon } from "../ui/bits";
 import CartSheet from "./CartSheet";
 import PlaceSheet from "./PlaceSheet";
 import { PickTip } from "./Tips";
@@ -301,7 +301,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
               {others.map((c) => <button key={c} className="has" onClick={() => go({ region: c })}>{nearName(c, code)}<i>{count(c)}</i></button>)}
               {nearby.map((c) => <button key={c} onClick={() => go({ region: c })}>{nearName(c, code)}</button>)}
             </div>
-            <p>옆 동네로 옮겨도 담은 곳은 그대로예요</p>
+            <p>옆 동네로 옮겨도 추가한 곳은 그대로예요</p>
           </nav>
         )}
         {mine.n >= 3 && mine.top.length > 0 && <p className="rec-taste">자주 가는 <b>{mine.top.join("·")}</b>{objJosa(mine.top.at(-1)!)} 앞에 뒀어요</p>}
@@ -323,13 +323,13 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
         {picks.length > 0 && (
           <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
-            <b>담은 곳</b>
+            <b>추가한 곳</b>
             <span>{mineNow.length ? [...family, ...others].filter((c) => trip.has(c) && count(c)).map((c) => `${nearName(c, code)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span>
             <em>보기 ›</em>
           </button>
         )}
         <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
-          {mineNow.length ? `담은 곳 ${mineNow.length}곳으로 계획 만들기` : `${callName(code)} 여행 계획 만들기`}
+          {mineNow.length ? `추가한 ${mineNow.length}곳으로 계획 만들기` : `${callName(code)} 여행 계획 만들기`}
         </button>
       </div>
       {pop === "pick-tip" && <PickTip />}
@@ -428,7 +428,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
               <div className="where-go">
                 <button className="btn" onClick={() => go({ pop: "weekend" })}>코스 추천받기</button>
                 <button className="btn" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
-                {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 담은 곳 {picks.length} ›</button>}
+                {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 추가한 곳 {picks.length} ›</button>}
               </div>
             )}
             {!over && <h2 className="where-h">직접 고르기</h2>}
@@ -455,7 +455,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
 export function Card({ rec, kind, on, been, from, near, onToggle, onOpen }: { rec: Rec; kind: Kind; on: boolean; been: boolean; from: { lat: number; lng: number }; near?: PoiHit; onToggle: () => void; onOpen: () => void }) {
   const h = rec.hit;
   // 사진 없는 카카오 가게: 다음 이미지 검색 사진 (화면에 보일 때만 찾기)
-  const [img, setImg] = useState(rec.img ?? ""), [flat, setFlat] = useState(false); // flat: 사진을 못 찾은 일본 카드는 한 줄로
+  const [img, setImg] = useState(rec.img ?? ""), [flat, setFlat] = useState(false), bad = useBadPics(); // flat: 사진을 못 찾은 일본 카드는 한 줄로
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (rec.img || !box.current) return;
@@ -463,11 +463,11 @@ export function Card({ rec, kind, on, been, from, near, onToggle, onOpen }: { re
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      photoFor(h.name, areaOf(h)).then((ph) => { if (live) { if (ph) setImg(ph.uri); else setFlat(h.country === "JP"); } });
+      photoFor(h).then((ph) => { if (live) { if (ph) setImg(ph.uri); else setFlat(h.country === "JP"); } });
     }, { rootMargin: "200px" });
     io.observe(box.current);
     return () => { live = false; io.disconnect(); };
-  }, [rec.img, h]);
+  }, [rec.img, h, bad]);
   const mapUrl = mapLink(h);
   return (
     <article ref={box} className={`rec-card${on ? " on" : ""}${flat ? " flat" : ""}`}>
@@ -480,15 +480,14 @@ export function Card({ rec, kind, on, been, from, near, onToggle, onOpen }: { re
       <button className="rec-body" onClick={onOpen}>
         <b>{h.name}</b>
         {been && flat && <span className="rec-why">가 봤어요</span>}
-        {near && <span className="rec-why rec-near"><i>{nick(near.name)}</i>에서 {fmtDist(distM(near, h))}</span>}
+        {near && <span className="rec-why tied rec-near">{nick(near.name)}에서 {fmtDist(distM(near, h))}</span>}
         {/* 카드마다 같은 말은 빼고 상세에서만 */}
         {rec.why && !(near && rec.why.endsWith("에서 가까워요")) && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
-        <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [!near && `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
+        <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [!near && `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).filter((w) => w !== "·").map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
       </button>
       <div className="rec-acts">
-        {h.poi.phone && <a href={`tel:${h.poi.phone}`} aria-label={`${h.name} 전화`}>전화</a>}
         {!flat && <a href={mapUrl} target="_blank" rel="noopener noreferrer">지도</a>}
-        <button onClick={onToggle} aria-pressed={on}>{on ? <><Check size={14} /> 담음</> : <><Plus size={14} /> 담기</>}</button>
+        <button onClick={onToggle} aria-pressed={on}>{on ? <><Check size={14} /> 추가함</> : "추가"}</button>
       </div>
     </article>
   );

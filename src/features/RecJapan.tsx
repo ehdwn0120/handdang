@@ -18,6 +18,7 @@ import { CatSay } from "./Hud";
 import PlaceSheet from "./PlaceSheet";
 import { Card, usePickTip, type Rec } from "./Recommend";
 import Roulette from "./Roulette";
+import RouteAbroad from "./RouteAbroad";
 import { PickTip } from "./Tips";
 
 /** 많이 가는 곳부터 */
@@ -46,7 +47,7 @@ function PickPref({ code }: { code: string }) {
           <>
             <div className="where-go">
               <button className="btn wide" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
-              {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 담은 곳 {picks.length} ›</button>}
+              {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 추가한 곳 {picks.length} ›</button>}
             </div>
             <h2 className="where-h">많이 가는 곳</h2>
             <div className="sido-grid four">{TOP_JP.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>
@@ -98,6 +99,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
       {more > 0 && <button className="btn rec-more" onClick={() => setAll(all + id)}>{more}곳 더 보기</button>}
     </>;
   };
+  const ways = [...new Set([code, ...mine.map((p) => p.code)])].filter(count); // 도시마다 따로: 지금 도시가 먼저
   const openNear = open && closest(mine, open.hit)?.hit;
   const savePlan = () => {
     const pois = mine.map(({ hit: h }) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
@@ -115,7 +117,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
               <span className="near-now" aria-current="page">{name}{count(code) > 0 && <i>{count(code)}</i>}</span>
               {beside.map((c) => <button key={c} className={count(c) ? "has" : undefined} onClick={() => go({ region: c })}>{callPref(c)}{count(c) > 0 && <i>{count(c)}</i>}</button>)}
             </div>
-            <p>옆 도시로 옮겨도 담은 곳은 그대로예요</p>
+            <p>옆 도시로 옮겨도 추가한 곳은 그대로예요</p>
           </nav>
         )}
         <CourseRow name={name} title={towns.length > 1 ? "처음이라면" : undefined} courses={courses} inCart={(h) => !!findPick(mine, h)} onOpen={(x) => go({ pop: `place:${keyOf(x.rec.hit)}` })}
@@ -134,15 +136,16 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
           <div className="rec-head"><h3>{eats.length ? "다른 식당은" : "먹을 곳은"} 네이버에서</h3></div>
           <div className="sido-grid">{["라멘", "초밥", "이자카야"].map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
         </section>
+        {(ways.length ? ways : [code]).map((c) => <RouteAbroad key={c} title={ways.length > 1 || ways[0] !== code && ways.length ? `${callPref(c)} 가는 길` : "가는 길"} picks={mine.filter((p) => p.code === c)} />)}
         <p className="muted rec-src">거리는 직선거리예요 · {eats.length > 0 && "가게는 문 닫거나 옮겼을 수 있으니 가기 전에 지도에서 확인해 주세요 · 가게 위치: Overture Maps, Foursquare · "}명소 위치: OpenStreetMap · 사진: 다음 검색</p>
       </div>
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
         {picks.length > 0 && (
           <button className="cart-bar" onClick={() => go({ pop: "cart" })}>
-            <b>담은 곳</b><span>{mine.length ? [...trip].filter(count).map((c) => `${callPref(c)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span><em>{mine.length > 1 ? "경로 보기" : "보기"} ›</em>
+            <b>추가한 곳</b><span>{mine.length ? [...trip].filter(count).map((c) => `${callPref(c)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span><em>보기 ›</em>
           </button>
         )}
-        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} onClick={savePlan}>{mine.length ? `담은 곳 ${mine.length}곳으로 계획 만들기` : `${name} 여행 계획 만들기`}</button>
+        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} onClick={savePlan}>{mine.length ? `추가한 ${mine.length}곳으로 계획 만들기` : `${name} 여행 계획 만들기`}</button>
       </div>
       {pop === "pick-tip" && <PickTip />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}

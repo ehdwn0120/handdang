@@ -2,8 +2,8 @@
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
 import { areaOf, mapLink, parkingNear, wayLink, type PoiHit } from "../lib/poi";
-import { blogSays, blogTop, photoFor, tour, type BlogHit, type Photo, type Say } from "../lib/tour";
-import { Plus, X } from "../ui/bits";
+import { blogSays, blogTop, badPic, photoFor, tour, useBadPics, type BlogHit, type Photo, type Say } from "../lib/tour";
+import { X } from "../ui/bits";
 import { useModal } from "../ui/Pane";
 import type { Rec } from "./Recommend";
 
@@ -80,13 +80,13 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
   }, [area, h.name]);
 
   // 사진 없는 곳: 다음 이미지 검색 사진 (출처 함께 표시)
-  const [gp, setGp] = useState<Photo | null>(null);
+  const [gp, setGp] = useState<Photo | null>(null), bad = useBadPics();
   useEffect(() => {
     if (rec.img) return;
     let live = true;
-    photoFor(h.name, area).then((p) => live && setGp(p));
+    photoFor(h).then((p) => live && setGp(p));
     return () => { live = false; };
-  }, [rec.img, h.name, area]);
+  }, [rec.img, h, bad]);
 
   const type = rec.tourType ?? "";
   const briefKeys = jp ? [] : isTour ? BRIEF[type] ?? [] : [["", "예약"], ["", "주차"]] as [string, string][];
@@ -137,6 +137,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
         {!rec.img && gp && (
           <div className="ps-img" style={{ backgroundImage: `url(${gp.uri})` }}>
             <small className="ps-credit">사진: 다음 검색 · {gp.site}</small>
+            <button className="ps-bad" onClick={() => badPic(gp)}>사진이 달라요</button>
           </div>
         )}
         <div className="ps-head">
@@ -189,12 +190,12 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
         <div className="ps-acts">
           {h.poi.phone && <a className="btn" href={`tel:${h.poi.phone}`}>전화</a>}
           {jp && <a className="btn" href={wayLink(h.name, h)} target="_blank" rel="noopener noreferrer">가는 길</a>}
-          <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{jp ? "구글 지도" : isTour ? "지도" : "카카오맵·리뷰"}</a>
+          <a className="btn" href={mapUrl} target="_blank" rel="noopener noreferrer">{jp ? "구글 지도" : "지도"}</a>
           <a className="btn" href={blog?.url ?? blogUrl} target="_blank" rel="noopener noreferrer">블로그 후기</a>
           {info?.homepage && <a className="btn" href={info.homepage} target="_blank" rel="noopener noreferrer">홈페이지</a>}
         </div>
         <button className={`btn ${on ? "" : "btn-primary"}`} style={{ width: "100%", marginTop: 10 }} onClick={onToggle}>
-          {on ? <>담은 곳에서 빼기</> : <><Plus size={16} /> 담기</>}
+          {on ? "추가한 곳에서 빼기" : "추가"}
         </button>
       </section>
     </div>

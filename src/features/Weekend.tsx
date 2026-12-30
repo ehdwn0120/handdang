@@ -153,7 +153,7 @@ function Plan({ found: { code, course }, from, onNext }: { found: Found; from: F
       </ol>
       <p className="wk-why">{course.real ? "티맵으로 많이 이어서 간 곳들이에요. " : ""}{min && `${stops.length === 4 ? "네" : "세"} 곳 사이는 차로 ${min.about ? "약 " : ""}${fmtMin(min.move)}.`}{course.recs.some((x) => /눈썰매장|스키장|워터/.test(x.rec.hit.poi.category)) && " 여는 날은 가기 전에 확인해 주세요."}</p>
       <div className="wk-acts">
-        <button className="btn btn-primary" onClick={start}>이 코스 담기</button>
+        <button className="btn btn-primary" onClick={start}>이 코스 추가</button>
         <button className="btn" onClick={onNext}>다른 곳 보기</button>
       </div>
     </article>

@@ -36,8 +36,8 @@ const CARDS = [
 ];
 /** 추천에서 담은 곳이 계획이 됨 */
 export const PickTip = () => (
-  <Tip label="가고 싶은 곳 담기" alt="명소, 식당, 카페를 담으니 여행 계획이 된 모습" title={<>가고 싶은 곳을 담아 보세요<br />한 번에 계획이 돼요</>} button="담으러 가기" pic={<>
-    <div className="tip-cards">{CARDS.map((c, i) => <div key={i}><svg viewBox="0 0 88 62" preserveAspectRatio="xMidYMid slice">{c}</svg><span><Check size={14} />담음</span></div>)}</div>
+  <Tip label="가고 싶은 곳 추가" alt="명소, 식당, 카페를 추가하니 여행 계획이 된 모습" title={<>가고 싶은 곳을 추가해 보세요<br />한 번에 계획이 돼요</>} button="추가하러 가기" pic={<>
+    <div className="tip-cards">{CARDS.map((c, i) => <div key={i}><svg viewBox="0 0 88 62" preserveAspectRatio="xMidYMid slice">{c}</svg><span><Check size={14} />추가함</span></div>)}</div>
     <span className="tip-tag"><Calendar size={18} />여행 계획 완성</span>
   </>} />
 );
