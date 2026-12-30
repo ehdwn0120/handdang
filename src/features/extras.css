@@ -43,7 +43,7 @@
 .rs-acts { display: flex; gap: 8px; margin: 4px 0 10px; }
 .rs-acts .btn { flex: 1; min-height: 56px; padding: 6px 8px; font: var(--serif-w) 16px var(--serif); } /* 나란한 두 단추는 같은 글씨 */
 
-.nudge { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 20px; }
+.nudge { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 7px 10px 7px 7px; border-radius: 20px; } /* 한 줄짜리는 쓰기 단추와 같은 62px */
 .nudge-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
 .nudge-cover { width: 48px; height: 48px; flex: none; align-self: flex-start; border-radius: 12px; overflow: hidden; background: var(--well); }
 .nudge-cover > *, .nudge-cover .ph-img { width: 100%; height: 100%; object-fit: cover; display: block; }

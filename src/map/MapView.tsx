@@ -245,7 +245,16 @@ export default function MapView(p: Props) {
       if (!g || pick) return;
       const now = g.to === undefined ? region : g.to, moved = z - g.z0;
       const change = (to: string | null) => { g.to = to; g.z0 = z; glide.current = { to, until: performance.now() + 900 }; onZoomTo?.(to); };
-      if (now) { if (moved < -.3 && getRegion(now)?.level === 0 && z < fit.current - 1) change(null); return; }
+      if (now) {
+        if (getRegion(now)?.level !== 0) return;
+        if (moved < -.3 && z < fit.current - 1) return change(null);
+        // 옆 나라 위에서 늘리면 그 나라로. 우리나라와 다녀온 나라만 (강원도를 보려다 북한이 펼쳐지지 않게)
+        if (moved < .3 || shown.current !== now) return;
+        const [mine, side] = [[`fill-${now}`], ["fill-world"]].map((ids) => m.queryRenderedFeatures(mid, { layers: ids.filter((id) => m.getLayer(id)) })[0]);
+        const c = !mine && side ? unitOf("world")(side.properties.code as string) : now;
+        if (c !== now && (c === "KR" || visits.has(c))) change(c);
+        return;
+      }
       if (moved < .3 || z < fit.current + .8) return;
       // 우리나라와 다녀온 나라는 근처만 짚어도, 나머지는 짚은 땅으로
       const far = ([, w]: [string, { at: [number, number] | null }]) => w.at ? m.project(w.at).dist(mid) : 999;
@@ -690,7 +699,7 @@ export default function MapView(p: Props) {
   }
 
   // 냥이: 지금 단계에서 가장 최근에 간 지역 위에
-  const catMarker = useRef<maplibregl.Marker | null>(null), catFoot = useRef<[number, number]>([0, -7]), catWas = useRef<string | null>(null);
+  const catMarker = useRef<maplibregl.Marker | null>(null), catWas = useRef<string | null>(null);
   function placeCat() {
     catMarker.current?.remove();
     catMarker.current = null;
@@ -700,12 +709,12 @@ export default function MapView(p: Props) {
     const d = document.createElement("div"), pic = d.appendChild(document.createElement("i")); // 바깥 상자는 지도가 옮기므로 움직임은 안쪽 그림에
     d.className = catWas.current === props.current.cat ? "map-cat" : "map-cat hop";
     const small = props.current.region === "JP"; // 이름이 촘촘한 일본 전체 지도: 작게, 옆 이름에 안 닿게 왼쪽으로
-    d.classList.toggle("small", small);
+    d.classList.toggle("small", small || aside.current.small);
+    pic.style.translate = `${aside.current.x}px ${aside.current.y}px`; // 이름을 다시 놓을 때 서 있던 자리에서 이어 감
     catWas.current = props.current.cat ?? null;
     pic.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
-    catFoot.current = [small ? -9 : 0, -7];
-    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: catFoot.current }).setLngLat(at.at).addTo(map.current!);
+    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [small ? -9 : 0, -7] }).setLngLat(at.at).addTo(map.current!);
   }
 
   /** 국기 배지끼리 겹치면 서로 조금씩 밀어냄. 지도가 움직이는 동안 매 순간 계산 → 확대하면 제 나라로 부드럽게 돌아감 */
@@ -783,30 +792,41 @@ export default function MapView(p: Props) {
       if (!fits) el.classList.add("one");
       placed.push(fits ? r : one);
     }
-    // 냥이가 이름을 가리면 가까운 빈자리로 비켜 섬. 좁은 곳에서는 작아져서 제 이름 바로 옆에
+    stepAside();
+  }
+  /** 냥이가 이름을 가리면 가까운 빈자리로 비켜 섬. 좁은 곳에서는 작아져서 제 이름 바로 옆에. 지도가 움직이는 동안에도 계속 */
+  const aside = useRef({ x: 0, y: 0, small: false, at: 0 });
+  function stepAside() {
     const cat = catMarker.current;
     if (!cat) return;
-    const el = cat.getElement(), c = el.getBoundingClientRect(), o = cat.getOffset(), [fx, fy] = catFoot.current, tiny = props.current.region === "JP";
-    const x0 = (c.left + c.right) / 2 - o.x, y0 = c.bottom - o.y; // 제 이름 가운데
+    const el = cat.getElement(), pic = el.firstElementChild as HTMLElement, c = el.getBoundingClientRect(), tiny = props.current.region === "JP", was = aside.current;
+    const x0 = (c.left + c.right) / 2, y0 = c.bottom; // 제 이름에 바로 선 자리
     const words = labels.current.filter((mk) => !mk.getElement().classList.contains("is-hidden")).map((mk) => mk.getElement().getBoundingClientRect());
-    if (house) words.push(house);
-    let best = { x: fx, y: fy, small: tiny, cost: Infinity };
+    if (homeMarker.current) words.push(homeMarker.current.getElement().getBoundingClientRect());
+    let best = { x: 0, y: 0, small: tiny, cost: Infinity };
     for (const size of tiny ? [44] : [62, 44]) for (const [x, y] of [[0, 0], [-12, 0], [12, 0], [-24, 0], [24, 0], [size / 2 + 18, size / 2 + 7], [-size / 2 - 18, size / 2 + 7], [0, size + 16]]) {
-      const l = x0 + fx + x - size / 2 + 6, r = l + size - 12, b = y0 + fy + y - 4, t = b - size + 8;
+      const l = x0 + x - size / 2 + 6, r = l + size - 12, b = y0 + y - 4, t = b - size + 8, small = size < 62;
       const over = words.reduce((sum, q) => sum + Math.max(0, Math.min(r, q.right) - Math.max(l, q.left)) * Math.max(0, Math.min(b, q.bottom) - Math.max(t, q.top)), 0);
-      const cost = over * .3 + Math.hypot(x, y) + (size < 62 ? 12 : 0);
-      if (cost < best.cost) best = { x: fx + x, y: fy + y, small: size < 62, cost };
+      const cost = over * .3 + Math.hypot(x, y) + (small ? 12 : 0) - (over < 20 && was.x === x && was.y === y && was.small === small ? 14 : 0); // 이름을 안 가리면 서 있던 자리를 지킴 → 왔다 갔다 하지 않게
+      if (cost < best.cost) best = { x, y, small, cost };
     }
     el.classList.toggle("small", best.small);
-    cat.setOffset([best.x, best.y]);
+    pic.style.translate = `${best.x}px ${best.y}px`;
+    aside.current = { ...best, at: performance.now() };
   }
   useEffect(() => {
     const m = map.current!;
     const f = () => declutter();
-    m.on("move", spreadBadges);
+    let pause = 0;
+    const moving = () => {
+      spreadBadges();
+      if (performance.now() - aside.current.at > 80) stepAside();
+      clearTimeout(pause); pause = window.setTimeout(f, 90); // 손가락이 잠깐 멈추면 떼기 전이라도 이름까지 다시 놓음
+    };
+    m.on("move", moving);
     m.on("moveend", f);
     m.on("idle", nameNear);
-    return () => { m.off("move", spreadBadges); m.off("moveend", f); m.off("idle", nameNear); };
+    return () => { clearTimeout(pause); m.off("move", moving); m.off("moveend", f); m.off("idle", nameNear); };
   }, []);
 
   // 독도: 늘 제자리에. 처음 화면은 한반도 중심이라 지도를 동쪽으로 밀면 보임. 그림에 섬이 없는 단계에서는 작은 섬도 함께 그림. 일본 지도에서는 둘레의 한국 땅과 같은 색

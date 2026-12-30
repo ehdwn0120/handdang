@@ -68,7 +68,7 @@ export function Goal({ trips, japan }: { trips: TripFull[]; japan?: boolean }) {
   const left = q ? q.need - q.got : 0;
   return (
     <button className="goal card" onClick={() => go({ tab: "land" })}>
-      <img src={q ? posesFor([q])[0] : "./art/pose/c-sleep.webp"} alt="" width={54} height={54} />
+      <img src={q ? posesFor([q])[0] : "./art/pose/c-sleep.webp"} alt="" width={46} height={46} />
       <span>
         <b>{q?.title ?? "퀘스트를 다 깼어!"}</b>
         <small>{q ? "kind" in q ? `${q.got}/${q.need} · ${weekLeft()} · 이번 주 퀘스트` : month ? `${q.got}/${q.need} · ${daysLeft()} · ${month}월 퀘스트` : `${left}${q.unit}만 더! 퀘스트 보기` : "이제 뭐 하고 놀지?"}</small>
