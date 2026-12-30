@@ -99,6 +99,12 @@ function isAbout(d: BlogHit, name: string) {
   const m = name.match(/^(.+)\s(\S+)점$/), branch = m && m[2] !== "본" ? m[2] : "";
   return squash(d.title).includes(squash(m?.[1] ?? name)) && squash(d.title + d.contents).includes(branch);
 }
+/** 일본 가게: 글 제목은 "츠키지 스시잔마이 본점"처럼 순서가 달라서 낱말로 견줌 */
+function isAboutJp(d: BlogHit, name: string) {
+  const words = name.split(" ").map((w) => squash(w.replace(/(본점|점)$/, ""))).filter(Boolean), title = squash(d.title);
+  return title.includes([...words].sort((a, b) => b.length - a.length)[0]) && words.every((w) => (title + squash(d.contents)).includes(w));
+}
+const isFood = (category: string) => /식당|카페|베이커리|술집|디저트|햄버거|패스트푸드/.test(category);
 export const blogTop = (query: string, name: string) => blogSearch(query).then((xs) => xs.find((d) => isAbout(d, name)) ?? null);
 
 /** 블로그 후기에서 주차·예약을 찾아 정해진 짧은 말로 (글을 그대로 옮기지 않음). 앞에 있는 규칙이 먼저 */
@@ -170,20 +176,24 @@ export function photoFor(h: PoiHit): Promise<Photo | null> {
 }
 async function findPhoto(h: PoiHit, base: string): Promise<Photo | null> {
   // 식당·카페는 종류를 붙여 찾음: "경북 영주시 나드리 분식"
-  const eat = h.poi.source === "kakao" && /^음식점/.test(h.poi.category), word = eat ? h.poi.category.split(" > ").at(-1)!.split(",")[0] : "";
+  const jp = h.poi.source === "jp" && isFood(h.poi.category), eat = jp || h.poi.source === "kakao" && /^음식점/.test(h.poi.category);
+  const word = jp ? h.poi.category.replace(/ ?식당$/, "") || "맛집" : eat ? h.poi.category.split(" > ").at(-1)!.split(",")[0] : "";
   const query = word && !h.name.includes(word) ? `${base} ${word}` : base, bad = useBadPics.getState();
   const search = async (q: string) => ((JSON.parse(await callFn("blog", { query: q.slice(0, 100), kind: "image" }))?.documents ?? []) as ImgDoc[]).filter((d) => !bad.includes(d.image_url));
   let docs = await search(query);
   // 이 가게를 다룬 글: 제목에 가게 이름이 있고 음식 이야기가 있는 글
-  const posts = eat && !docs.some(isMap) ? (await blogSearch(query.slice(0, 100)).catch(() => [])).filter((b) => isAbout(b, h.name) && (FOOD.test(b.title + b.contents) || b.title.includes(word))) : [];
+  const posts = eat && !docs.some(isMap) ? (await blogSearch(query.slice(0, 100)).catch(() => [])).filter((b) => (jp ? isAboutJp : isAbout)(b, h.name) && (FOOD.test(b.title + b.contents) || b.title.includes(word))) : [];
   const urls = posts.map((b) => post(b.url));
+  // 일본 식당은 이름만 같은 방송·인물 사진이 섞여서, 가게를 다룬 글의 사진이나 블로그 사진만
+  const sure = (d: ImgDoc) => urls.includes(post(d.doc_url));
+  if (jp) docs = docs.filter((d) => sure(d) || isBlog(d));
   const score = (d: ImgDoc) => (isMap(d) ? 16 : 0) + (urls.includes(post(d.doc_url)) ? 8 : 0) + (d.width >= 400 && d.width >= d.height ? 4 : 0) + (eat && isBlog(d) ? 2 : 0) - (eat && SHOP.test(`${d.display_sitename} ${d.doc_url}`) ? 12 : 0); // 세로는 영수증·메뉴판이 많음
   const best = () => docs.reduce<ImgDoc | null>((a, b) => (a && score(a) >= score(b) ? a : b), null);
   let d = best();
-  if (query !== base && (!d || score(d) < 4)) { docs = [...docs, ...await search(base)]; d = best(); }
+  if (query !== base && (!d || score(d) < 4)) { docs = [...docs, ...(await search(base)).filter((x) => !jp || sure(x) || isBlog(x))]; d = best(); }
   // 물건 파는 곳 사진밖에 없으면 확인된 글의 작은 사진이 나음
   const own = posts.find((b) => b.thumbnail && !bad.includes(b.thumbnail));
-  if (own && (!d || score(d) < 0)) return { uri: own.thumbnail, site: own.blogname || "블로그", id: own.thumbnail };
+  if (own && (!d || score(d) < 0 || (jp && !sure(d)))) return { uri: own.thumbnail, site: own.blogname || "블로그", id: own.thumbnail };
   if (!d) return null;
   // 원본은 블로그가 외부 표시를 막는 경우가 많아 카카오(다음) 사진 서버를 거쳐 크게, 안 되면 카카오가 만든 작은 사진
   const big = `https://img1.daumcdn.net/thumb/R640x0/?fname=${encodeURIComponent(httpsImg(d.image_url))}`;

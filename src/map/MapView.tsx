@@ -190,7 +190,7 @@ export default function MapView(p: Props) {
   const look = usePrefs((s) => s.cat);
 
   const hand = useRef<{ z0: number; down: boolean; wheel?: boolean; to?: string | null } | null>(null); // 두 손가락(또는 바퀴)으로 확대·축소하는 중
-  const glide = useRef<{ to: string | null; until: number } | null>(null); // 손으로 넘어간 곳. 되튀지 않게 가던 쪽으로만 움직임
+  const glide = useRef<{ to: string | null; until: number; stay?: boolean } | null>(null); // 손으로 넘어간 곳. 되튀지 않게 가던 쪽으로만 움직임
   const shown = useRef<string | null | undefined>(undefined); // 지금 그려진 지역
   const fit = useRef(-9); // 지금 지도가 화면에 꼭 맞을 때의 배율
 
@@ -240,6 +240,23 @@ export default function MapView(p: Props) {
     // 처음 크기의 반보다 작게 줄이면 세계로, 세계에서 늘리면 손가락 가운데의 나라로.
     // 손을 떼기 전에 바뀌고 지도는 계속 손을 따라감. 도로 오므리면 도로 바뀜
     let mid = new maplibregl.Point(0, 0);
+    /** 그 자리가 지금 나라가 아니라 옆의 다녀온 나라(또는 우리나라)이면 그 나라 */
+    const beside = (now: string, at: maplibregl.Point) => {
+      const [mine, side] = [[`fill-${now}`], ["fill-world"]].map((ids) => m.queryRenderedFeatures(at, { layers: ids.filter((id) => m.getLayer(id)) })[0]);
+      const c = !mine && side ? unitOf("world")(side.properties.code as string) : now;
+      return c !== now && (c === "KR" || props.current.visits.has(c)) ? c : null;
+    };
+    // 한 손가락으로 밀어서 옆 나라가 보이는 곳 한가운데에 오면 그 나라를 펼침 (자리와 크기는 그대로)
+    let looked = 0;
+    m.on("drag", () => {
+      const { region, pick, topInset, bottomInset, onZoomTo } = props.current, box = m.getContainer();
+      if (pick || hand.current || !region || shown.current !== region || getRegion(region)?.level !== 0 || performance.now() - looked < 80) return;
+      looked = performance.now();
+      const c = beside(region, new maplibregl.Point(box.clientWidth / 2, (topInset + box.clientHeight - bottomInset) / 2));
+      if (!c) return;
+      glide.current = { to: c, until: performance.now() + 4000, stay: true };
+      onZoomTo?.(c);
+    });
     const turn = () => {
       const g = hand.current, { region, pick, visits, onZoomTo } = props.current, z = m.getZoom();
       if (!g || pick) return;
@@ -250,9 +267,8 @@ export default function MapView(p: Props) {
         if (moved < -.3 && z < fit.current - 1) return change(null);
         // 옆 나라 위에서 늘리면 그 나라로. 우리나라와 다녀온 나라만 (강원도를 보려다 북한이 펼쳐지지 않게)
         if (moved < .3 || shown.current !== now) return;
-        const [mine, side] = [[`fill-${now}`], ["fill-world"]].map((ids) => m.queryRenderedFeatures(mid, { layers: ids.filter((id) => m.getLayer(id)) })[0]);
-        const c = !mine && side ? unitOf("world")(side.properties.code as string) : now;
-        if (c !== now && (c === "KR" || visits.has(c))) change(c);
+        const c = beside(now, mid);
+        if (c) change(c);
         return;
       }
       if (moved < .3 || z < fit.current + .8) return;
@@ -434,6 +450,7 @@ export default function MapView(p: Props) {
   function move(cam: maplibregl.CenterZoomBearing | undefined, usual: () => void) {
     if (hand.current?.down) return; // 아직 손이 잡고 있음
     if (!gliding() || !cam) return usual();
+    if (glide.current!.stay) return; // 밀어서 온 것: 밀던 자리 그대로
     const m = map.current!, gap = (cam.zoom ?? 0) - m.getZoom();
     if (glide.current!.to ? gap < .05 : gap > -.05) return;
     m.easeTo({ center: cam.center, zoom: cam.zoom, duration: Math.min(700, 380 + Math.abs(gap) * 110), easing: (t) => 1 - (1 - t) ** 3 });
