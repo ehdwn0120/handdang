@@ -156,6 +156,24 @@ function addStreets(m: MlMap) {
   });
 }
 
+/** 지금 지도를 사진처럼 떠서 위에 겹치고 서서히 지움 → 다음 지도가 스며들듯 나옴. 그동안 지도를 따라 같이 커지고 작아짐 */
+const melt = (m: MlMap) => new Promise<void>((done) => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+  m.once("render", () => {
+    const src = m.getCanvas(), g = document.createElement("canvas"), c = m.getCenter(), z = m.getZoom(), box = m.getContainer();
+    g.width = src.width; g.height = src.height;
+    g.getContext("2d")!.drawImage(src, 0, 0);
+    g.className = "map-melt";
+    const follow = () => { const p = m.project(c); g.style.transform = `translate(${p.x - box.clientWidth / 2}px, ${p.y - box.clientHeight / 2}px) scale(${2 ** (m.getZoom() - z)})`; };
+    src.after(g);
+    m.on("render", follow);
+    box.classList.add("melting");
+    setTimeout(() => { m.off("render", follow); g.remove(); if (!box.querySelector(".map-melt")) box.classList.remove("melting"); }, 360);
+    done();
+  });
+  m.triggerRepaint();
+});
+
 export default function MapView(p: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
@@ -171,6 +189,9 @@ export default function MapView(p: Props) {
   props.current = p;
   const look = usePrefs((s) => s.cat);
 
+  const hand = useRef<{ z0: number; down: boolean; wheel?: boolean; to?: string | null } | null>(null); // 두 손가락(또는 바퀴)으로 확대·축소하는 중
+  const glide = useRef<{ to: string | null; until: number } | null>(null); // 손으로 넘어간 곳. 되튀지 않게 가던 쪽으로만 움직임
+  const shown = useRef<string | null | undefined>(undefined); // 지금 그려진 지역
   const fit = useRef(-9); // 지금 지도가 화면에 꼭 맞을 때의 배율
 
   // ---------- 생성 ----------
@@ -216,22 +237,43 @@ export default function MapView(p: Props) {
       const deepest = depthOf(f.layer.id) === active.current.length - 1;
       props.current.onTap(code, { drillable: !!childLayerUrl(code), inFocus: deepest });
     });
-    // 처음 크기의 반보다 작게 줄이면 세계로, 세계에서 늘리면 손가락 가운데의 나라로. 살짝 움직인 건 그대로 둠
-    let mid = new maplibregl.Point(0, 0), hand = false; // 앱이 스스로 움직인 것과 구분
-    m.on("touchmove", (e) => { if (e.points.length > 1) { mid = e.point; hand = true; } });
-    m.on("wheel", (e) => { const r = m.getContainer().getBoundingClientRect(); mid = new maplibregl.Point(e.originalEvent.clientX - r.left, e.originalEvent.clientY - r.top); hand = true; });
-    m.on("zoomend", () => {
-      const { region, pick, visits, onZoomTo } = props.current, z = m.getZoom();
-      if (!hand || pick) return;
-      hand = false;
-      if (region) { if (getRegion(region)?.level === 0 && z < fit.current - 1) onZoomTo?.(null); return; }
+    // 처음 크기의 반보다 작게 줄이면 세계로, 세계에서 늘리면 손가락 가운데의 나라로.
+    // 손을 떼기 전에 바뀌고 지도는 계속 손을 따라감. 도로 오므리면 도로 바뀜
+    let mid = new maplibregl.Point(0, 0);
+    const turn = () => {
+      const g = hand.current, { region, pick, visits, onZoomTo } = props.current, z = m.getZoom();
+      if (!g || pick) return;
+      const now = g.to === undefined ? region : g.to, moved = z - g.z0;
+      const change = (to: string | null) => { g.to = to; g.z0 = z; glide.current = { to, until: performance.now() + 900 }; onZoomTo?.(to); };
+      if (now) { if (moved < -.3 && getRegion(now)?.level === 0 && z < fit.current - 1) change(null); return; }
+      if (moved < .3 || z < fit.current + .8) return;
       // 우리나라와 다녀온 나라는 근처만 짚어도, 나머지는 짚은 땅으로
-      const far = (d: { at: [number, number] }) => m.project(d.at).dist(mid);
-      const near = labelData.current.filter((d) => (d.code === "KR" || visits.has(d.code)) && far(d) < 40).sort((a, b) => far(a) - far(b))[0];
+      const far = ([, w]: [string, { at: [number, number] | null }]) => w.at ? m.project(w.at).dist(mid) : 999;
+      const near = [...worldGeo.current].filter((w) => (w[0] === "KR" || visits.has(w[0])) && far(w) < 40).sort((a, b) => far(a) - far(b))[0]?.[0];
       const hit = near ? null : m.queryRenderedFeatures(mid, { layers: ["fill-world"].filter((id) => m.getLayer(id)) })[0];
-      const to = getRegion(near?.code ?? (hit && unitOf("world")(hit.properties.code as string)));
-      if (to && z > (m.cameraForBounds(boxOf(to), { padding: 20 })?.zoom ?? 99) - (near ? 3.6 : 2.5) && z > fit.current + .8) onZoomTo?.(to.code);
+      const to = getRegion(near ?? (hit && unitOf("world")(hit.properties.code as string)));
+      if (to && z > (m.cameraForBounds(boxOf(to), { padding: 20 })?.zoom ?? 99) - (g.down ? 2.5 : near ? 3.6 : 2.5)) change(to.code);
+    };
+    // 손을 떼면 남은 만큼만 스르르 (새 지도가 아직이면 다 그린 뒤에)
+    const rest = () => requestAnimationFrame(() => {
+      const g = hand.current;
+      if (!g || g.down) return;
+      turn();
+      if (g.to !== undefined) { hand.current = null; if (glide.current) glide.current.until = performance.now() + 900; if (shown.current === g.to) fly(); }
+      else if (!m.isZooming()) hand.current = null;
     });
+    const lift = (e: maplibregl.MapTouchEvent) => { if (hand.current && e.originalEvent.touches.length < 2) { hand.current.down = false; setTimeout(rest, 80); } };
+    m.on("touchstart", (e) => { if (e.points.length === 2) { mid = e.point; hand.current = { z0: m.getZoom(), down: true }; } });
+    m.on("touchmove", (e) => { if (e.points.length > 1) mid = e.point; });
+    m.on("touchend", lift);
+    m.on("touchcancel", lift);
+    m.on("wheel", (e) => {
+      const r = m.getContainer().getBoundingClientRect();
+      mid = new maplibregl.Point(e.originalEvent.clientX - r.left, e.originalEvent.clientY - r.top);
+      hand.current ??= { z0: m.getZoom(), down: true, wheel: true };
+    });
+    m.on("zoom", () => { turn(); if (hand.current?.to !== undefined && !hand.current.down) rest(); });
+    m.on("zoomend", () => { if (hand.current?.wheel) hand.current.down = false; rest(); });
     m.on("mousemove", (e) => {
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       m.getCanvas().style.cursor = m.queryRenderedFeatures(e.point, { layers: ids }).length ? "pointer" : "";
@@ -253,6 +295,10 @@ export default function MapView(p: Props) {
         return isWhole(l.key) ? { ...g, features: g.features.filter((f) => partsOf(l.key).includes(f.properties!.code)) } : g;
       })), loadClay(deep)]);
       if (cancelled) return;
+      if (glide.current?.to !== p.region) glide.current = null;
+      if (shown.current !== undefined && shown.current !== p.region) await melt(m);
+      if (cancelled) return;
+      shown.current = p.region;
 
       // 필요 없는 레이어 제거
       for (const l of active.current) {
@@ -332,6 +378,7 @@ export default function MapView(p: Props) {
   useEffect(() => {
     if (Math.abs(lastInset.current - p.bottomInset) < 20) return;
     lastInset.current = p.bottomInset;
+    if (gliding()) return; // 넘어가는 중에 딸려 바뀐 것
     ready.current?.then(() => fly());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.bottomInset]);
@@ -346,7 +393,7 @@ export default function MapView(p: Props) {
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     if (!r) {
       // 다녀온 나라 배지가 모두 보이게: 가장 넓게 빈 경도를 뺀 나머지
-      const at = labelData.current.filter((d) => d.code === "KR" || props.current.visits.has(d.code)).map((d) => d.at);
+      const at = [...worldGeo.current].filter(([c, w]) => w.at && (c === "KR" || props.current.visits.has(c))).map(([, w]) => w.at!);
       if (at.length > 1) {
         const x = at.map((a) => a[0]).sort((a, b) => a - b), y = at.map((a) => a[1]);
         const gap = x.map((v, i) => (i + 1 < x.length ? x[i + 1] : x[0] + 360) - v), g = gap.indexOf(Math.max(...gap));
@@ -354,11 +401,12 @@ export default function MapView(p: Props) {
         const side = { left: 34, right: 34, top: pad.top + 20, bottom: pad.bottom + 20 };
         const box: [number, number, number, number] = [w, Math.min(...y), e, Math.max(...y)], to = { padding: side, maxZoom: 1.6 };
         fit.current = m.cameraForBounds(box, to)?.zoom ?? 0;
-        m.fitBounds(box, { ...to, duration: 700 });
+        move(m.cameraForBounds(box, to), () => m.fitBounds(box, { ...to, duration: 700 }));
         return;
       }
       fit.current = m.getContainer().clientWidth < 600 ? 0.8 : 1.6;
-      m.easeTo({ center: [127, 28], zoom: fit.current, duration: 700 });
+      const c = { center: [127, 28] as [number, number], zoom: fit.current };
+      move(c, () => m.easeTo({ ...c, duration: 700 }));
       return;
     }
     let [w, s, e, n] = boxOf(r);
@@ -368,8 +416,18 @@ export default function MapView(p: Props) {
     if (spot) [w, s, e, n] = [Math.min(w, spot[0]), Math.min(s, spot[1]), Math.max(e, spot[0]), Math.max(n, spot[1])]; // 독도처럼 지역 범위 밖에 있는 곳도 보이게
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
     const to = { padding: pad, maxZoom: r.level >= 3 ? 15.5 : 13 };
-    fit.current = m.cameraForBounds([[w, s], [e, n]], to)?.zoom ?? -9;
-    m.fitBounds([[w, s], [e, n]], { ...to, duration: 750 });
+    const cam = m.cameraForBounds([[w, s], [e, n]], to);
+    fit.current = cam?.zoom ?? -9;
+    move(cam, () => m.fitBounds([[w, s], [e, n]], { ...to, duration: 750 }));
+  }
+  const gliding = () => !!glide.current && performance.now() < glide.current.until;
+  /** 손으로 넘어왔으면 손이 가던 쪽으로만 스르르 멈추고(지나쳤으면 그 자리), 아니면 평소처럼 날아감 */
+  function move(cam: maplibregl.CenterZoomBearing | undefined, usual: () => void) {
+    if (hand.current?.down) return; // 아직 손이 잡고 있음
+    if (!gliding() || !cam) return usual();
+    const m = map.current!, gap = (cam.zoom ?? 0) - m.getZoom();
+    if (glide.current!.to ? gap < .05 : gap > -.05) return;
+    m.easeTo({ center: cam.center, zoom: cam.zoom, duration: Math.min(700, 380 + Math.abs(gap) * 110), easing: (t) => 1 - (1 - t) ** 3 });
   }
 
   /** 세계 단계 나라 모양 국기 이미지들을 원하는 목록에 맞춤 */
