@@ -72,6 +72,8 @@ function countryColor(iso: string | undefined | null): string | null {
 }
 /** 독도. 경계 자료에는 너무 작아서 빠져 있음. 전국·경북은 그림에 있고(scripts/add-dokdo.py), 다른 단계는 작은 그림 표시로 */
 const DOKDO: [number, number] = [131.8665, 37.2415];
+/** 독도 칸을 두는 바다 자리 */
+const INSET: Record<string, [number, number]> = { KR: [129.4, 37.95], "KR-47": [130.5, 36.85], "KR-47940": [130.908, 37.4585] };
 const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
 
 function css(name: string) {
@@ -335,8 +337,7 @@ export default function MapView(p: Props) {
     let [w, s, e, n] = MAIN[r.code] ?? r.bbox;
     const art = clay.current;
     if (art?.far) [[w, n], , [e, s]] = art.at; // 먼 섬까지 다 넣으면 본토가 너무 작아짐
-    if (region === "KR") [s, e] = [33.1, DOKDO[0]]; // 나라 범위에 제주와 독도가 빠져 있어서 넣음
-    if (region === "KR-47") e = DOKDO[0];
+    if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
     if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
     m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
   }
@@ -686,7 +687,7 @@ export default function MapView(p: Props) {
     return () => { m.off("move", spreadBadges); m.off("moveend", f); m.off("idle", nameNear); };
   }, []);
 
-  // 독도 이름. 울릉군 안에서는 87km 떨어져 화면 밖이라, 지도책처럼 울릉도 옆 칸에 한 번 더
+  // 독도 이름. 독도까지 화면에 넣으면 한반도가 작아져서, 제자리에 두고 지도책처럼 바다 쪽 작은 칸에 한 번 더
   const went = p.visits.has("KR-4794025000") || p.visits.has("KR-47940");
   useEffect(() => {
     const r = p.region;
@@ -700,7 +701,7 @@ export default function MapView(p: Props) {
       return new maplibregl.Marker({ element: d, anchor: isle ? "center" : "top", offset: isle ? [0, 0] : [0, 7] }).setLngLat(at).addTo(map.current!);
     };
     const own = r === "KR" || r === "KR-47", out = [put(DOKDO, "", !own)];
-    if (r === "KR-47940") out.push(put([130.908, 37.4585], "inset", true));
+    if (INSET[r]) out.push(put(INSET[r], "inset", true));
     return () => out.forEach((m) => m.remove());
   }, [p.region, went]);
 
