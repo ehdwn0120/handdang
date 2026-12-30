@@ -685,19 +685,19 @@ export default function MapView(p: Props) {
     return () => { m.off("move", spreadBadges); m.off("moveend", f); m.off("idle", nameNear); };
   }, []);
 
-  // 독도: 늘 제자리에. 처음 화면은 한반도 중심이라 지도를 동쪽으로 밀면 보임. 그림에 섬이 없는 단계에서는 작은 섬도 함께 그림
-  const went = p.visits.has("KR-4794025000") || p.visits.has("KR-47940");
+  // 독도: 늘 제자리에. 처음 화면은 한반도 중심이라 지도를 동쪽으로 밀면 보임. 그림에 섬이 없는 단계에서는 작은 섬도 함께 그림. 일본 지도에서는 둘레의 한국 땅과 같은 색
+  const went = p.visits.has("KR-4794025000") || p.visits.has("KR-47940"), korea = p.visits.has("KR");
   useEffect(() => {
     const r = p.region;
     if (!r) return;
-    const isle = r !== "KR" && r !== "KR-47", d = document.createElement("div");
-    d.className = "map-label map-dokdo";
-    d.innerHTML = `${isle ? `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M2 11 7 2l6 3 3 7-6 3-6-1zM17 12l3-7 5 2 3 5-4 3-5-1z" fill="var(${went ? "--v2" : "--map-land"})" stroke="var(--map-edge)" stroke-linejoin="round"/></svg>` : ""}<span>독도</span>`;
+    const far = r.startsWith("KR") ? "" : korea ? "--map-far-v" : "--map-far", isle = r !== "KR" && r !== "KR-47", d = document.createElement("div");
+    d.className = `map-label map-dokdo${far && " map-near"}`;
+    d.innerHTML = `${isle ? `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M2 11 7 2l6 3 3 7-6 3-6-1zM17 12l3-7 5 2 3 5-4 3-5-1z" fill="var(${far || (went ? "--v2" : "--map-land")})" stroke="var(--map-edge)" stroke-linejoin="round"/></svg>` : ""}<span>독도</span>`;
     const into = { KR: "KR-47", "KR-47": "KR-47940", "KR-47940": "KR-4794025000" }[r];
     if (into) { d.classList.add("tap"); d.onclick = (e) => { e.stopPropagation(); props.current.onTap(into, { drillable: !!childLayerUrl(into), inFocus: true }); }; }
     const mk = new maplibregl.Marker({ element: d, anchor: isle ? "center" : "top", offset: isle ? [0, 0] : [0, 7] }).setLngLat(DOKDO).addTo(map.current!);
     return () => { mk.remove(); };
-  }, [p.region, went]);
+  }, [p.region, went, korea]);
 
   // 내 집. 세계 지도에서는 국기와 겹쳐서 나라 안으로 들어왔을 때만. 눌러도 아래 지역이 눌리게 함
   const [hLat, hLng] = p.region && p.home ? [p.home.lat, p.home.lng] : [null, null];
