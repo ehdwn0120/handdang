@@ -72,8 +72,6 @@ function countryColor(iso: string | undefined | null): string | null {
 }
 /** 독도. 경계 자료에는 너무 작아서 빠져 있음. 전국·경북은 그림에 있고(scripts/add-dokdo.py), 다른 단계는 작은 그림 표시로 */
 const DOKDO: [number, number] = [131.8665, 37.2415];
-/** 독도 칸을 두는 바다 자리 */
-const INSET: Record<string, [number, number]> = { KR: [129.4, 37.95], "KR-47": [130.5, 36.85], "KR-47940": [130.908, 37.4585] };
 const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
 
 function css(name: string) {
@@ -687,22 +685,18 @@ export default function MapView(p: Props) {
     return () => { m.off("move", spreadBadges); m.off("moveend", f); m.off("idle", nameNear); };
   }, []);
 
-  // 독도 이름. 독도까지 화면에 넣으면 한반도가 작아져서, 제자리에 두고 지도책처럼 바다 쪽 작은 칸에 한 번 더
+  // 독도: 늘 제자리에. 처음 화면은 한반도 중심이라 지도를 동쪽으로 밀면 보임. 그림에 섬이 없는 단계에서는 작은 섬도 함께 그림
   const went = p.visits.has("KR-4794025000") || p.visits.has("KR-47940");
   useEffect(() => {
     const r = p.region;
     if (!r) return;
-    const put = (at: [number, number], cls: string, isle: boolean) => {
-      const d = document.createElement("div");
-      d.className = `map-label map-dokdo ${cls}`;
-      d.innerHTML = `${isle ? `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M2 11 7 2l6 3 3 7-6 3-6-1zM17 12l3-7 5 2 3 5-4 3-5-1z" fill="var(${went ? "--v2" : "--map-land"})" stroke="var(--map-edge)" stroke-linejoin="round"/></svg>` : ""}<span>독도</span>`;
-      const into = { KR: "KR-47", "KR-47": "KR-47940", "KR-47940": "KR-4794025000" }[r];
-      if (into) { d.classList.add("tap"); d.onclick = (e) => { e.stopPropagation(); props.current.onTap(into, { drillable: !!childLayerUrl(into), inFocus: true }); }; }
-      return new maplibregl.Marker({ element: d, anchor: isle ? "center" : "top", offset: isle ? [0, 0] : [0, 7] }).setLngLat(at).addTo(map.current!);
-    };
-    const own = r === "KR" || r === "KR-47", out = [put(DOKDO, "", !own)];
-    if (INSET[r]) out.push(put(INSET[r], "inset", true));
-    return () => out.forEach((m) => m.remove());
+    const isle = r !== "KR" && r !== "KR-47", d = document.createElement("div");
+    d.className = "map-label map-dokdo";
+    d.innerHTML = `${isle ? `<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><path d="M2 11 7 2l6 3 3 7-6 3-6-1zM17 12l3-7 5 2 3 5-4 3-5-1z" fill="var(${went ? "--v2" : "--map-land"})" stroke="var(--map-edge)" stroke-linejoin="round"/></svg>` : ""}<span>독도</span>`;
+    const into = { KR: "KR-47", "KR-47": "KR-47940", "KR-47940": "KR-4794025000" }[r];
+    if (into) { d.classList.add("tap"); d.onclick = (e) => { e.stopPropagation(); props.current.onTap(into, { drillable: !!childLayerUrl(into), inFocus: true }); }; }
+    const mk = new maplibregl.Marker({ element: d, anchor: isle ? "center" : "top", offset: isle ? [0, 0] : [0, 7] }).setLngLat(DOKDO).addTo(map.current!);
+    return () => { mk.remove(); };
   }, [p.region, went]);
 
   // 내 집. 세계 지도에서는 국기와 겹쳐서 나라 안으로 들어왔을 때만. 눌러도 아래 지역이 눌리게 함

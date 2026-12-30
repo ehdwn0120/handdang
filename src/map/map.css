@@ -15,7 +15,6 @@
 .map-label.selected::before { content: "✓ "; }
 .map-dokdo.tap { pointer-events: auto; cursor: pointer; padding: 0 6px 12px; }
 .map-dokdo svg { display: block; margin: 0 auto; }
-.map-dokdo.inset { padding: 6px 8px; border: 1px solid var(--map-edge); border-radius: 12px; background: var(--map-water); }
 .map-label.is-hidden { visibility: hidden; }
 .map-pin { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
 .map-pin span { order: -1; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--card); border-radius: 8px; padding: 2px 7px; box-shadow: 0 1px 4px rgba(0,0,0,.12); margin-bottom: 2px; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
