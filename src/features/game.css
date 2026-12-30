@@ -11,6 +11,10 @@
 .find { flex: none; min-height: 44px; min-width: 44px; padding: 0 13px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-family: var(--serif); font-weight: var(--serif-w); font-size: 15px; box-shadow: var(--shadow); }
 .crumb-up ~ .find { margin-left: auto; }
 .find ~ .where { margin-left: 0; }
+/* 팀이 여럿이면 팀 이름이 먼저: 돋보기만 줄 아래 오른쪽으로 */
+.top-row:has(.team-pill) { position: relative; }
+.team-pill ~ .find span { display: none; }
+.team-pill ~ .find { position: absolute; right: 0; top: calc(100% + 8px); margin: 0; }
 .crumb:not(.crumb-up) + .find { margin-left: auto; padding: 0; }
 @media (max-width: 340px) { .find i { display: none; } }
 .find-layer { position: absolute; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: 8px; padding: calc(var(--safe-top) + 10px) 12px 0; pointer-events: none; }
