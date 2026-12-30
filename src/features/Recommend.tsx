@@ -431,7 +431,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
               <div className="where-go">
                 <button className="btn" onClick={() => go({ pop: "weekend" })}>코스 추천받기</button>
                 <button className="btn" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
-                {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 추가한 곳 {picks.length} ›</button>}
+                {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>가고 싶은 곳 {picks.length} ›</button>}
               </div>
             )}
             {!over && <h2 className="where-h">직접 고르기</h2>}

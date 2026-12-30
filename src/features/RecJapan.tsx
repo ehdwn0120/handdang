@@ -46,7 +46,7 @@ function PickPref({ code }: { code: string }) {
           <>
             <div className="where-go">
               <button className="btn wide" onClick={() => go({ pop: "spin" })}>룰렛 돌리기</button>
-              {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>함께 추가한 곳 {picks.length} ›</button>}
+              {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>가고 싶은 곳 {picks.length} ›</button>}
             </div>
             <h2 className="where-h">많이 가는 곳</h2>
             <div className="sido-grid four">{TOP_JP.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>

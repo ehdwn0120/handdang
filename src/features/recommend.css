@@ -196,7 +196,14 @@
 .cart-head h2 { flex: 1; font-size: 18px; }
 .cart-head em { font-style: normal; color: var(--fact); margin-left: 2px; }
 .cart-clear { min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; }
-.cart-sec { margin-top: 14px; }
+.cart-part-h { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.cart-part-h > span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cart-part-h b { font-size: 16px; }
+.cart-part-h em { font-style: normal; color: var(--fact); }
+.cart-part-h small { font-size: 13px; color: var(--ink-2); }
+.cart-part-h .btn { flex: none; min-height: 44px; }
+.cart-part:has(+ .cart-part-h) { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.cart-sec { margin-top: 8px; }
 .cart-place { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); font-size: 15px; text-align: left; }
 .cart-place b { font-weight: 800; }
 .cart-place i { background: var(--fact-soft); color: var(--fact); }

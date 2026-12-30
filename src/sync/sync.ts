@@ -5,7 +5,7 @@
 import Dexie from "dexie";
 import { ask, toast } from "../lib/Dialog";
 import { inApp } from "../lib/install";
-import { useCart } from "../lib/cart";
+import { OWN, useCart } from "../lib/cart";
 import { create } from "zustand";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { currentRoute, format } from "../lib/router";
@@ -560,6 +560,7 @@ async function clearLocal() {
   await Promise.all([db.trips.clear(), db.places.clear(), db.media.clear(), db.blobs.clear(), db.marks.clear()]);
   resetCursors();
   signed.clear();
+  localStorage.removeItem(scoped(OWN));
   if (!SCOPE) localStorage.removeItem(BASE);
   usePrefs.setState({ author: "" });
   useCart.setState({ picks: [], links: [] });
@@ -568,7 +569,7 @@ async function clearLocal() {
 export async function clearAll() {
   await clearLocal();
   for (const n of await otherDBs()) await Dexie.delete(n);
-  for (const k of Object.keys(localStorage)) if (/^handdang-(sync|purge):/.test(k)) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (/^handdang-(sync|purge|mine):/.test(k)) localStorage.removeItem(k);
   for (const k of [OWNER, BASE, NOW, TEAMS]) localStorage.removeItem(k);
   sessionStorage.removeItem(DRAFT);
   history.replaceState(history.state, "", "#/r/KR"); // 다음에 들어오면 첫 지도부터

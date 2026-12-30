@@ -1,7 +1,8 @@
-// 추천에서 담은 곳. 가족이 함께 보고(marks 표의 wish), 이어진 동네끼리 한 여행으로 묶임
+// 추천에서 고른 곳. '추가'하면 이 폰에만(own), '팀에 담기'를 누르면 팀이 함께 봄(marks 표의 wish). 이어진 동네끼리 한 여행으로 묶임
 import { create } from "zustand";
 import { liveQuery } from "dexie";
 import { db, uid, type Mark } from "../data/db";
+import { scoped } from "../data/scope";
 import { cityOf, getRegion, isWhole, partsOf, pathOf } from "../geo/regions";
 import { zoneOf } from "../geo/japan";
 import { myId } from "./marks";
@@ -11,7 +12,7 @@ import { usePrefs } from "./store";
 
 export type Kind = "spot" | "food" | "cafe";
 /** code: 담을 때 보고 있던 동네 */
-export type Pick = { hit: PoiHit; code: string; kind: Kind; img?: string; id?: string; author?: string; by?: string | null };
+export type Pick = { hit: PoiHit; code: string; kind: Kind; img?: string; id?: string; author?: string; by?: string | null; own?: true };
 export const keyOf = (h: PoiHit) => `${h.poi.source}:${h.poi.id}`;
 
 /** 담은 곳 중 이 가게 (관광공사·카카오에서 따로 온 같은 곳도) */
@@ -29,18 +30,27 @@ type CartState = {
   picks: Pick[];
   links: [string, string][]; // 옆 동네로 넘어간 길 (권선구 → 영통구 → 기흥구를 한 여행으로)
   set: (picks: Pick[]) => void;
+  /** 내가 고른 곳을 모두 팀에 담음 */
+  share: () => void;
   link: (a: string, b: string) => void;
 };
 export const useCart = create<CartState>((set, get) => ({
   picks: [], links: [],
   set: (next) => {
     const before = get().picks;
-    const picks = next.map((p) => (p.id ? p : { ...p, id: uid(), author: usePrefs.getState().author, by: myId() }));
+    const picks = next.map((p) => (p.id ? p : { ...p, id: uid(), author: usePrefs.getState().author, by: myId(), own: true as const }));
     set((s) => ({ picks, links: picks.length ? s.links : [] }));
-    void save(before, picks);
+    keepOwn(picks);
+    void save(before.filter((p) => !p.own), picks.filter((p) => !p.own));
   },
+  share: () => get().set(get().picks.map((p) => (p.own ? { ...p, own: undefined } : p))),
   link: (a, b) => set((s) => (s.links.some(([x, y]) => (x === a && y === b) || (x === b && y === a)) ? s : { links: [...s.links, [a, b]] })),
 }));
+
+/** 팀에 담기 전에 고른 곳: 이 폰에만, 팀마다 따로 */
+export const OWN = "handdang-mine";
+function keepOwn(picks: Pick[]) { try { localStorage.setItem(scoped(OWN), JSON.stringify(picks.filter((p) => p.own))); } catch { /* 저장이 안 되면 켜 둔 동안만 */ } }
+function ownPicks(): Pick[] { try { return JSON.parse(localStorage.getItem(scoped(OWN)) ?? "[]"); } catch { return []; } }
 
 // 화면을 먼저 바꾸고 저장은 뒤에서. 저장이 다 끝나기 전에 온 옛 목록은 무시함
 let saving = 0;
@@ -61,11 +71,14 @@ async function save(before: Pick[], after: Pick[]) {
   } finally { if (!--saving) load(await wishes()); }
 }
 const wishes = () => db.marks.where("kind").equals("wish").filter((m) => !m.deletedAt).sortBy("createdAt");
+const shared = (p?: Pick) => (p?.own ? undefined : p);
 function load(rows: Mark[]) {
   if (saving) return;
   const have = new Map(useCart.getState().picks.map((p) => [p.id, p]));
   // 있던 것은 같은 객체 그대로 (추천이 담은 곳을 객체로 견줌)
-  const picks = rows.filter((m) => (m.data as Pick | null)?.hit?.poi).filter((m, i, all) => all.findIndex((x) => keyOf((x.data as Pick).hit) === keyOf((m.data as Pick).hit)) === i).map((m) => have.get(m.id) ?? { ...(m.data as Pick), id: m.id, author: m.author, by: m.createdBy });
+  const team = rows.filter((m) => (m.data as Pick | null)?.hit?.poi).filter((m, i, all) => all.findIndex((x) => keyOf((x.data as Pick).hit) === keyOf((m.data as Pick).hit)) === i).map((m) => shared(have.get(m.id)) ?? { ...(m.data as Pick), id: m.id, author: m.author, by: m.createdBy });
+  // 내가 고른 곳을 다른 팀원이 먼저 담았으면 팀 것만 남김
+  const picks = [...team, ...ownPicks().filter((p) => !team.some((t) => keyOf(t.hit) === keyOf(p.hit))).map((p) => have.get(p.id) ?? p)];
   if (picks.length !== have.size || picks.some((p) => !have.has(p.id))) useCart.setState({ picks });
 }
 liveQuery(wishes).subscribe({ next: load, error: (e) => console.warn("cart", e) });
