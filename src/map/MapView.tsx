@@ -5,12 +5,12 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // 워커를 한 파일로 번들해서 명시적으로 지정 (Vite 사전 번들링/빌드에서도 깨지지 않게)
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
-import { childLayerUrl, cityOf, getRegion, guName, isWhole, loadGeo, mapPath, partsOf, WORLD_URL, shortSido } from "../geo/regions";
+import { childLayerUrl, cityOf, getRegion, guName, isWhole, loadGeo, mapPath, partsOf, townSpots, WORLD_URL, shortSido, type Spot } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
-import { shortPref, ZONES } from "../geo/japan";
+import { callPref, shortPref, ZONES } from "../geo/japan";
 import { clayAt, loadClay, tint, type Clay } from "./clay";
 import "./map.css";
 
@@ -28,6 +28,7 @@ type Props = {
   plans?: string[]; // 계획 지역 (연한 살구색)
   home?: { lat: number; lng: number } | null; // 내 집 표시
   onPin?: (tripId: string) => void;
+  spot?: Spot | null; // 찾은 도시 자리: 점으로 표시하고 화면에 넣음
   cat?: string | null; // 냥이가 서 있을 곳 (가장 최근에 간 곳)
 };
 
@@ -223,7 +224,7 @@ export default function MapView(p: Props) {
       const m = map.current!;
       const want = layersFor(p.region);
       const deep = want[want.length - 1].key;
-      const [around, datas, art] = await Promise.all([nearOf(p.region), Promise.all(want.map(async (l) => {
+      const [towns, around, datas, art] = await Promise.all([p.region?.startsWith("JP-") ? townSpots(p.region).catch(() => []) : [], nearOf(p.region), Promise.all(want.map(async (l) => {
         const g = await loadGeo(l.url);
         return isWhole(l.key) ? { ...g, features: g.features.filter((f) => partsOf(l.key).includes(f.properties!.code)) } : g;
       })), loadClay(deep)]);
@@ -274,12 +275,13 @@ export default function MapView(p: Props) {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
       }]));
       paint();
+      dots.current = p.spot && p.spot.name !== "독도" && !towns.some((t) => t.name === p.spot!.name) ? [p.spot, ...towns] : towns;
       placeLabels(want, datas);
       fly();
     })().catch((e) => console.error("map layers", e));
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.region]);
+  }, [p.region, p.spot]);
 
   // 세계 지도를 보는 중에 기록이 들어오거나 새 나라가 생기면 그 나라까지 보이게
   const abroad = [...p.visits.keys()].filter((c) => getRegion(c)?.level === 0).sort().join();
@@ -315,7 +317,7 @@ export default function MapView(p: Props) {
     const { region, bottomInset, topInset } = props.current;
     const r = getRegion(region);
     const h = m.getContainer().clientHeight;
-    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: near.current ? 44 : 20, right: near.current ? 44 : 20 };
+    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: near.current || props.current.spot ? 44 : 20, right: near.current || props.current.spot ? 44 : 20 };
     // padding을 카메라에 누적시키지 않도록 매번 0으로 되돌린 뒤 이동
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     if (!r) {
@@ -335,6 +337,8 @@ export default function MapView(p: Props) {
     let [w, s, e, n] = MAIN[r.code] ?? r.bbox;
     const art = clay.current;
     if (art?.far) [[w, n], , [e, s]] = art.at; // 먼 섬까지 다 넣으면 본토가 너무 작아짐
+    const spot = props.current.spot?.at;
+    if (spot) [w, s, e, n] = [Math.min(w, spot[0]), Math.min(s, spot[1]), Math.max(e, spot[0]), Math.max(n, spot[1])]; // 독도처럼 지역 범위 밖에 있는 곳도 보이게
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
     if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
     m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
@@ -473,7 +477,8 @@ export default function MapView(p: Props) {
   }
 
   // ---------- 라벨 (HTML 마커: 우리 글꼴, 오프라인에서도 동작) ----------
-  const labelData = useRef<{ code: string; name: string; at: [number, number]; sub?: string }[]>([]);
+  const labelData = useRef<{ code: string; name: string; at: [number, number]; sub?: string; spot?: boolean }[]>([]);
+  const dots = useRef<Spot[]>([]); // 도시 점
   function placeLabels(want: LayerSpec[], datas: GeoJSON.FeatureCollection[]) {
     const deep = datas[datas.length - 1];
     const unit = unitOf(want[want.length - 1].key), spots = new Map<string, [number, number][]>(), name = new Map<string, string>();
@@ -484,9 +489,11 @@ export default function MapView(p: Props) {
     }
     labelData.current = [...spots].filter(([code]) => code !== want[want.length - 1].hide).map(([code, at]) => ({
       code, name: isWhole(code) ? getRegion(code)!.name : cityOf(code) !== code ? guName(code) : name.get(code)!,
+      sub: code.startsWith("JP-") && shortPref(getRegion(code)!.name) !== guName(code) ? shortPref(getRegion(code)!.name) : undefined,
       at: [0, 1].map((i) => at.reduce((s, a) => s + a[i], 0) / at.length) as [number, number], // 구로 나뉜 시는 구들의 가운데
     }));
     if (want[want.length - 1].key === "JP") labelData.current = ZONES.map((z) => ({ code: z.code, name: z.city, at: z.at, sub: z.name === z.city ? undefined : z.name }));
+    if (dots.current.length) labelData.current = [...dots.current.map((s) => ({ code: `spot:${s.name}`, ...s, spot: true })), ...labelData.current.filter((d) => !(d.code.startsWith("JP-") && d.code === props.current.region))]; // 도시 점이 있으면 가운데 현 이름은 뺌
     refreshLabels();
   }
   function refreshLabels() {
@@ -494,10 +501,10 @@ export default function MapView(p: Props) {
     labels.current.forEach((mk) => mk.remove());
     const isWorld = active.current.length === 1;
     const vis = props.current.visits;
-    const list = (isWorld ? labelData.current.filter((d) => d.code === "KR" || vis.has(d.code)) : labelData.current)
+    const list = (isWorld ? labelData.current.filter((d) => d.spot || d.code === "KR" || vis.has(d.code)) : labelData.current)
       .map((d) => {
         const b = getRegion(d.code)?.bbox;
-        return { ...d, prio: (vis.get(d.code)?.visits ?? 0) * 1e6 + (b ? (b[2] - b[0]) * (b[3] - b[1]) : 0) };
+        return { ...d, prio: d.spot ? 1e12 : (vis.get(d.code)?.visits ?? 0) * 1e6 + (b ? (b[2] - b[0]) * (b[3] - b[1]) : 0) };
       })
       .sort((a, b) => b.prio - a.prio);
     const sel = new Set(props.current.pick ? props.current.selected : []);
@@ -511,10 +518,11 @@ export default function MapView(p: Props) {
         div.innerHTML = `<span class="mb-flag" style="background-image:url(flags/${d.code}.png)"><b>${v}</b></span>`;
       } else {
         div.className = `map-label${sel.has(d.code) ? " selected" : ""}`;
-        div.textContent = /^KR-\d{2}$/.test(d.code) ? shortSido(d.name) : d.code.startsWith("JP-") ? shortPref(d.name) : d.name; // 긴 이름이 작은 땅을 가리지 않게
+        div.textContent = /^KR-\d{2}$/.test(d.code) ? shortSido(d.name) : d.name; // 긴 이름이 작은 땅을 가리지 않게
         if (d.sub) div.append(Object.assign(document.createElement("small"), { textContent: d.sub }));
       }
-      return new maplibregl.Marker({ element: div, anchor: "center" }).setLngLat(d.at).addTo(m);
+      if (d.spot) div.classList.add("map-spot");
+      return new maplibregl.Marker({ element: div, anchor: d.spot ? "top" : "center" }).setLngLat(d.at).addTo(m);
     });
     placeCat();
     declutter();
@@ -569,7 +577,7 @@ export default function MapView(p: Props) {
       if (q === all.length) { if (!more) break; more = false; all = [...all, ...cities()]; if (q === all.length) break; }
       const { ids, list, city } = all[q], c = ids[0];
       if (list.length < 14) continue;
-      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : r.code.startsWith("JP") ? shortPref(r.name) : r.name;
+      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : r.code.startsWith("JP-") ? callPref(r.code) : r.name;
       const cx = list.reduce((s, p) => s + (p % W), 0) / list.length, cy = list.reduce((s, p) => s + Math.floor(p / W), 0) / list.length;
       let best: { s: number; i: number; j: number; w: number; h: number; big: boolean } | null = null;
       for (const big of [true, false]) {
@@ -660,6 +668,10 @@ export default function MapView(p: Props) {
     // 집 표시와 겹치는 이름은 맨 뒤로 → 다른 이름의 자리를 빼앗지 않고 남은 자리로 비켜 감
     const last = (mk: maplibregl.Marker) => Number(onHouse(mk.getElement().getBoundingClientRect(), mk.getOffset()));
     const names = labels.current.filter((mk) => !isBadge(mk));
+    // 두 줄 이름은 첫 줄만으로 자리를 잡은 뒤, 남는 자리가 있으면 둘째 줄도
+    const small = names.filter((mk) => mk.getElement().querySelector("small"));
+    small.forEach((mk) => mk.getElement().classList.add("one"));
+    const own = new Map<maplibregl.Marker, DOMRect>();
     for (const mk of house ? names.sort((a, b) => last(a) - last(b)) : names) {
       const el = mk.getElement();
       const off = mk.getOffset();
@@ -670,10 +682,19 @@ export default function MapView(p: Props) {
       let ok: [number, number] | null = null;
       for (const [dx, dy] of tries) {
         const r = { left: r0.left - off.x + dx, right: r0.right - off.x + dx, top: r0.top - off.y + dy, bottom: r0.bottom - off.y + dy };
-        if (!hits(r)) { ok = [dx, dy]; placed.push(new DOMRect(r.left, r.top, r.right - r.left, r.bottom - r.top)); break; }
+        if (!hits(r)) { ok = [dx, dy]; own.set(mk, new DOMRect(r.left, r.top, r.right - r.left, r.bottom - r.top)); placed.push(own.get(mk)!); break; }
       }
       el.classList.toggle("is-hidden", !ok);
       if (ok && (ok[0] !== off.x || ok[1] !== off.y)) mk.setOffset(ok);
+    }
+    for (const mk of small) {
+      const i = placed.indexOf(own.get(mk)!), el = mk.getElement();
+      if (i < 0) continue;
+      const [one] = placed.splice(i, 1);
+      el.classList.remove("one");
+      const r = el.getBoundingClientRect(), fits = !hits(r);
+      if (!fits) el.classList.add("one");
+      placed.push(fits ? r : one);
     }
   }
   useEffect(() => {

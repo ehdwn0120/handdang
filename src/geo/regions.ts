@@ -1,7 +1,7 @@
 // 지역 코드 체계
 //  국가: ISO alpha-2 (KR, JP)   |  한국: KR-11(시도) / KR-11590(시군구) / KR-1159051000(행정동)
 import type { FeatureCollection } from "geojson";
-import { shortPref, ZONES } from "./japan";
+import { callPref, townsIn, ZONES } from "./japan";
 
 export type Region = {
   code: string;
@@ -85,7 +85,7 @@ export const mapPath = (code: string) => pathOf(code).flatMap((c) => (cityOfGu[c
 const SIDO = "11 41 28 51 36 30 43 44 27 47 26 31 48 52 12 50".split(" ");
 export const sidos = () => childrenOf("KR").sort((a, b) => SIDO.indexOf(a.code.slice(3)) - SIDO.indexOf(b.code.slice(3)));
 
-export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return code.startsWith("JP-") ? shortPref(n) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length).trim() : n; };
+export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return code.startsWith("JP-") ? callPref(code) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length).trim() : n; };
 
 // 제주만 시군구(제주시·서귀포시) 대신 여행 구역 4개로 들어감: 제주 → 동쪽 → 성산읍 (scripts/build-jeju.mjs)
 const JEJU_ZONES: Record<string, string> = { "KR-50N": "공항·동문시장", "KR-50E": "성산·우도", "KR-50S": "서귀포·중문", "KR-50W": "애월·협재" };
@@ -182,6 +182,14 @@ export function searchCities(q: string, limit = 6): City[] {
   }
   return out;
 }
+
+/** 현 안의 갈 만한 도시들 자리: 아이치현 → 나고야 */
+export async function townSpots(pref: string): Promise<Spot[]> {
+  const [w, s, e, n] = getRegion(pref)?.bbox ?? [0, 0, 0, 0], all = (await loadCities()).filter((c) => c.country === "JP" && c.lng > w - .1 && c.lng < e + .1 && c.lat > s - .1 && c.lat < n + .1);
+  return townsIn(pref).flatMap((name) => { const c = all.find((x) => x.name === name || x.name.replace(/[시도]$/, "") === name); return c ? [{ name, at: [c.lng, c.lat] as [number, number] }] : []; });
+}
+/** 지역 안의 한 자리 (지도에 점으로) */
+export type Spot = { name: string; at: [number, number] };
 
 /** 버튼용 짧은 시도 이름: 서울특별시 → 서울, 충청북도 → 충북, 전남광주통합특별시 → 전남·광주 */
 export function shortSido(n: string) {

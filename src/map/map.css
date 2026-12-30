@@ -13,6 +13,8 @@
 .map-label small { display: block; font-size: 11px; font-weight: 500; line-height: 1.2; }
 .map-label.selected { font-size: 16px; }
 .map-label.selected::before { content: "✓ "; }
+.map-label.one small { display: none; }
+.map-spot::before { content: ""; display: block; width: 6px; height: 6px; margin: -5px auto 1px; border: 2px solid var(--card); border-radius: 99px; background: var(--fact); box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
 .map-dokdo.tap { pointer-events: auto; cursor: pointer; padding: 0 6px 12px; }
 .map-dokdo svg { display: block; margin: 0 auto; }
 .map-label.is-hidden { visibility: hidden; }

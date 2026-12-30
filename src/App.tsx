@@ -5,7 +5,7 @@ import { childLayerUrl, geoVersion, getRegion, loadIndex, partsOf, pathOf } from
 import { back, go, leavePick, useRoute } from "./lib/router";
 import { useSeen } from "./lib/hide";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
-import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal, X } from "./ui/bits";
+import { Breadcrumb, Check, Clock, Flag, Gear, MapIcon, Plus, Seal, Search, X } from "./ui/bits";
 import { why } from "./lib/diag";
 import { barStyle } from "./lib/native";
 import type { Snap } from "./ui/Sheet";
@@ -23,6 +23,7 @@ import { weekNo, weekQuest } from "./lib/play";
 import Nudge from "./features/Nudge";
 import { TeamInvite } from "./features/Team";
 import { TeamPick, TeamPill } from "./features/Teams";
+import FindRegion, { useSpot } from "./features/FindRegion";
 import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
 import { HelpButton } from "./features/Help";
@@ -119,6 +120,8 @@ function Main() {
 
   const region = route.region && getRegion(route.region) ? route.region : null;
   const picking = route.pick && !!draft;
+  const spot = useSpot();
+  useEffect(() => { if (spot && spot.region !== region) useSpot.setState(null, true); }, [region]); // 다른 곳으로 가면 찾은 점은 지움
   const formOpen = !!route.edit;
   // 기록 화면을 '뒤로'로 닫으면 쓰던 초안은 버림 (안 그러면 다음 새 기록에 이전 장소가 남음). 고친 게 있으면 먼저 물어봄
   const lastEdit = useRef(route.edit);
@@ -153,7 +156,7 @@ function Main() {
   const atHome = !region || region === "KR" || region === "JP"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
   const hud = !picking && (!region || pathOf(region).length === 1); // 지역 안에서는 이름이 아래 시트에 있으니 위 카드를 빼고 지도를 넓게
   const showSheet = route.tab === "map" && !atHome && !picking && !route.trip && !formOpen && !route.rec;
-  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home;
+  const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home && route.pop !== "find";
 
   const stats = useMemo(() => {
     let sido = 0;
@@ -270,6 +273,7 @@ function Main() {
         pins={picking ? [] : pins}
         plans={planCodes}
         home={home}
+        spot={spot?.region === region ? spot : null}
         cat={picking ? null : hereCode ?? (lost ? lastCode : null)}
         onPin={(id) => go({ trip: id })}
       />
@@ -281,6 +285,7 @@ function Main() {
         <div className="top-row">
           <Breadcrumb code={region} up={hud && !!trips} abroad={abroad.length} onGo={(c) => go({ region: c })} />
           {hud && <TeamPill />}
+          {!picking && <button className="find" onClick={() => go({ pop: "find" })} aria-label="지역 찾기"><Search size={18} />{hud && <span><i>지역 </i>찾기</span>}</button>}
           {(region === "KR" || region === "JP") && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
         </div>
       </header>
@@ -334,6 +339,7 @@ function Main() {
 
       {trips && (route.pop === "old" || route.pop?.startsWith("old:")) && <Old trips={all} />}
       {route.home && <HomeSearch />}
+      {route.pop === "find" && <FindRegion visits={visits} />}
       {route.pop === "team" && <TeamInvite lands={firstVisits(all).size} onClose={back} />}
 
       {route.pop === "teams" && <TeamPick onClose={back} />}

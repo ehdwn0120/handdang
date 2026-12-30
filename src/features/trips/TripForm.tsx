@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { callPref, TOP_JP } from "../../geo/japan";
+import { byFame, callPref, TOP_JP } from "../../geo/japan";
 import { justName, naverUrl, searchJapan } from "../../lib/jpfood";
 import { hasHangul, hasKakao, preloadKakao, searchKakao, searchNominatim, searchPhoton, type PoiHit } from "../../lib/poi";
 import { locate } from "../../geo/locate";
@@ -15,9 +15,9 @@ import { back, go, useRoute } from "../../lib/router";
 import { parseYouTube, ytThumb, ytTitle } from "../../lib/youtube";
 import { blogAuthor, blogSite, parseBlog } from "../../lib/blog";
 import { distM, fmtDist, getHere, inKorea, type Here } from "../../lib/here";
-import { getRegion, guName, isWhole, levelLabel, loadCities, partsOf, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
+import { getRegion, isWhole, levelLabel, loadCities, partsOf, pathOf, regionCaption, searchCities, searchRegions, type City } from "../../geo/regions";
 import { romajiCandidates } from "../../lib/romaji";
-import { Check, PageBar, Layers, Pin, Search, X } from "../../ui/bits";
+import { Check, PageBar, Layers, Pin, PlaceName, Search, X } from "../../ui/bits";
 import { TeamField } from "../Teams";
 import "./form.css";
 
@@ -189,7 +189,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const askCity = !!jp && jp.q === q.trim() && !jp.pref && !jp.bad && (inJapan || (hasHangul(q) && !hitsBusy && !results.length && !cityHits.length && !ourHits.length && (jpHits.length > 0 || !hits.some((h) => h.country === "KR"))));
   const allCodes = [...draft.regionCodes, ...draft.pois.map((x) => x.regionCode)];
   const placeNames = [...draft.pois.map((x) => x.name), ...draft.regionCodes.map((c) => getRegion(c)?.name ?? "")];
-  const city = !draft.id && isWhole(initialRegion) ? getRegion(initialRegion)! : null, gus = city ? partsOf(city.code) : [];
+  const city = !draft.id && isWhole(initialRegion) ? getRegion(initialRegion)! : null, parts = city ? partsOf(city.code) : [], gus = [...new Set([...byFame(parts), ...parts])]; // 일본은 많이 가는 곳부터
   const allGus = gus.every((c) => draft.regionCodes.includes(c)), rest = draft.regionCodes.filter((c) => !gus.includes(c));
   const placeCount = draft.regionCodes.length + draft.pois.length;
   const isPlan = draft.status === "draft";
@@ -343,7 +343,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           <span>{city && `${city.name} `}{isPlan ? "어디 가 볼까요?" : "어디 다녀왔어요?"} {placeCount > 0 && `· ${placeCount}곳`}</span>
           {city && (
             <div className="gu-pick" role="group" aria-label={`${city.name}의 ${city.code.startsWith("JP") ? "현" : "구"}`}>
-              {gus.map((c) => { const on = draft.regionCodes.includes(c); return <button key={c} type="button" aria-pressed={on} onClick={() => toggleRegion(c)}>{on && <Check size={14} />}{guName(c)}</button>; })}
+              {gus.map((c) => { const on = draft.regionCodes.includes(c); return <button key={c} type="button" aria-pressed={on} onClick={() => toggleRegion(c)}>{on && <Check size={14} />}<PlaceName code={c} /></button>; })}
               <button type="button" aria-pressed={allGus} onClick={() => patch({ regionCodes: allGus ? rest : [...rest, ...gus] })}>{allGus && <Check size={14} />}{city.name.replace(/시$/, "")} 전체</button>
             </div>
           )}

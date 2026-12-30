@@ -8,6 +8,11 @@
 .top-row .crumb-up { flex: none; }
 .top-row .team-pill { min-width: 0; }
 .where { flex: none; margin-left: auto; min-height: 44px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--card); color: var(--fact); font-family: var(--serif); font-weight: var(--serif-w); font-size: 15px; box-shadow: var(--shadow); }
+.find { flex: none; min-height: 44px; min-width: 44px; padding: 0 13px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-family: var(--serif); font-weight: var(--serif-w); font-size: 15px; box-shadow: var(--shadow); }
+.crumb-up ~ .find { margin-left: auto; }
+.find ~ .where { margin-left: 0; }
+.crumb:not(.crumb-up) + .find { margin-left: auto; padding: 0; }
+@media (max-width: 340px) { .find i { display: none; } }
 .hud, .goal { border: 0; color: var(--ink); text-align: left; display: flex; align-items: center; gap: 12px; }
 .hud { width: 100%; max-width: 520px; justify-self: center; padding: 10px 14px 10px 10px; border-radius: 20px; }
 .hud:active, .goal:active { transform: scale(.985); }

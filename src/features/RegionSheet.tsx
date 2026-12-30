@@ -1,5 +1,5 @@
 import type { TripFull, Visit } from "../data/repo";
-import { byFame, cityIn, shortPref, ZONES } from "../geo/japan";
+import { byFame, callPref, cityIn, shortPref, ZONES } from "../geo/japan";
 import { childLayerUrl, getRegion, levelLabel, mapPath, partsOf, regionCaption } from "../geo/regions";
 import { fmtDate } from "../lib/store";
 import { go } from "../lib/router";
@@ -25,13 +25,14 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
   const r = getRegion(code);
   if (!r) return null;
   const list = seen.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
-  const cap = regionCaption(code);
+  const jp = code.startsWith("JP-"), title = jp ? callPref(code) : r.name; // 일본 현은 널리 알려진 도시 이름으로
+  const cap = jp ? `일본 · ${r.name}` : `${regionCaption(code)} · ${levelLabel(code)}`.replace(/^ · /, "");
   const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   const zone = code.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null, been = zone ? prefsOf(trips) : null;
   const todo = zone ? byFame(zone.prefs.filter((c) => !been!.has(c))) : [], got = zone ? zone.prefs.filter((c) => been!.has(c)).length : 0;
   return (
     <Sheet
-      label={r.name}
+      label={title}
       snap={snap}
       onSnap={onSnap}
       onHeight={onHeight}
@@ -40,8 +41,8 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
       header={
         <div className="rs-head">
           <div style={{ minWidth: 0 }}>
-            <p className="muted rs-cap">{cap ? `${cap} · ` : ""}{levelLabel(code)}</p>
-            <h2 className="serif rs-title">{r.name}</h2>
+            <p className="muted rs-cap">{cap}</p>
+            <h2 className="serif rs-title">{title}</h2>
             <p className="muted rs-meta">
               {zone && `현 ${zone.prefs.length}곳 중 ${got}곳 · `}{visit ? `마지막 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
             </p>

@@ -21,8 +21,8 @@ export const ZONES: Zone[] = [
 const TOWN = "01 삿포로 오타루 하코다테 후라노|02 아오모리|03 모리오카*|04 센다이|05 아키타*|06 긴잔온천|08 미토*|09 닛코|10 구사쓰온천|11 가와고에*|12 지바*|13 도쿄|14 요코하마 가마쿠라 하코네|15 니가타|16 도야마|17 가나자와|18 후쿠이*|19 가와구치코|20 마쓰모토|21 다카야마 시라카와고|22 아타미|23 나고야|24 이세|25 오쓰*|26 교토|27 오사카|28 고베 히메지|29 나라|30 시라하마|31 돗토리|32 마쓰에|33 구라시키|34 히로시마|35 시모노세키|36 도쿠시마*|37 다카마쓰|38 마쓰야마|39 고치*|40 후쿠오카|41 사가*|42 나가사키|43 구마모토|44 벳푸 유후인|45 미야자키|46 가고시마|47 나하 이시가키";
 const towns = TOWN.split("|").map((s) => s.split(" ")).map(([p, ...names]) => [`JP-${p}`, names] as const);
 export const cityIn = (pref: string) => towns.find(([p]) => p === pref)?.[1][0].replace("*", "");
-/** 갈 만한 도시가 있는 현만, 널리 알려진 곳부터 */
-export const byFame = (prefs: string[]) => { const lesser = (p: string) => Number(towns.find(([x]) => x === p)![1][0].endsWith("*")); return prefs.filter(cityIn).sort((a, b) => lesser(a) - lesser(b)); };
+/** 갈 만한 도시가 있는 현만, 많이 가는 곳부터 */
+export const byFame = (prefs: string[]) => { const lesser = (p: string) => Number(towns.find(([x]) => x === p)![1][0].endsWith("*")); const rank = (p: string) => TOP_JP.indexOf(p) + 1 || 99; return prefs.filter(cityIn).sort((a, b) => rank(a) - rank(b) || lesser(a) - lesser(b)); };
 /** 현을 부르는 이름: 널리 알려진 도시로 (효고현 → 고베). 현 하나가 지방인 곳은 지방 이름 */
 export const callPref = (pref: string) => ZONES.find((z) => z.code === pref)?.name ?? cityIn(pref) ?? "후쿠시마"; // 도시 목록에 없는 현은 하나뿐
 /** 한국에서 많이 가는 곳부터: 도쿄 오사카 교토 후쿠오카 홋카이도 오키나와 나고야 고베 요코하마 나라 벳푸 히로시마 나가사키 */

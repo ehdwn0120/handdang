@@ -25,6 +25,7 @@
 .poi-ours { background: var(--fact-soft); color: var(--fact); font-weight: 700; }
 .gu-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .gu-pick button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 20px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
+.gu-pick small { font-size: 13px; font-weight: 500; opacity: .75; }
 .gu-pick button[aria-pressed="true"] { background: var(--fact); color: var(--paper-2); }
 
 .jp-more { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }

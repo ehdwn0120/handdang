@@ -1,7 +1,7 @@
 // 우리 땅 → 일본: 현 47곳, 일본 퀘스트, 지방별 정복, 예전에 다녀온 곳
 import { useMemo, useState } from "react";
 import { oldTrip, paintOld, type TripFull } from "../data/repo";
-import { getRegion, guName } from "../geo/regions";
+import { getRegion } from "../geo/regions";
 import { ZONES } from "../geo/japan";
 import { isJapan, posesFor, prefsOf, quests } from "../lib/play";
 import { back, go, useRoute } from "../lib/router";
@@ -9,7 +9,7 @@ import { usePrefs, useStamps } from "../lib/store";
 import { toast } from "../lib/Dialog";
 import { useMe } from "../sync/sync";
 import { Pane, Row, Seg } from "../ui/Pane";
-import { Check } from "../ui/bits";
+import { Check, PlaceName } from "../ui/bits";
 import { Bar } from "./Conquest";
 import { drawLand } from "./brag";
 import { useShare } from "./Share";
@@ -86,7 +86,7 @@ function OldJapan({ trips }: { trips: TripFull[] }) {
         <section key={z.code} className="old-jp">
           <h3>{z.name}</h3>
           <div className="gu-pick">
-            {z.prefs.map((c) => { const lock = locked.has(c), yes = lock || on.includes(c); return <button key={c} aria-pressed={yes} disabled={lock} aria-label={getRegion(c)?.name} onClick={() => setOn(yes ? on.filter((x) => x !== c) : [...on, c])}>{yes && <Check size={14} />}{guName(c)}</button>; })}
+            {z.prefs.map((c) => { const lock = locked.has(c), yes = lock || on.includes(c); return <button key={c} aria-pressed={yes} disabled={lock} aria-label={getRegion(c)?.name} onClick={() => setOn(yes ? on.filter((x) => x !== c) : [...on, c])}>{yes && <Check size={14} />}<PlaceName code={c} /></button>; })}
           </div>
         </section>
       ))}

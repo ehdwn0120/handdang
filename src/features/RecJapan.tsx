@@ -22,8 +22,6 @@ import Roulette from "./Roulette";
 import RoutePage, { groupsOf } from "./RoutePage";
 import { PickTip } from "./Tips";
 
-/** 많이 가는 곳부터 */
-const rank = (c: string) => (TOP_JP.indexOf(c) + 1 || 99), sorted = (prefs: string[]) => byFame(prefs).sort((a, b) => rank(a) - rank(b));
 const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lng, lat }; };
 
 export default function RecJapan({ code, trips }: { code: string; trips: TripFull[] }) {
@@ -42,7 +40,7 @@ function PickPref({ code }: { code: string }) {
         <CatSay who="nabi" say={zone ? `${zone.name}? 나쁘지 않네. 어디로 갈래?` : "못 고르겠어? 하… 내가 골라 줄게."} />
         {zone ? (
           <section className="card set-card">
-            {sorted(zone.prefs).map((c) => <Row key={c} label={townsIn(c).join(" · ")} sub={getRegion(c)!.name} onClick={() => go({ region: c })} />)}
+            {byFame(zone.prefs).map((c) => <Row key={c} label={townsIn(c).join(" · ")} sub={getRegion(c)!.name} onClick={() => go({ region: c })} />)}
           </section>
         ) : (
           <>
@@ -88,7 +86,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
   const name = callPref(code), towns = townsIn(code), trip = tripAround(code, picks, links), mine = picks.filter((p) => trip.has(p.code));
   const inCart = (x: Rec) => findPick(mine, x.hit), count = (c: string) => picks.filter((p) => p.code === c).length;
   const toggle = (x: Rec) => { const had = inCart(x); set(had ? picks.filter((p) => p !== had) : [...picks, { hit: x.hit, code, kind: eats.includes(x) ? kindOfFood(x.hit) : "spot" }]); };
-  const beside = sorted(zoneOf(code)?.prefs ?? []).filter((c) => c !== code);
+  const beside = byFame(zoneOf(code)?.prefs ?? []).filter((c) => c !== code);
   const open = pop?.startsWith("place:") ? [...(spots ?? []), ...eats].find((x) => `place:${keyOf(x.hit)}` === pop) : undefined;
   const [near, setNear] = useState(false); // 담은 곳에서 가까운 순
   const sortBtn = mine.length > 0 && <button className="rec-sort" onClick={() => setNear(!near)} aria-label={`${near ? "추천순" : "가까운 순"}으로 바꾸기`}>{near ? "가까운 순" : "추천순"} ⇅</button>;
