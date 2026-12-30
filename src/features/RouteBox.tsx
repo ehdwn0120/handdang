@@ -1,16 +1,19 @@
-// 추천 화면 '가는 길' 칸: 출발지 · 빠른 길/경치 좋은 길 · 동선 검토 · 내비로 넘기기
+// 국내 경로: 약도 · 순서 · 출발지 · 빠른 길/경치 좋은 길 · 동선 검토 · 내비로 넘기기
 import { go } from "../lib/router";
 import { useEffect, useState } from "react";
 import { fmtDist, getHere, inKorea, type Here } from "../lib/here";
-import { objJosa, toJosa } from "../lib/josa";
-import { bestOrders, findOffice, findScenic, fmtMin, idOf, MAX_DETOUR, openKakao, openNaver, review, type Review, type Scenic, type Stop } from "../lib/route";
+import RouteMap from "../map/RouteMap";
+import { objJosa } from "../lib/josa";
+import { bestOrders, dayOrder, findScenic, fmtMin, idOf, MAX_DETOUR, openKakao, openNaver, review, type Review, type Scenic, type Stop } from "../lib/route";
 import { usePrefs } from "../lib/store";
 
 const NAV = { naver: "네이버 지도", kakao: "카카오내비" } as const;
 /** 내비가 한 번에 받는 곳: 경유지 3곳 + 도착지 */
 const ONCE = 4;
 
-export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code: string; middle: Stop }) {
+export default function RouteBox({ stops, manual, onManual, onShown, saved }: {
+  stops: Stop[]; manual: string[] | null; onManual: (ids: string[] | null) => void; onShown?: (ids: string[]) => void; saved?: boolean;
+}) {
   const { home, nav, setNav } = usePrefs();
   const [from, setFrom] = useState<"here" | "home">("here");
   const [way, setWay] = useState<"fast" | "scenic">("fast");
@@ -19,30 +22,18 @@ export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code:
   const [pick, setPick] = useState(0);
   const [askNav, setAskNav] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [office, setOffice] = useState<Stop | null | undefined>(undefined); // 담은 곳이 없을 때 갈 군청·구청
   const [extra, setExtra] = useState<Stop[]>([]); // 조언에서 '들르기' 한 곳
   const [skip, setSkip] = useState<string[]>([]); // '빼고 가기' 한 곳 (담은 목록에는 그대로)
-  const [manual, setManual] = useState<string[] | null>(null); // 직접 바꾼 순서
   const [seen, setSeen] = useState<{ key: string; r: Review | null } | null>(null); // 검토 결과. r이 null이면 도로 시간을 못 받음
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { if (from === "here" && here === undefined) getHere().then(setHere); }, [from, here]);
-  const empty = !stops.length;
-  useEffect(() => {
-    if (!empty || office !== undefined) return;
-    let live = true;
-    const found = (o: Stop | null) => { if (live) { live = false; setOffice(o); } };
-    findOffice(code).then(found, () => found(null));
-    const t = setTimeout(() => found(null), 6000); // 카카오가 답이 없어도 버튼이 막히지 않게
-    return () => { live = false; clearTimeout(t); };
-  }, [empty, office, code]);
-
   const origin = from === "home" ? home : here ?? null;
   const all = [...stops, ...extra.filter((x) => !stops.some((s) => idOf(s) === idOf(x)))];
   const picked = all.filter((s) => !skip.includes(idOf(s)));
-  const base = picked.length ? picked : [office ?? middle];
-  const start = origin ?? middle;
-  const scenicTo = bestOrders(start, base)[0].at(-1)!;
+  const base = picked.length ? picked : stops;
+  const best = (xs: Stop[]) => (origin ? bestOrders(origin, xs)[0] : dayOrder(xs)); // 출발지를 모르면 곳끼리만
+  const scenicTo = best(base).at(-1)!;
 
   useEffect(() => {
     if (way !== "scenic" || !origin) return;
@@ -57,16 +48,16 @@ export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code:
   const going = chosen ? [...base.filter((s) => idOf(s) !== idOf(chosen)), chosen] : base;
   // 직접 바꾼 순서는 곳이 그대로일 때만 살아 있음 (더 담거나 빼면 다시 추천 순서로)
   const hand = manual?.length === going.length && going.every((s) => manual.includes(idOf(s))) ? manual.map((k) => going.find((s) => idOf(s) === k)!) : null;
-  const key = JSON.stringify([start, (hand ?? going).map(idOf), !!hand]);
+  const key = JSON.stringify([origin, (hand ?? going).map(idOf), !!hand]);
   const checked = seen?.key === key ? seen : null;
   const done = checked?.r ?? null;
-  const order = done?.order ?? hand ?? bestOrders(start, going)[0];
+  const order = done?.order ?? hand ?? best(going);
   const now = order.slice(0, ONCE), later = order.slice(ONCE);
-  const canCheck = !empty && !!origin && inKorea(origin);
+  const canCheck = !!origin && inKorea(origin);
 
   async function check() {
     setBusy(true); setErr(null);
-    const r = await review(start, hand ?? going, !!hand, chosen).catch((e) => { console.warn("route", e); return null; });
+    const r = await review(origin!, hand ?? going, !!hand, chosen).catch((e) => { console.warn("route", e); return null; });
     setSeen({ key, r }); setBusy(false);
   }
   async function launch(app: "naver" | "kakao") {
@@ -87,18 +78,34 @@ export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code:
     if (!nav) return setAskNav(true);
     void launch(nav);
   }
-  const up = (i: number) => { const ks = order.map(idOf); [ks[i - 1], ks[i]] = [ks[i], ks[i - 1]]; setManual(ks); };
+  const up = (i: number) => { const ks = order.map(idOf); [ks[i - 1], ks[i]] = [ks[i], ks[i - 1]]; onManual(ks); };
   const drop = (s: Stop) => {
     if (chosen && idOf(s) === idOf(chosen)) return setWay("fast");
     if (extra.some((x) => idOf(x) === idOf(s))) return setExtra((xs) => xs.filter((x) => idOf(x) !== idOf(s)));
     setSkip((ks) => [...ks, idOf(s)]);
   };
   const out = stops.filter((s) => skip.includes(idOf(s)));
-  const waiting = empty && office === undefined;
+  const custom = !!hand && hand.map(idOf).join() !== best(going).map(idOf).join();
+  const shown = [...order, ...stops].map(idOf).join("|");
+  useEffect(() => onShown?.([...new Set(shown.split("|"))]), [shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <section className="rec-sec route-box">
-      <div className="rec-head"><h3>가는 길</h3></div>
+    <>
+    <RouteMap stops={order} />
+    <section className="route-box">
+        <ol className="route-list">
+          {order.map((s, i) => (
+            <li key={idOf(s)}>
+              <i>{i + 1}</i>
+              <span><b>{s.name}</b>{done && <small>{i ? "앞 장소에서" : "출발해서"} {fmtMin(done.legs[i].s / 60)} · {fmtDist(done.legs[i].m)}</small>}</span>
+              {i > 0 && <button onClick={() => up(i)} disabled={busy} aria-label={`${s.name} 앞으로 옮기기`}>↑</button>}
+            </li>
+          ))}
+        </ol>
+      {out.length > 0 && <p className="route-note flat">뺀 곳: {out.map((s) => s.name).join(", ")} <button className="link-btn" onClick={() => setSkip([])}>다시 넣기</button></p>}
+      {custom && <p className="route-note flat">{saved ? "계획에 저장한 순서예요." : "직접 정한 순서예요."} <button className="link-btn" onClick={() => onManual(saved ? best(going).map(idOf) : null)}>추천 순서로</button></p>}
+      {later.length > 0 && <p className="route-note flat">내비에는 한 번에 {ONCE}곳까지만 넣을 수 있어요. {later.map((s) => s.name).join(", ")}{objJosa(later.at(-1)!.name)} 빼고 먼저 안내해요.</p>}
+
       <div className="route-line">
         <span>출발</span>
         <div className="seg">
@@ -130,24 +137,6 @@ export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code:
             )
       )}
 
-      {empty && !waiting && (
-        <p className="route-sum">추가한 곳이 없어서 <b>{office ? office.name : `${middle.name} 가운데`}</b>{office ? toJosa(office.name) : "로"} 안내해요. 가고 싶은 곳을 추가하면 그곳으로 안내할게요.</p>
-      )}
-      {(!empty || chosen) && (
-        <ol className="route-list">
-          {order.map((s, i) => (
-            <li key={idOf(s)}>
-              <i>{i + 1}</i>
-              <span><b>{s.name}</b>{done && <small>{i ? "앞 장소에서" : "출발해서"} {fmtMin(done.legs[i].s / 60)} · {fmtDist(done.legs[i].m)}</small>}</span>
-              {i > 0 && <button onClick={() => up(i)} disabled={busy} aria-label={`${s.name} 앞으로 옮기기`}>↑</button>}
-            </li>
-          ))}
-        </ol>
-      )}
-      {out.length > 0 && <p className="route-note flat">뺀 곳: {out.map((s) => s.name).join(", ")} <button className="link-btn" onClick={() => setSkip([])}>다시 넣기</button></p>}
-      {hand && <p className="route-note flat">직접 정한 순서예요. <button className="link-btn" onClick={() => setManual(null)}>추천 순서로</button></p>}
-      {later.length > 0 && <p className="route-note flat">내비에는 한 번에 {ONCE}곳까지만 넣을 수 있어요. {later.map((s) => s.name).join(", ")}{objJosa(later.at(-1)!.name)} 빼고 먼저 안내해요.</p>}
-
       {done && (
         <div className="route-ask" role="status">
           <p>모두 {fmtMin(done.legs.reduce((x, l) => x + l.s, 0) / 60)} · {fmtDist(done.legs.reduce((x, l) => x + l.m, 0))}{!done.tips.length && " · 동선이 좋아요"}</p>
@@ -175,10 +164,11 @@ export default function RouteBox({ stops, code, middle }: { stops: Stop[]; code:
       )}
       {err && <p className="hint">{err}</p>}
       {!askNav && (
-        <button className="btn" style={{ width: "100%", marginTop: 12 }} onClick={startNav} disabled={busy || waiting}>
-          {busy ? "실제 도로로 동선을 보는 중…" : waiting ? "안내할 곳을 찾는 중…" : canCheck && !checked ? "동선 보고 길 안내" : nav ? `${NAV[nav]}로 길 안내` : "길 안내 시작"}
+        <button className="btn" style={{ width: "100%", marginTop: 12 }} onClick={startNav} disabled={busy}>
+          {busy ? "실제 도로로 동선을 보는 중…" : canCheck && !checked ? "동선 보고 길 안내" : nav ? `${NAV[nav]}로 길 안내` : "길 안내 시작"}
         </button>
       )}
     </section>
+    </>
   );
 }

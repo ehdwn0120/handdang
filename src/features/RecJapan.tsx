@@ -1,4 +1,4 @@
-// 일본 어디 갈까?: 도시·지방 고르기 → 명소 추천과 코스 → 담은 곳으로 계획. 길찾기는 없고 직선거리만
+// 일본 어디 갈까?: 도시·지방 고르기 → 명소 추천과 코스 → 담은 곳으로 계획. 경로는 RoutePage에서
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion } from "../geo/regions";
@@ -8,6 +8,7 @@ import { kindOfFood, walkCourses } from "../lib/course";
 import { distM } from "../lib/here";
 import { nick } from "../lib/poi";
 import { eatsIn, naverUrl, spotsIn } from "../lib/jpfood";
+import { inOrder } from "../lib/route";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft } from "../lib/store";
 import { PageBar } from "../ui/bits";
@@ -18,7 +19,7 @@ import { CatSay } from "./Hud";
 import PlaceSheet from "./PlaceSheet";
 import { Card, usePickTip, type Rec } from "./Recommend";
 import Roulette from "./Roulette";
-import RouteAbroad from "./RouteAbroad";
+import RoutePage, { groupsOf } from "./RoutePage";
 import { PickTip } from "./Tips";
 
 /** 많이 가는 곳부터 */
@@ -99,10 +100,11 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
       {more > 0 && <button className="btn rec-more" onClick={() => setAll(all + id)}>{more}곳 더 보기</button>}
     </>;
   };
-  const ways = [...new Set([code, ...mine.map((p) => p.code)])].filter(count); // 도시마다 따로: 지금 도시가 먼저
+  const ways = groupsOf([...mine.filter((p) => p.code === code), ...mine.filter((p) => p.code !== code)]); // 도시마다 따로: 지금 도시가 먼저
+  const [manual, setManual] = useState<Record<string, string[] | null>>({}); // 직접 바꾼 순서
   const openNear = open && closest(mine, open.hit)?.hit;
   const savePlan = () => {
-    const pois = mine.map(({ hit: h }) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
+    const pois = ways.flatMap((g) => inOrder(g.hits, manual[g.id])).map((h) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
     useDraft.getState().setDraft({ ...emptyDraft(), title: pois.length ? "" : `${name} 여행`, status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
     go({ rec: false, edit: "plan" }, { replace: true });
   };
@@ -136,7 +138,6 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
           <div className="rec-head"><h3>{eats.length ? "다른 식당은" : "먹을 곳은"} 네이버에서</h3></div>
           <div className="sido-grid">{["라멘", "초밥", "이자카야"].map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
         </section>
-        {(ways.length ? ways : [code]).map((c) => <RouteAbroad key={c} title={ways.length > 1 || ways[0] !== code && ways.length ? `${callPref(c)} 가는 길` : "가는 길"} picks={mine.filter((p) => p.code === c)} />)}
         <p className="muted rec-src">거리는 직선거리예요 · {eats.length > 0 && "가게는 문 닫거나 옮겼을 수 있으니 가기 전에 지도에서 확인해 주세요 · 가게 위치: Overture Maps, Foursquare · "}명소 위치: OpenStreetMap · 사진: 다음 검색</p>
       </div>
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
@@ -145,9 +146,13 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
             <b>추가한 곳</b><span>{mine.length ? [...trip].filter(count).map((c) => `${callPref(c)} ${count(c)}`).join(" · ") : `다른 지역 ${picks.length}곳`}</span><em>보기 ›</em>
           </button>
         )}
-        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} onClick={savePlan}>{mine.length ? `추가한 ${mine.length}곳으로 계획 만들기` : `${name} 여행 계획 만들기`}</button>
+        <div className="save-two">
+          {mine.length > 0 && <button className="btn btn-soft" onClick={() => go({ pop: "route" })}>경로 보기</button>}
+          <button className="btn btn-primary" onClick={savePlan}>{mine.length ? "계획 만들기" : `${name} 여행 계획 만들기`}</button>
+        </div>
       </div>
       {pop === "pick-tip" && <PickTip />}
+      {pop?.startsWith("route") && mine.length > 0 && <RoutePage groups={ways} manualOf={(id) => manual[id] ?? null} onManual={(id, ids) => setManual({ ...manual, [id]: ids })} foot={<button className="btn btn-primary" onClick={savePlan}>추가한 {mine.length}곳으로 계획 만들기</button>} />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
       {open && <PlaceSheet key={keyOf(open.hit)} rec={{ hit: open.hit }} from={openNear ?? at(code)} base={openNear ? nick(openNear.name) : ""} been={wasHere(open)} on={!!inCart(open)} onToggle={() => toggle(open)} onClose={back} />}
     </main>

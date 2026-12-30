@@ -44,6 +44,24 @@
 .route-list button { flex: none; width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--well); color: var(--ink-2); font-size: 16px; }
 .route-leg { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: -8px 0 -4px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .route-leg em { font-style: normal; font-weight: 700; color: var(--fact); }
+/* 경로 화면과 약도 */
+:root { --rm-land: #e9ebee; --rm-water: #cfd6dd; --rm-road: #fff; }
+[data-theme="dark"] { --rm-land: #2a2a31; --rm-water: #1a1a20; --rm-road: #44444f; }
+.page.route-page { position: fixed; z-index: 45; outline: 0; }
+.route-page.has-foot { padding-bottom: calc(var(--safe-bottom) + 110px); }
+.route-page .route-box { margin-top: 12px; }
+.route-tabs { margin: 0 0 12px; }
+.route-map { position: relative; height: 30vh; min-height: 220px; max-height: 420px; border-radius: 16px; overflow: hidden; background: var(--rm-land); }
+.route-page .route-map { height: 38vh; }
+.route-map > div { position: absolute; inset: 0; }
+.route-map small { position: absolute; right: 8px; bottom: 6px; z-index: 1; font-size: 11px; color: var(--ink-2); pointer-events: none; }
+.route-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; border: 2px solid #fff; background: var(--deep); color: #fff; font-size: 13px; font-weight: 800; font-style: normal; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.route-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--fact-soft); color: var(--fact); font-size: 13px; font-weight: 800; font-style: normal; line-height: 24px; text-align: center; }
+.route-open { width: 100%; margin: 8px 0 4px; }
+.save-two { display: flex; gap: 8px; width: 100%; max-width: 640px; }
+.save-two .btn { flex: 1; min-width: 0; min-height: 56px; font: var(--serif-w) 18px var(--serif); }
+.form-save > .btn-primary { width: 100%; max-width: 640px; }
+.route-list + .route-line { margin-top: 16px; }
 .route-go { display: grid; gap: 8px; margin-top: 12px; }
 .route-go .btn { text-decoration: none; }
 .route-tip { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 15px; line-height: 1.5; }

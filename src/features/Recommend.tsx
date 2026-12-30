@@ -22,7 +22,8 @@ import Weekend from "./Weekend";
 import Modes, { NoFit } from "./Modes";
 import { famous, fitName, fitSpots, inSeason, monthOf, seasonSpots, useFit, type Want } from "../lib/fit";
 import CourseRow from "./CourseRow";
-import RouteBox from "./RouteBox";
+import RoutePage, { groupsOf } from "./RoutePage";
+import { inOrder } from "../lib/route";
 import { firstVisits } from "../lib/stats";
 import { CatSay } from "./Hud";
 import "./recommend.css";
@@ -62,6 +63,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   useEffect(() => { void loadAdj().then(() => ready(true)); }, []);
   const trip = tripAround(code, picks, links); // 지금 보는 동네와 이어진 여행. 떨어진 지역에서 담은 것은 따로
   const mineNow = picks.filter((p) => trip.has(p.code));
+  const [manual, setManual] = useState<string[] | null>(null), seen = useRef<string[]>(undefined); // 직접 바꾼 순서, 경로 화면에서 마지막에 본 순서
   const inCart = (h: PoiHit) => findPick(mineNow, h);
 
   // 코스 추천 재료: 이 여행 동네들의 이어서 많이 가는 곳, 담은 곳 근처
@@ -252,7 +254,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
   async function savePlan() {
     setSaving(true);
     const pois = [];
-    for (const { hit: h } of mineNow) {
+    for (const h of inOrder(mineNow.map((p) => p.hit), seen.current)) {
       const rc = await locate(h.lng, h.lat, "KR").catch(() => null);
       pois.push({ name: h.name, regionCode: rc ?? partsOf(code)[0], lat: h.lat, lng: h.lng, poi: h.poi });
     }
@@ -317,7 +319,6 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
         {section("노포 · 백년가게", 2, "백년가게")}
         {section("식당", 3, "맛집")}
         {section("카페", 4, "카페")}
-        <RouteBox key={code} stops={mineNow.map(({ hit: h }) => ({ name: h.name, lat: h.lat, lng: h.lng }))} code={code} middle={{ name: r.name, ...at }} />
         <p className="muted rec-src">관광지·축제: 한국관광공사 (안 될 때는 카카오 관광명소) · 백년가게: 소상공인시장진흥공단 · 식당·카페: 카카오 (정확도순) · 함께 많이 가는 곳: 한국관광공사, 티맵 이동 기록</p>
       </div>
       <div className={`form-save${picks.length ? " with-cart" : ""}`}>
@@ -328,11 +329,13 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
             <em>보기 ›</em>
           </button>
         )}
-        <button className="btn btn-primary" style={{ width: "100%", maxWidth: 640 }} disabled={saving} onClick={savePlan}>
-          {mineNow.length ? `추가한 ${mineNow.length}곳으로 계획 만들기` : `${callName(code)} 여행 계획 만들기`}
-        </button>
+        <div className="save-two">
+          {mineNow.length > 0 && <button className="btn btn-soft" onClick={() => go({ pop: "route" })}>경로 보기</button>}
+          <button className="btn btn-primary" disabled={saving} onClick={savePlan}>{mineNow.length ? "계획 만들기" : `${callName(code)} 여행 계획 만들기`}</button>
+        </div>
       </div>
       {pop === "pick-tip" && <PickTip />}
+      {pop?.startsWith("route") && mineNow.length > 0 && <RoutePage groups={groupsOf(mineNow)} manualOf={() => manual} onManual={(_, ids) => setManual(ids)} onShown={(ids) => { seen.current = ids; }} foot={<button className="btn btn-primary" disabled={saving} onClick={savePlan}>추가한 {mineNow.length}곳으로 계획 만들기</button>} />}
       {pop === "cart" && <CartSheet code={code} trip={trip} />}
       {open && <PlaceSheet key={key(open.rec.hit)} rec={open.rec} from={nearOf(open.rec) ?? open.rec.from ?? at} base={nearOf(open.rec) ? nick(nearOf(open.rec)!.name) : open.rec.from ? nick(open.rec.from.name) : `${callName(code)} 중심`} been={wasHere(open.rec.hit)} on={!!inCart(open.rec.hit)} onToggle={() => toggle(open.rec, open.kind)} onClose={back} />}
     </main>

@@ -192,6 +192,12 @@ export async function addPhotos(tripId: string, photos: DraftPhoto[]) {
   await db.trips.update(tripId, { updatedAt: now });
 }
 
+/** 계획에 넣은 가게들의 도는 순서. 순서 칸이 따로 없어 고친 시각으로 남김 (이 묶음은 맨 뒤로 가지만 묶음마다 번호를 따로 매김) */
+export async function setPlaceOrder(ids: string[]) {
+  const now = Date.now();
+  await db.transaction("rw", db.places, async () => { for (const [i, id] of ids.entries()) await db.places.update(id, { updatedAt: now + i }); });
+}
+
 export async function removePhoto(mediaId: string) {
   const now = Date.now();
   await db.media.update(mediaId, { deletedAt: now, updatedAt: now });

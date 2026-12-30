@@ -3,7 +3,6 @@
 import { distM, type Here } from "./here";
 import { searchKakao } from "./poi";
 import { callFn } from "./tour";
-import { getRegion } from "../geo/regions";
 
 export type Stop = { name: string; lat: number; lng: number };
 export type Scenic = Stop & { kind: string; min: number };
@@ -73,6 +72,10 @@ export function dayOrder<T extends Here>(stops: T[]): T[] {
     .reduce<T[]>((a, b) => (!a.length || long(b) < long(a) ? b : a), []);
 }
 
+/** 보던 순서(idOf)대로. 그사이 새로 추가한 곳이 있으면 다시 덜 움직이는 순서로 */
+export const inOrder = <T extends Here>(xs: T[], ids: string[] | null | undefined): T[] =>
+  ids && xs.every((x) => ids.includes(idOf(x))) ? [...xs].sort((a, b) => ids.indexOf(idOf(a)) - ids.indexOf(idOf(b))) : dayOrder(xs);
+
 type Leg = { m: number; s: number };
 const roads = new Map<string, Promise<Leg[]>>();
 /** 실제 도로 거리·시간 (서버 기능 route → 카카오). 같은 길은 앱을 켜 둔 동안 한 번만 물어봄 */
@@ -123,21 +126,6 @@ export const fmtMin = (x: number) => {
   const m = Math.max(1, Math.round(x)), h = Math.floor(m / 60);
   return h ? `${h}시간${m % 60 ? ` ${m % 60}분` : ""}` : `${m}분`;
 };
-
-const ZONE_SPOT: Record<string, string> = { "KR-50N": "제주시청", "KR-50E": "성산일출봉", "KR-50S": "서귀포시청", "KR-50W": "협재해수욕장" };
-/** 담은 곳이 없을 때 갈 곳: 군청·구청·시청·도청, 읍면동은 행정복지센터. 제주 구역은 대표 장소. 못 찾으면 null */
-export async function findOffice(code: string): Promise<Stop | null> {
-  const r = getRegion(code);
-  if (!r) return null;
-  const small = /^KR-\d{10}$/.test(code);
-  const up = small ? getRegion(code.slice(0, 8))?.name : r.level === 2 ? getRegion(r.parent)?.name : "";
-  const q = ZONE_SPOT[code] ?? `${up ?? ""} ${r.name}${small ? " 행정복지센터" : "청"}`.trim();
-  const [w, s, e, n] = r.bbox, edge = 0.02;
-  const h = (await searchKakao(q)).find((x) => (ZONE_SPOT[code] ? x.name.includes(q)
-    : /(시|군|구|도)청$|행정복지센터|주민센터|(읍|면|동)사무소/.test(x.poi.category)
-      && (x.name === `${r.name}청` || (x.lng > w - edge && x.lng < e + edge && x.lat > s - edge && x.lat < n + edge)))); // 옹진군청처럼 지역 밖에 있는 곳은 이름으로
-  return h ? { name: h.name.replace(/\s*\(.*?\)/g, ""), lat: h.lat, lng: h.lng } : null;
-}
 
 /** 네이버 지도 앱 (출발지 없으면 지금 위치에서) */
 export function openNaver(dest: Stop, via: Stop[], start?: Stop | null) {

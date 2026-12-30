@@ -17,6 +17,7 @@ import YouTube from "./YouTube";
 import MiniMap from "./MiniMap";
 import { cityOf, getRegion, isWhole, regionCaption } from "../../geo/regions";
 import Talk from "./Talk";
+import { PlanRoute, stopNo } from "../RoutePage";
 import { mapLinks } from "../../lib/poi";
 
 export default function TripDetail({ trip, all }: { trip: TripFull | undefined; all: TripFull[] }) {
@@ -30,7 +31,8 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
   const photos = trip.media.filter((m) => m.kind === "photo");
   // 사진이 먼저. 사진도 영상도 없으면 다녀온 곳 지도가 맨 위에
   const mapFirst = !photos.length && !videos.length;
-  const miniMap = <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />;
+  const plan = trip.status === "draft" && trip.places.some((p) => stopNo(trip.places, p)); // 계획은 도는 순서 약도로
+  const miniMap = plan ? <PlanRoute trip={trip} /> : <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />;
   return (
     <article className="page" aria-label={trip.title}>
       <div className="page-inner">
@@ -127,7 +129,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
         {trip.places.filter((p) => p.poi).map((p) => (
           <div key={p.id} className="poi-card">
             <div className="poi-card-top">
-              <Pin size={18} />
+              {plan && stopNo(trip.places, p) ? <i className="route-no">{stopNo(trip.places, p)}</i> : <Pin size={18} />}
               <div style={{ minWidth: 0 }}>
                 <b>{p.name}</b>
                 <p className="muted">{[p.poi!.category, getRegion(p.regionCode)?.name].filter(Boolean).join(" · ")}</p>
