@@ -26,12 +26,11 @@ import { TeamPick, TeamPill } from "./features/Teams";
 import FindRegion, { useSpot } from "./features/FindRegion";
 import HomeSearch from "./features/HomeSearch";
 import Settings from "./features/Settings";
-import { HelpButton } from "./features/Help";
 import Conquered from "./features/Conquered";
 import { getHere, inKorea, refusedHere, type Here } from "./lib/here";
 import { lastPlace } from "./lib/native";
 import { locate } from "./geo/locate";
-import { AbroadGauge, Goal, LandGauge, Flags } from "./features/Hud";
+import { Goal, MapCard, Flags } from "./features/Hud";
 import Login from "./features/Login";
 import Terms from "./features/Terms";
 import InstallPrompt from "./features/InstallPrompt";
@@ -270,6 +269,7 @@ function Main() {
         theme={theme}
         onTap={onTap}
         onBackground={() => {}}
+        onOut={() => go({ region: null })}
         pins={picking ? [] : pins}
         plans={planCodes}
         home={home}
@@ -281,13 +281,12 @@ function Main() {
       {/* 상단: 우리 땅 게이지 + 지금 보는 곳 */}
       {route.pop !== "find" && <header className="top">
         {!picking && !hud && <TeamPill />}
-        {hud && trips && (region?.startsWith("KR") ? <LandGauge trips={all} /> : <AbroadGauge region={region} visits={visits} trips={all} />)}
-        <div className="top-row">
-          <Breadcrumb code={region} up={hud && !!trips} abroad={abroad.length} onGo={(c) => go({ region: c })} />
-          {hud && <TeamPill />}
-          {!picking && <button className="find" onClick={() => go({ pop: "find" })} aria-label="지역 찾기"><Search size={18} />{hud && <span><i>지역 </i>찾기</span>}</button>}
-          {(region === "KR" || region === "JP") && !picking && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
-        </div>
+        {hud ? trips && <MapCard region={region} visits={visits} trips={all} /> : (
+          <div className="top-row">
+            <Breadcrumb code={region} onGo={(c) => go({ region: c })} />
+            {!picking && <button className="find" onClick={() => go({ pop: "find" })} aria-label="지역 찾기"><Search size={18} /></button>}
+          </div>
+        )}
       </header>}
 
       {/* 빈 화면 안내 */}
@@ -351,10 +350,6 @@ function Main() {
           <Tab on={route.tab === "timeline"} onClick={() => go({ tab: "timeline" })} icon={<Clock />} label="기록" />
           <Tab on={route.tab === "settings"} onClick={() => go({ tab: "settings" })} icon={<Gear />} label="설정" />
         </nav>
-      )}
-
-      {showTabs && route.tab === "map" && !picking && !showSheet && (
-        <HelpButton bottom={empty ? "calc(var(--tabbar-h) + 392px)" : "calc(var(--tabbar-h) + 92px)"} />
       )}
 
       {stamps[0] && <Conquered key={stamps[0].id} id={stamps[0].id} codes={stamps[0].codes} trips={all} />}

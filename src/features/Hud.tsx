@@ -6,42 +6,46 @@ import { abroadOf, firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
 import { daysLeft, isJapan, monthQuest, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
+import { useTeams } from "../sync/sync";
+import { Back, Search } from "../ui/bits";
+import { TeamPill } from "./Teams";
 import "./game.css";
 
-export function LandGauge({ trips }: { trips: TripFull[] }) {
-  const got = useMemo(() => firstVisits(trips).size, [trips]);
-  const pct = landPct(got);
-  const picked = usePrefs((s) => s.title), adj = useAdj();
-  const title = useMemo(() => { const q = quests(trips); return titleNow(titles(q.best, q.done), picked); }, [trips, picked, adj]);
-  return (
-    <button className="hud card" onClick={() => go({ tab: "land" })} aria-label={`대한민국 ${pct}퍼센트, ${totalSgg()}곳 중 ${got}곳${title ? `, 칭호 ${title.name}` : ""}. 자세히 보기`}>
-      <span className="hud-flag kr" style={{ backgroundImage: "url(flags/KR.png)" }} />
-      <span className="hud-main">
-        <span className="hud-row"><b>대한민국</b>{title && <em className="hud-title">{title.name}</em>}</span>
-        <span className="hud-row"><span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${pct}%)` }} /></span><small>{got} / {totalSgg()}곳</small></span>
-      </span>
-    </button>
-  );
-}
-
-/** 해외·세계를 볼 때: 그 나라 이름과 다녀온 곳 */
-export function AbroadGauge({ region, visits, trips }: { region: string | null; visits: Map<string, Visit>; trips: TripFull[] }) {
-  const code = region && pathOf(region)[0];
-  const subs = useMemo(() => (code ? childrenOf(code) : []), [code]);
+/** 지도 위 카드 하나: 위는 누구의 어떤 기록인지, 아래는 갈 곳 찾기. 국기는 세계로(두 손가락으로 줄여도), 진행은 우리 땅으로 */
+export function MapCard({ region, visits, trips }: { region: string | null; visits: Map<string, Visit>; trips: TripFull[] }) {
+  const code = region && pathOf(region)[0], name = code ? getRegion(code)?.name : "세계", ours = code === "KR", jp = code === "JP", land = ours || jp;
+  const many = useTeams((s) => s.teams.length > 1), picked = usePrefs((s) => s.title), adj = useAdj();
+  const subs = useMemo(() => (code && !ours ? childrenOf(code) : []), [code, ours]);
   const n = code ? visits.get(code)?.visits ?? 0 : abroadOf(visits).length;
-  const got = subs.filter((r) => visits.has(r.code)).length;
-  const jp = code === "JP", bar = (got > 0 || jp) && subs.length > 1;
-  const title = useMemo(() => { if (!jp) return; const q = quests(trips); return titles(q.best, q.done).filter((t) => t.id.startsWith("jp") && t.got >= t.need).at(-1); }, [jp, trips]);
-  const Box = jp && n ? "button" : "div";
+  const got = useMemo(() => (ours ? firstVisits(trips).size : subs.filter((r) => visits.has(r.code)).length), [ours, subs, trips, visits]);
+  const all = ours ? totalSgg() : subs.length, bar = land || (got > 0 && all > 1);
+  const title = useMemo(() => {
+    if (!land) return;
+    const q = quests(trips), t = titles(q.best, q.done);
+    return jp ? t.filter((t) => t.id.startsWith("jp") && t.got >= t.need).at(-1) : titleNow(t, picked);
+  }, [land, jp, trips, picked, adj]);
+  const Box = ours || (jp && n) ? "button" : "div";
   return (
-    <Box className="hud card" {...(jp && n ? { onClick: () => go({ tab: "land" }), "aria-label": `일본 ${subs.length}곳 중 ${got}곳. 자세히 보기` } : {})}>
-      {code ? <span className="hud-flag" style={{ backgroundImage: `url(flags/${code}.png)` }} /> : <img src="./art/nyangf.webp" alt="" width={48} height={48} />}
-      <span className="hud-main">
-        <span className="hud-row"><b>{code ? getRegion(code)?.name : "세계"}</b>{title && <em className="hud-title">{title.name}</em>}</span>
-        {bar ? <span className="hud-row"><span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${(got / subs.length) * 100}%)` }} /></span><small>{got} / {subs.length}곳</small></span>
-          : <small>{n ? (code ? `${n}번 다녀왔어요` : `해외 ${n}개 나라 다녀왔어요`) : code ? "아직 안 가 봤어요" : "해외는 아직이에요"}</small>}
-      </span>
-    </Box>
+    <section className="hud card" aria-label={`${name} 지도`}>
+      <div className="hud-top">
+        {code ? <button className="hud-up" onClick={() => go({ region: null })} aria-label="세계 지도 보기"><Back size={18} /><span className={`hud-flag${ours ? " kr" : ""}`} style={{ backgroundImage: `url(flags/${code}.png)` }} /></button>
+          : <img src="./art/nyangf.webp" alt="" width={48} height={48} />}
+        <div className="hud-main">
+          <div className="hud-row">
+            {many && (land || !code) ? <TeamPill plain /> : <b>{name}</b>}
+            {many && code && !land ? <TeamPill plain /> : title && <em className="hud-title">{title.name}</em>}
+          </div>
+          <Box className="hud-row hud-land" {...(Box === "button" ? { onClick: () => go({ tab: "land" }), "aria-label": `${name} ${all}곳 중 ${got}곳${ours ? `, ${landPct(got)}퍼센트` : ""}${title ? `, 칭호 ${title.name}` : ""}. 자세히 보기` } : {})}>
+            {bar ? <><span className="gauge"><i style={{ width: `max(${got ? 14 : 0}px, ${ours ? landPct(got) : (got / all) * 100}%)` }} /></span><small>{got} / {all}곳</small></>
+              : <small>{n ? (code ? `${n}번 다녀왔어요` : `해외 ${n}개 나라 다녀왔어요`) : code ? "아직 안 가 봤어요" : "해외는 아직이에요"}</small>}
+          </Box>
+        </div>
+      </div>
+      <div className="hud-acts">
+        <button className="find" onClick={() => go({ pop: "find" })}><Search size={18} />지역 찾기</button>
+        {land && <button className="where" onClick={() => go({ rec: true })}>어디 갈까?</button>}
+      </div>
+    </section>
   );
 }
 

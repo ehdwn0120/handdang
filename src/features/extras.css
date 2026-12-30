@@ -66,9 +66,8 @@
 .recap-banner { width: 100%; margin-top: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border: 0; background: var(--fact-soft); color: var(--fact); font-weight: 700; font-size: 15px; border-radius: 16px; }
 .dock-stats-btn { border: 0; background: none; padding: 0; color: inherit; text-align: left; }
 
-.help { position: absolute; right: 16px; z-index: 27; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.help-top { top: calc(var(--safe-top) + 8px); flex-direction: column-reverse; }
-@media (min-width: 640px) { .help-top { right: calc(50% - 304px); } }
+.help { position: absolute; top: calc(var(--safe-top) + 8px); right: 16px; z-index: 27; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 10px; }
+@media (min-width: 640px) { .help { right: calc(50% - 304px); } }
 .help-btn { position: relative; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 0; background: var(--card); color: var(--ink-2); display: grid; place-items: center; box-shadow: 0 2px 10px rgba(0, 20, 50, .12); }
 .help-btn::after { content: ""; position: absolute; inset: -4px; } /* 누르는 자리는 48px */
 .help-menu { display: grid; padding: 6px; border-radius: 16px; min-width: 190px; }
@@ -78,7 +77,6 @@
 .help-menu a:active { background: var(--well); }
 .help-dim { position: absolute; inset: 0; z-index: 26; }
 /* 설치 안내 띠가 떠 있으면 ?를 그 위로 */
-body:has(.install-card) .help:not(.help-top) { bottom: calc(var(--tabbar-h) + 178px) !important; }
 
 /* 확인 시트 · 알림 */
 .dlg-dim { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.42); display: flex; align-items: flex-end; justify-content: center; animation: dlg-fade .15s; }

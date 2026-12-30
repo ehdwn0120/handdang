@@ -13,12 +13,13 @@ import "./extras.css";
 const labelOf = (t: Team) => teamLabel(t.team, t.by);
 const POSE = ["pair", "boxed", "hike", "crash", "tumble"];
 
-export function TeamPill() {
+/** plain: 지도 위 카드 안에서는 바탕 없이 이름만 */
+export function TeamPill({ plain }: { plain?: boolean }) {
   const teams = useTeams((s) => s.teams), now = teams.find((t) => t.id === famNow());
   if (teams.length < 2) return null;
   const news = teams.reduce((n, t) => n + (t === now ? 0 : t.news), 0);
   return (
-    <button className="team-pill" onClick={() => go({ pop: "teams" })} aria-label={`${now ? labelOf(now) : "팀"} 보는 중. 팀 바꾸기${news ? `, 다른 팀에 새 기록 ${news}개` : ""}`}>
+    <button className={plain ? "team-name" : "team-pill"} onClick={() => go({ pop: "teams" })} aria-label={`${now ? labelOf(now) : "팀"} 보는 중. 팀 바꾸기${news ? `, 다른 팀에 새 기록 ${news}개` : ""}`}>
       <span>{now ? labelOf(now) : "팀 고르기"}</span><Chevron />{news > 0 && <i aria-hidden />}
     </button>
   );

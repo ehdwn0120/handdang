@@ -14,13 +14,13 @@ export function DeskLinks({ className, about }: { className?: string; about?: st
   );
 }
 
-/** 오른쪽 아래(bottom이 없으면 제목 줄 오른쪽) ? 버튼: 사용 안내 · 고객센터(한땅연구소) */
-export function HelpButton({ bottom }: { bottom?: string }) {
+/** 로그인 화면 제목 줄 오른쪽 ? 버튼: 사용 안내 · 고객센터(한땅연구소) */
+export function HelpButton() {
   const { on: open, open: show } = usePop("help");
   return (
     <>
       {open && <div className="help-dim" onClick={back} />}
-      <div className={`help${bottom ? "" : " help-top"}`} style={{ bottom }}>
+      <div className="help">
         {open && (
           <div className="help-menu card" role="menu">
             <a role="menuitem" href="./guide.html">사용 안내</a>

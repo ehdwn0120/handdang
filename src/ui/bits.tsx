@@ -27,10 +27,9 @@ export function PlaceName({ code }: { code: string }) {
 }
 
 /** up: 나라 이름이 바로 위 카드에 있을 때는 돌아가는 버튼만 */
-export function Breadcrumb({ code, up, abroad, onGo }: { code: string | null; up: boolean; abroad: number; onGo: (c: string | null) => void }) {
+export function Breadcrumb({ code, onGo }: { code: string | null; onGo: (c: string | null) => void }) {
   const path = code ? mapPath(code) : [];
-  if (!code) return null; // 세계 첫 화면에선 안 보임 (들어가면 '세계'로 돌아가는 버튼이 됨)
-  if (up) return <nav className="crumb crumb-up"><button onClick={() => onGo(null)}><Back size={16} />세계{code === "KR" && abroad > 0 && <b aria-label={`다녀온 나라 ${abroad}곳`}>{abroad}</b>}</button></nav>;
+  if (!code) return null;
   return (
     <nav className="crumb" aria-label="현재 위치" ref={(n) => { if (n) n.scrollLeft = n.scrollWidth; }}>
       <button onClick={() => onGo(null)}>세계</button>

@@ -24,6 +24,7 @@ type Props = {
   theme: string; // 바뀌면 색 다시 칠함
   onTap: (code: string, opts: { drillable: boolean; inFocus: boolean }) => void;
   onBackground: () => void;
+  onOut?: () => void; // 나라 지도를 두 손가락으로 확 줄였을 때
   pins?: { lng: number; lat: number; name: string; tripId: string }[];
   plans?: string[]; // 계획 지역 (연한 살구색)
   home?: { lat: number; lng: number } | null; // 내 집 표시
@@ -165,6 +166,8 @@ export default function MapView(p: Props) {
   props.current = p;
   const look = usePrefs((s) => s.cat);
 
+  const fit = useRef(-9); // 나라가 화면에 꼭 맞을 때의 배율
+
   // ---------- 생성 ----------
   useEffect(() => {
     const m = new maplibregl.Map({
@@ -207,6 +210,11 @@ export default function MapView(p: Props) {
       const code = unitOf(f.layer.id.slice(5))(f.properties.code as string);
       const deepest = depthOf(f.layer.id) === active.current.length - 1;
       props.current.onTap(code, { drillable: !!childLayerUrl(code), inFocus: deepest });
+    });
+    // 처음 크기의 반보다 작게 줄이면 세계로. 살짝 줄인 건 그대로 둠
+    m.on("zoomend", (e) => {
+      const { region, pick, onOut } = props.current;
+      if (e.originalEvent && !pick && getRegion(region)?.level === 0 && m.getZoom() < fit.current - 1) onOut?.();
     });
     m.on("mousemove", (e) => {
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
@@ -341,7 +349,9 @@ export default function MapView(p: Props) {
     if (spot) [w, s, e, n] = [Math.min(w, spot[0]), Math.min(s, spot[1]), Math.max(e, spot[0]), Math.max(n, spot[1])]; // 독도처럼 지역 범위 밖에 있는 곳도 보이게
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
     if (e - w > 180) [w, e] = [r.center[0] - 30, r.center[0] + 30]; // 날짜변경선 걸친 나라(미국·러시아 등)
-    m.fitBounds([[w, s], [e, n]], { padding: pad, duration: 750, maxZoom: r.level >= 3 ? 15.5 : 13 });
+    const to = { padding: pad, maxZoom: r.level >= 3 ? 15.5 : 13 };
+    fit.current = m.cameraForBounds([[w, s], [e, n]], to)?.zoom ?? -9;
+    m.fitBounds([[w, s], [e, n]], { ...to, duration: 750 });
   }
 
   /** 세계 단계 나라 모양 국기 이미지들을 원하는 목록에 맞춤 */
@@ -604,7 +614,7 @@ export default function MapView(p: Props) {
   }
 
   // 냥이: 지금 단계에서 가장 최근에 간 지역 위에
-  const catMarker = useRef<maplibregl.Marker | null>(null), catWas = useRef<string | null>(null);
+  const catMarker = useRef<maplibregl.Marker | null>(null), catFoot = useRef<[number, number]>([0, -7]), catWas = useRef<string | null>(null);
   function placeCat() {
     catMarker.current?.remove();
     catMarker.current = null;
@@ -618,7 +628,8 @@ export default function MapView(p: Props) {
     catWas.current = props.current.cat ?? null;
     pic.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
-    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [small ? -9 : 0, -7] }).setLngLat(at.at).addTo(map.current!);
+    catFoot.current = [small ? -9 : 0, -7];
+    catMarker.current = new maplibregl.Marker({ element: d, anchor: "bottom", offset: catFoot.current }).setLngLat(at.at).addTo(map.current!);
   }
 
   /** 국기 배지끼리 겹치면 서로 조금씩 밀어냄. 지도가 움직이는 동안 매 순간 계산 → 확대하면 제 나라로 부드럽게 돌아감 */
@@ -696,6 +707,22 @@ export default function MapView(p: Props) {
       if (!fits) el.classList.add("one");
       placed.push(fits ? r : one);
     }
+    // 냥이가 이름을 가리면 가까운 빈자리로 비켜 섬. 좁은 곳에서는 작아져서 제 이름 바로 옆에
+    const cat = catMarker.current;
+    if (!cat) return;
+    const el = cat.getElement(), c = el.getBoundingClientRect(), o = cat.getOffset(), [fx, fy] = catFoot.current, tiny = props.current.region === "JP";
+    const x0 = (c.left + c.right) / 2 - o.x, y0 = c.bottom - o.y; // 제 이름 가운데
+    const words = labels.current.filter((mk) => !mk.getElement().classList.contains("is-hidden")).map((mk) => mk.getElement().getBoundingClientRect());
+    if (house) words.push(house);
+    let best = { x: fx, y: fy, small: tiny, cost: Infinity };
+    for (const size of tiny ? [44] : [62, 44]) for (const [x, y] of [[0, 0], [-12, 0], [12, 0], [-24, 0], [24, 0], [size / 2 + 18, size / 2 + 7], [-size / 2 - 18, size / 2 + 7], [0, size + 16]]) {
+      const l = x0 + fx + x - size / 2 + 6, r = l + size - 12, b = y0 + fy + y - 4, t = b - size + 8;
+      const over = words.reduce((sum, q) => sum + Math.max(0, Math.min(r, q.right) - Math.max(l, q.left)) * Math.max(0, Math.min(b, q.bottom) - Math.max(t, q.top)), 0);
+      const cost = over * 9 + Math.hypot(x, y) + (size < 62 ? 12 : 0);
+      if (cost < best.cost) best = { x: fx + x, y: fy + y, small: size < 62, cost };
+    }
+    el.classList.toggle("small", best.small);
+    cat.setOffset([best.x, best.y]);
   }
   useEffect(() => {
     const m = map.current!;

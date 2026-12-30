@@ -15,7 +15,6 @@
 .crumb::-webkit-scrollbar { display: none; }
 .crumb > span { display: flex; align-items: center; color: var(--ink-2); }
 .crumb button { border: 0; background: none; min-height: 44px; min-width: 44px; padding: 0 7px; font-size: 15px; color: var(--ink-2); white-space: nowrap; }
-.crumb.crumb-up button { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 2px; color: var(--ink); font-weight: 600; }
 .crumb button.here { color: var(--ink); font-weight: 700; }
 
 .dock {
