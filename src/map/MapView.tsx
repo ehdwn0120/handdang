@@ -324,8 +324,8 @@ export default function MapView(p: Props) {
         m.addSource(`src-${l.key}`, { type: "geojson", data: datas[i], promoteId: "code" });
         // 땅 아래에 깔리는 흰 테두리와 그림자 → 도톰한 땅
         const round = { "line-join": "round", "line-cap": "round" } as const;
-        m.addLayer({ id: `shade-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": l.key === "JP" ? 5 : 9, "line-translate": [0, l.key === "JP" ? 4 : 5] } }, "ofm-water");
-        m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": l.key === "JP" ? 4 : 8 } }, "ofm-water");
+        m.addLayer({ id: `shade-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 5, "line-translate": [0, 3] } }, "ofm-water");
+        m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 4 } }, "ofm-water");
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
         // 땅 안쪽 가장자리의 옅은 그늘
         if (isSmooth(l.key)) m.addLayer({ id: `soft-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: l.key === "KR" ? { "line-width": 9, "line-blur": 7, "line-offset": 1.5 } : { "line-width": 6, "line-blur": 5, "line-offset": 1 } }, "ofm-water");
@@ -518,8 +518,7 @@ export default function MapView(p: Props) {
       const thick = isDeep && l.key !== "world" ? 1 : 0;
       const ring = /^(KR|JP)-/.test(l.key); // 우리나라 안에서는 지금 보는 곳에 테두리를 둘러 둘레와 구분
       m.setPaintProperty(`shade-${l.key}`, "line-color", css(ring ? "--map-edge" : "--map-shade"));
-      if (isSmooth(l.key)) { m.setPaintProperty(`rim-${l.key}`, "line-width", ["case", ["has", "isle"], 5, 11]); m.setPaintProperty(`shade-${l.key}`, "line-width", ["case", ["has", "isle"], ring ? 7 : 6, ring ? 14 : 12]); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, ring ? 1.5 : 4]); }
-      else if (ring) { m.setPaintProperty(`shade-${l.key}`, "line-width", 11); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, 1.5]); }
+      if (ring) { m.setPaintProperty(`shade-${l.key}`, "line-width", 6.5); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, 1]); }
       m.setPaintProperty(`rim-${l.key}`, "line-color", l.key === "JP" ? ["match", ["get", "code"], "JP-47", shade("JP-47") || lineC, lineC] : lineC); // 오키나와는 작아서 테두리까지 칠해야 보임
       for (const k of ["shade", "rim"]) m.setPaintProperty(`${k}-${l.key}`, "line-opacity", thick);
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
