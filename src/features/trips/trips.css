@@ -44,8 +44,10 @@
 .poi-card b { font-size: 15px; }
 .poi-card-top p, .poi-card-top a { font-size: 13px; display: block; }
 .poi-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.poi-links .btn { text-decoration: none; color: var(--ink); }
-@media (max-width: 345px) { .poi-links .btn { flex: 1; padding: 6px 4px; } } /* 좁은 폰에서도 한 줄에 */
+.poi-links .btn { flex: 1; min-height: 44px; padding: 0 4px; white-space: nowrap; text-decoration: none; color: var(--ink); }
+.minimap-btn { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; }
+.map-pick { padding: 12px 0; }
+.map-pick + .map-pick { border-top: 1px solid var(--line); }
 .blog-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px; background: var(--well); color: var(--ink); text-decoration: none; min-height: 60px; }
 .blog-card:active { background: color-mix(in srgb, var(--ink) 8%, var(--well)); }
 .blog-body { min-width: 0; flex: 1; display: grid; gap: 2px; }

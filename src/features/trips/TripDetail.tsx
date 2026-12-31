@@ -6,7 +6,7 @@ import { addPhotos, computeVisits, deleteTrip, markVisited, removePhoto } from "
 import { useStamps, usePrefs } from "../../lib/store";
 import { hide } from "../../lib/hide";
 import { hasDesk } from "../../lib/diag";
-import type { Mark } from "../../data/db";
+import type { Mark, Place } from "../../data/db";
 import { Pane, Row } from "../../ui/Pane";
 import { DeskLinks } from "../Help";
 import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
@@ -32,7 +32,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
   // 사진이 먼저. 사진도 영상도 없으면 다녀온 곳 지도가 맨 위에
   const mapFirst = !photos.length && !videos.length;
   const plan = trip.status === "draft" && trip.places.some((p) => stopNo(trip.places, p)); // 계획은 도는 순서 약도로
-  const miniMap = plan ? <PlanRoute trip={trip} /> : <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} />;
+  const miniMap = plan ? <PlanRoute trip={trip} /> : <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} onOpen={() => go({ pop: "maps" })} />;
   return (
     <article className="page" aria-label={trip.title}>
       <div className="page-inner">
@@ -137,11 +137,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
                 {p.poi!.phone && <a className="muted" href={`tel:${p.poi!.phone}`}>{p.poi!.phone}</a>}
               </div>
             </div>
-            <div className="poi-links">
-              {mapLinks(p.name, p).map((l) => (
-                <a key={l.label} className="btn btn-sm" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
-              ))}
-            </div>
+            <PoiLinks name={p.name} p={p} />
           </div>
         ))}
         <div className="place-chips">
@@ -155,9 +151,31 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
         {trip.author && trip.author !== me && (
           <p className="set-foot muted">{hasDesk && <><button onClick={() => go({ pop: "report" })}>신고하기</button> · </>}<button onClick={() => void hide(trip.author)}>이 사람 글 숨기기</button></p>
         )}
+        {pop === "maps" && <MapPick places={trip.places} />}
         {pop?.startsWith("report") && <Report trip={trip} mark={trip.marks.find((m) => m.id === pop.slice(7))} />}
       </div>
     </article>
+  );
+}
+
+const PoiLinks = ({ name, p }: { name: string; p: Place }) => (
+  <div className="poi-links">
+    {mapLinks(name, p).map((l) => <a key={l.label} className="btn btn-sm" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
+  </div>
+);
+
+/** 약도를 누르면 어느 지도 앱으로 볼지 고름. 가게가 없는 기록은 지역 이름으로 */
+function MapPick({ places }: { places: Place[] }) {
+  const shops = places.filter((p) => p.poi);
+  return (
+    <Pane title="어느 지도로 볼까요?">
+      {(shops.length ? shops : places).map((p) => (
+        <div key={p.id} className="map-pick">
+          <b>{p.name}</b>
+          <PoiLinks name={p.poi ? p.name : `${regionCaption(p.regionCode)} ${p.name}`.trim()} p={p} />
+        </div>
+      ))}
+    </Pane>
   );
 }
 
