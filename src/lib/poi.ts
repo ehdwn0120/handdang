@@ -238,16 +238,15 @@ function osmLabel(key: string, value: string) {
   return OSM_KO[value] ?? (key === "place" ? "지역" : key === "tourism" ? "관광" : key === "amenity" ? "시설" : key === "shop" ? "가게" : "장소");
 }
 
-/** 다른 지도 앱에서 열기 */
+/** 다른 지도 앱에서 열기: 국내는 네이버와 카카오, 해외는 구글 */
 export function mapLinks(name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null; regionCode?: string }) {
-  const links: { label: string; href: string }[] = [];
-  if (p.poi?.source === "kakao") links.push({ label: "카카오맵", href: p.poi.url });
-  const abroad = !!p.regionCode && !p.regionCode.startsWith("KR");
-  if (abroad) links.push({ label: "가는 길", href: wayLink(name, p) });
-  else links.push({ label: "네이버 지도", href: `https://map.naver.com/p/search/${encodeURIComponent(name + (p.poi?.address && p.poi.source !== "jp" ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""))}` });
-  links.push({
-    label: "구글 지도",
-    href: `https://www.google.com/maps/search/?api=1&query=${forGoogle(name, p)}`,
-  });
-  return links;
+  if (p.regionCode && !p.regionCode.startsWith("KR")) return [
+    { label: "가는 길", href: wayLink(name, p) },
+    { label: "구글 지도", href: `https://www.google.com/maps/search/?api=1&query=${forGoogle(name, p)}` },
+  ];
+  const q = encodeURIComponent(name + (p.poi?.address && p.poi.source !== "jp" ? " " + p.poi.address.split(" ").slice(0, 3).join(" ") : ""));
+  return [
+    { label: "네이버 지도", href: `https://map.naver.com/p/search/${q}` },
+    { label: "카카오맵", href: p.poi?.source === "kakao" && p.poi.url ? p.poi.url.replace(/^http:/, "https:") : p.lat != null && p.lng != null ? `https://map.kakao.com/link/map/${encodeURIComponent(name)},${p.lat},${p.lng}` : `https://map.kakao.com/link/search/${q}` },
+  ];
 }

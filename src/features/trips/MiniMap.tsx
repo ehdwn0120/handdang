@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { getRegion, loadGeo, shapeUrl } from "../../geo/regions";
 
 /** 여행 장소를 작은 SVG 지도로 (WebGL 지도를 하나 더 띄우지 않음 — iOS 메모리 절약) */
-export default function MiniMap({ codes, pins, onOpen }: { codes: string[]; pins: { lng: number; lat: number; name: string }[]; onOpen: () => void }) {
+export default function MiniMap({ codes, pins, href, onOpen }: { codes: string[]; pins: { lng: number; lat: number; name: string }[]; href?: string; onOpen: () => void }) {
   const [shapes, setShapes] = useState<{ ctx: Feature[]; hit: Feature[] } | null>(null);
 
   useEffect(() => {
@@ -49,8 +49,7 @@ export default function MiniMap({ codes, pins, onOpen }: { codes: string[]; pins
     return polys.map((rings) => rings.map((ring) => "M" + ring.map(([x, y]) => proj(x, y)).join("L") + "Z").join("")).join("");
   };
 
-  return (
-    <button className="minimap-btn" aria-label="지도 앱 골라서 보기" onClick={onOpen}>
+  const map = (
     <svg className="minimap" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       {shapes.ctx.map((f) => (
         <path key={f.properties!.code} d={toPath(f.geometry)} fill="var(--map-land)" stroke="var(--map-line)" strokeWidth="1" />
@@ -68,6 +67,7 @@ export default function MiniMap({ codes, pins, onOpen }: { codes: string[]; pins
         );
       })}
     </svg>
-    </button>
   );
+  return href ? <a className="minimap-btn" aria-label="구글 지도로 보기" href={href} target="_blank" rel="noopener noreferrer">{map}</a>
+    : <button className="minimap-btn" aria-label="지도 앱 골라서 보기" onClick={onOpen}>{map}</button>;
 }

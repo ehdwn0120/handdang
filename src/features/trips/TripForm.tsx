@@ -442,7 +442,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           {placeMsg && <p className="hint">{placeMsg}</p>}
           {suggestRegions.length > 0 && (
             <div className="ph-hint">
-              <span className="muted" style={{ fontSize: 13 }}>사진 찍은 곳</span>
+              <span className="muted" style={{ fontSize: 13, width: "100%" }}>사진을 찍은 곳이에요. 다녀왔으면 눌러서 더해요</span>
               {suggestRegions.map((c) => (
                 <button key={c} className="chip" onClick={() => toggleRegion(c)}>
                   + {getRegion(c)?.name} <small className="muted">{regionCaption(c)}</small>

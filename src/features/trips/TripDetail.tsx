@@ -12,7 +12,7 @@ import { DeskLinks } from "../Help";
 import { Lightbox, PhotoPick, PhotoStrip } from "../photos/Photos";
 import { fmtRange } from "../../lib/store";
 import { back, go, useRoute } from "../../lib/router";
-import { PageBar, Edit, Pin, Trash } from "../../ui/bits";
+import { Chevron, PageBar, Edit, Pin, Trash } from "../../ui/bits";
 import YouTube from "./YouTube";
 import MiniMap from "./MiniMap";
 import { cityOf, getRegion, isWhole, regionCaption } from "../../geo/regions";
@@ -32,7 +32,8 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
   // 사진이 먼저. 사진도 영상도 없으면 다녀온 곳 지도가 맨 위에
   const mapFirst = !photos.length && !videos.length;
   const plan = trip.status === "draft" && trip.places.some((p) => stopNo(trip.places, p)); // 계획은 도는 순서 약도로
-  const miniMap = plan ? <PlanRoute trip={trip} /> : <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} onOpen={() => go({ pop: "maps" })} />;
+  const goals = mapGoals(trip.places);
+  const miniMap = plan ? <PlanRoute trip={trip} /> : <MiniMap codes={trip.places.map((p) => p.regionCode)} pins={trip.places.filter((p) => p.lat != null).map((p) => ({ lng: p.lng!, lat: p.lat!, name: p.name }))} href={goals.length === 1 && goals[0].links.length === 1 ? goals[0].links[0].href : undefined} onOpen={() => go({ pop: "maps" })} />;
   return (
     <article className="page" aria-label={trip.title}>
       <div className="page-inner">
@@ -137,7 +138,7 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
                 {p.poi!.phone && <a className="muted" href={`tel:${p.poi!.phone}`}>{p.poi!.phone}</a>}
               </div>
             </div>
-            <PoiLinks name={p.name} p={p} />
+            <Links list={mapLinks(p.name, p)} />
           </div>
         ))}
         <div className="place-chips">
@@ -151,30 +152,31 @@ export default function TripDetail({ trip, all }: { trip: TripFull | undefined; 
         {trip.author && trip.author !== me && (
           <p className="set-foot muted">{hasDesk && <><button onClick={() => go({ pop: "report" })}>신고하기</button> · </>}<button onClick={() => void hide(trip.author)}>이 사람 글 숨기기</button></p>
         )}
-        {pop === "maps" && <MapPick places={trip.places} />}
+        {pop === "maps" && <MapPick goals={goals} />}
         {pop?.startsWith("report") && <Report trip={trip} mark={trip.marks.find((m) => m.id === pop.slice(7))} />}
       </div>
     </article>
   );
 }
 
-const PoiLinks = ({ name, p }: { name: string; p: Place }) => (
+const Links = ({ list }: { list: { label: string; href: string }[] }) => (
   <div className="poi-links">
-    {mapLinks(name, p).map((l) => <a key={l.label} className="btn btn-sm" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
+    {list.map((l) => <a key={l.label} className="btn btn-sm" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>)}
   </div>
 );
 
-/** 약도를 누르면 어느 지도 앱으로 볼지 고름. 가게가 없는 기록은 지역 이름으로 */
-function MapPick({ places }: { places: Place[] }) {
+/** 약도를 눌렀을 때 볼 곳: 가게, 가게가 없으면 지역. 가는 길은 빼고 지도만 (해외는 구글 하나, 국내는 둘) */
+const mapGoals = (places: Place[]) => {
   const shops = places.filter((p) => p.poi);
+  return (shops.length ? shops : places).map((p) => ({ id: p.id, name: p.name, links: mapLinks(p.poi ? p.name : `${regionCaption(p.regionCode)} ${p.name}`.trim(), p).filter((l) => l.label !== "가는 길") }));
+};
+/** 해외 한 곳이면 이 창 없이 바로 구글 지도로 감 */
+function MapPick({ goals }: { goals: ReturnType<typeof mapGoals> }) {
   return (
-    <Pane title="어느 지도로 볼까요?">
-      {(shops.length ? shops : places).map((p) => (
-        <div key={p.id} className="map-pick">
-          <b>{p.name}</b>
-          <PoiLinks name={p.poi ? p.name : `${regionCaption(p.regionCode)} ${p.name}`.trim()} p={p} />
-        </div>
-      ))}
+    <Pane title={goals.every((g) => g.links.length === 1) ? "어디를 볼까요?" : "어느 지도로 볼까요?"}>
+      {goals.map((g) => g.links.length === 1
+        ? <a key={g.id} className="set-row" href={g.links[0].href} target="_blank" rel="noopener noreferrer"><span className="set-l">{g.name}</span><span className="set-v">{g.links[0].label}</span><Chevron /></a>
+        : <div key={g.id} className="map-pick"><b>{g.name}</b><Links list={g.links} /></div>)}
     </Pane>
   );
 }

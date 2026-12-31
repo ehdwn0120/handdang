@@ -40,8 +40,9 @@ export async function openPhoto(file: File): Promise<ImageBitmap> {
 }
 
 export async function preparePhoto(file: File): Promise<Prepared> {
+  // Ref(북·남, 동·서)를 빼면 서쪽이 동쪽으로 읽힘 (리스본 → 이탈리아)
   const meta = await exifr
-    .parse(file, { pick: ["DateTimeOriginal", "CreateDate", "latitude", "longitude", "GPSLatitude", "GPSLongitude"], gps: true })
+    .parse(file, { pick: ["DateTimeOriginal", "CreateDate", "latitude", "longitude", "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef"], gps: true })
     .catch(() => null);
   const bmp = await openPhoto(file);
   const full = await resize(bmp, FULL, 0.75);
