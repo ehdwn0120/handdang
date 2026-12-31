@@ -236,7 +236,7 @@ function Main() {
     document.addEventListener("visibilitychange", find);
     return () => document.removeEventListener("visibilitychange", find);
   }, [ready]);
-  // 일본·베트남·대만에 있으면 그 나라 지도로 열고, 돌아오면 다시 우리나라로. 그 사이 다른 곳을 눌렀으면 그대로 둠
+  // 일본·베트남·대만·태국에 있으면 그 나라 지도로 열고, 돌아오면 다시 우리나라로. 그 사이 다른 곳을 눌렀으면 그대로 둠
   const auto = useRef("KR");
   useEffect(() => {
     if (!auto.current || !trips) return;

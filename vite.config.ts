@@ -40,7 +40,7 @@ export default defineConfig({
         // HEIC 변환기, 해외 광역 경계·도시 목록은 쓸 때 받아서 보관 (아래 runtimeCaching)
         // 옛 이름의 고양이 그림은 새 그림의 사본. 아직 새로 고치지 않은 옛 화면이 부를 때만 받음 (지우면 그 화면에 엑스박스가 나옴)
         // 설치 화면은 인터넷이 있어야 쓰는 것이라 저장하지 않고 늘 새로 받음
-        globIgnores: ["geo/{jp,vn,tw}/**", "install.html", "delete.html", "art/pair.webp", "art/pose/{swim,spa,snow,eat,crown,book,mug,jump,lost,flat,flip,run,bags}.webp", "**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "flags/**", "guide/**"],
+        globIgnores: ["geo/{jp,vn,tw,th,ph,id,hk,sg,us,cn}/**", "install.html", "delete.html", "art/pair.webp", "art/pose/{swim,spa,snow,eat,crown,book,mug,jump,lost,flat,flip,run,bags}.webp", "**/heic2any*", "geo/world/a1/**", "geo/world/cities.json", "flags/**", "guide/**"],
         importScripts: ["push-sw.js"], // 팀원 알림
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "index.html",
@@ -58,7 +58,7 @@ export default defineConfig({
             options: { cacheName: "hd-geo-world", expiration: { maxEntries: 300 } },
           },
           {
-            urlPattern: ({ url }) => /\/geo\/(jp|vn|tw)\//.test(url.pathname), // 현마다 몇 MB라 한 번만 받음. 자료를 새로 만들면 폴더 번호를 올림
+            urlPattern: ({ url }) => /\/geo\/(?!kr|clay|world)[a-z]{2}\//.test(url.pathname), // 현마다 몇 MB라 한 번만 받음. 자료를 새로 만들면 폴더 번호를 올림
             handler: "CacheFirst",
             options: { cacheName: "hd-jp", expiration: { maxEntries: 120 }, cacheableResponse: { statuses: [200] } },
           },

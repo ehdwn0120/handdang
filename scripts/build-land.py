@@ -7,10 +7,11 @@ from shapely.ops import linemerge, polygonize, polylabel, unary_union
 warnings.filterwarnings("ignore")
 CC, SRC = sys.argv[1:3]; A1 = "public/geo/world/a1/"
 # 자료의 한글 이름이 틀리거나 어색한 곳
-NAME = {"VN-53": "박깐성", "VN-66": "흥옌성", "VN-39": "동나이성", "VN-SG": "호치민", "VN-26": "트어티엔후에성", "TW-TXG": "타이중시"}
+NAME = {"VN-53": "박깐성", "VN-66": "흥옌성", "VN-39": "동나이성", "VN-SG": "호치민", "VN-26": "트어티엔후에성", "TW-TXG": "타이중시", "TH-83": "푸켓"}
 # 한국 사람이 찾는 이름 (한글, 로마자, 경도, 위도)
 CITY = {"VN": "나트랑 Nha_Trang 109.1943 12.2432|사파 Sapa 103.8430 22.3350|호이안 Hoi_An 108.3287 15.8801|무이네 Mui_Ne 108.2870 10.9333|푸꾸옥 Phu_Quoc 103.9640 10.2170|하롱 Ha_Long 107.0430 20.9530|깟바 Cat_Ba 107.0480 20.7270|퐁냐 Phong_Nha 106.2840 17.6090|목쩌우 Moc_Chau 104.6300 20.8500|마이쩌우 Mai_Chau 105.0830 20.6650",
-  "TW": "지우펀 Jiufen 121.8449 25.1092|단수이 Tamsui 121.4406 25.1692|예류 Yehliu 121.6905 25.2063|스펀 Shifen 121.7755 25.0411|자오시 Jiaoxi 121.7697 24.8270|르웨탄 Sun_Moon_Lake 120.9150 23.8650|일월담 Sun_Moon_Lake 120.9150 23.8650|아리산 Alishan 120.8030 23.5110|컨딩 Kenting 120.7977 21.9460|타이루거 Taroko 121.6220 24.1586|네이완 Neiwan 121.1823 24.7053|베이터우 Beitou 121.5086 25.1366|시먼딩 Ximending 121.5070 25.0421|우라이 Wulai 121.5510 24.8630|펑후 Penghu 119.5666 23.5655|진먼 Kinmen 118.3180 24.4330"}
+  "TW": "지우펀 Jiufen 121.8449 25.1092|단수이 Tamsui 121.4406 25.1692|예류 Yehliu 121.6905 25.2063|스펀 Shifen 121.7755 25.0411|자오시 Jiaoxi 121.7697 24.8270|르웨탄 Sun_Moon_Lake 120.9150 23.8650|일월담 Sun_Moon_Lake 120.9150 23.8650|아리산 Alishan 120.8030 23.5110|컨딩 Kenting 120.7977 21.9460|타이루거 Taroko 121.6220 24.1586|네이완 Neiwan 121.1823 24.7053|베이터우 Beitou 121.5086 25.1366|시먼딩 Ximending 121.5070 25.0421|우라이 Wulai 121.5510 24.8630|펑후 Penghu 119.5666 23.5655|진먼 Kinmen 118.3180 24.4330",
+  "TH": "파타야 Pattaya 100.8830 12.9276|푸켓 Phuket 98.3923 7.8804|꼬사무이 Ko_Samui 100.0137 9.5120|코사무이 Ko_Samui 100.0137 9.5120|꼬팡안 Ko_Pha_Ngan 100.0190 9.7430|꼬따오 Ko_Tao 99.8390 10.0920|꼬창 Ko_Chang 102.3370 12.0550|꼬사멧 Ko_Samet 101.4500 12.5650|꼬란 Ko_Lan 100.7790 12.9180|피피섬 Phi_Phi_Islands 98.7740 7.7400|크라비 Krabi 98.9120 8.0520|아오낭 Ao_Nang 98.8230 8.0320|카오락 Khao_Lak 98.2560 8.6400|빠이 Pai 98.4400 19.3590|카오야이 Khao_Yai 101.4160 14.5500|꼬리뻬 Ko_Lipe 99.3050 6.4890|암파와 Amphawa 99.9560 13.4260|담넌사두억 Damnoen_Saduak 99.9590 13.5190|치앙칸 Chiang_Khan 101.6600 17.8980|카오코 Khao_Kho 101.0000 16.6300|차암 Cha-am 99.9670 12.7980"}
 FINE = .3 if CC == "TW" else 1 # 작은 나라는 덜 줄임
 SRC = json.load(open(SRC))
 if CC == "TW": # 국가발전위원회 번호 → 기록에 쓰는 코드. 마쭈(롄장현)는 기록 코드가 없고, 먼바다의 작은 섬들은 색칠할 땅에서 뺌
@@ -20,6 +21,7 @@ if CC == "TW": # 국가발전위원회 번호 → 기록에 쓰는 코드. 마�
     fs = [(f"TW-{ID[g['properties']['COUNTYCODE']]}", unary_union([shapely.Polygon(ring(p[0]), [ring(h) for h in p[1:]]).buffer(0) for p in ([g["arcs"]] if g["type"] == "Polygon" else g["arcs"])]).intersection(near)) for g in SRC["objects"]["counties"]["geometries"] if g["properties"]["COUNTYCODE"] in ID]
     assert len(fs) == 21
 else: fs = [(f["properties"]["iso_3166_2"], shape(f["geometry"]).buffer(0)) for f in SRC["features"] if f["properties"]["iso_a2"] == CC]
+if CC == "TH": fs = [(c, g.union(Point(98.774, 7.738).buffer(.035)) if c == "TH-81" else g) for c, g in fs] # 자료에 없는 피피섬
 if CC == "VN": # 자료에는 껀터 시내가 옆의 하우장성에 들어 있음
     d = dict(fs); up = d["VN-73"].intersection(shapely.box(105, 9.965, 106.5, 11)); d["VN-CT"], d["VN-73"] = unary_union([d["VN-CT"], up]), d["VN-73"].difference(up); fs = list(d.items())
 index = json.load(open("public/geo/index.json")); R = index["regions"]

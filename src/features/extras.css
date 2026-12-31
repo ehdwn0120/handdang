@@ -202,6 +202,7 @@ a.set-row { text-decoration: none; }
 .land-seg .set-pick { max-width: none; }
 .old-jp-go { position: sticky; bottom: 0; width: 100%; margin-top: 16px; }
 .spin > .set-pick { flex: none; width: 212px; margin: 0 auto 8px; }
+.spin > .set-pick.many { width: calc(100% - 40px); max-width: 400px; }
 .old-jp-go:disabled { opacity: 1; background: var(--well); color: var(--ink-2); }
 
 /* 처음 한 번: 이용약관 */

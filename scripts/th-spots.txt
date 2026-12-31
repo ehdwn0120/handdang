@@ -1,0 +1,117 @@
+10|왓 아룬|새벽사원,왓아룬|Wat Arun
+10|방콕 왕궁|그랜드 팰리스,왕궁|Grand Palace, Bangkok
+10|왓 프라깨우|에메랄드 사원,왓프라깨우|Wat Phra Kaew
+10|왓 포|와불사,왓포|Wat Pho
+10|카오산 로드|카오산로드|Khaosan Road
+10|아이콘시암|아이콘씨암|ICONSIAM
+10|아시아티크|아시아티크 야시장|Asiatique The Riverfront
+10|짜뚜짝 주말시장|짜뚜짝시장,차뚜착|Chatuchak Weekend Market
+10|쩟페어 야시장|조드페어,쩟페어,딸랏롯파이|Jodd Fairs|100.5660,13.7570
+10|시암 파라곤|씨암파라곤|Siam Paragon
+10|센트럴월드|센탄,센트럴 월드|CentralWorld
+10|터미널 21|터미널21|Terminal 21 Asok|100.5604,13.7377
+10|엠쿼티어|엠쿼티어 백화점|EmQuartier
+10|빅씨 라차담리|빅씨마켓,빅C|Big C Ratchadamri|100.5409,13.7473
+10|마하나콘 스카이워크|킹파워 마하나콘|King Power Mahanakhon
+10|짐 톰슨의 집|짐톰슨하우스|Jim Thompson House
+10|룸피니 공원|룸피니파크|Lumphini Park
+10|차이나타운 야오와랏|야오와랏,방콕 차이나타운|Yaowarat Road
+10|왓 사켓|골든마운트,푸카오텅|Wat Saket
+10|에라완 사당|에라완 사원|Erawan Shrine
+10|왓 빡남|왓팍남,대불|Wat Paknam Bhasicharoen
+10|딸랏 너이|딸랏노이|Talat Noi|100.5135,13.7325
+10|시라이프 방콕|방콕 아쿠아리움|SEA LIFE Bangkok Ocean World
+10|사파리 월드|사파리월드|Safari World
+10|돈므앙 국제공항|돈므앙공항,돈무앙|Don Mueang International Airport
+11|수완나품 국제공항|수완나품공항,방콕공항|Suvarnabhumi Airport
+11|므앙보란|고대도시,무앙보란|Ancient City, Samut Prakan
+11|에라완 박물관|코끼리박물관|Erawan Museum
+12|꼬끄렛|코크렛|Ko Kret
+13|드림월드|드림월드 방콕|Dream World
+73|프라빠톰 쩨디|프라파톰체디|Phra Pathom Chedi
+75|암파와 수상시장|암파와,반딧불이|Amphawa Floating Market
+75|매끌렁 기찻길 시장|메끌롱,위험한시장,매끌렁|Maeklong Railway Market|100.0003,13.4075
+70|담넌사두억 수상시장|담넌사두악|Damnoen Saduak Floating Market
+50|왓 프라탓 도이수텝|도이수텝,도이쑤텝|Wat Phra That Doi Suthep|98.9217,18.8049
+50|왓 체디루앙|체디루앙|Wat Chedi Luang
+50|왓 프라싱|프라싱|Wat Phra Singh
+50|타패 게이트|타페게이트,타패문|Tha Phae Gate|98.9932,18.7877
+50|님만해민|님만|Nimmanhaemin Road
+50|원님만|원 님만|One Nimman
+50|선데이 마켓|일요시장,치앙마이 야시장|Ratchadamnoen Road|98.9880,18.7880
+50|나이트 바자|치앙마이 나이트바자|Chiang Mai Night Bazaar
+50|와로롯 시장|와로롯,깟루앙|Warorot Market
+50|도이 인타논|도이인타논 국립공원|Doi Inthanon National Park
+50|왓 우몽|왓우몽|Wat Umong
+50|왓 쑤언독|왓수안독|Wat Suan Dok
+50|치앙마이 나이트 사파리|나이트사파리|Chiang Mai Night Safari
+50|반캉왓|반캉왓 예술마을|Baan Kang Wat
+50|치앙마이 국제공항|치앙마이공항|Chiang Mai International Airport
+57|왓 롱쿤|백색사원,화이트템플|Wat Rong Khun
+57|왓 롱쓰어뗀|청색사원,블루템플|Wat Rong Suea Ten
+57|반담 박물관|검은집,블랙하우스|Baan Dam Museum
+57|골든 트라이앵글|황금의삼각지대|Golden Triangle|100.0830,20.3530
+58|빠이 협곡|빠이캐년|Pai Canyon|98.4530,19.3060
+58|빠이 워킹 스트리트|빠이야시장|Pai Walking Street|98.4420,19.3585
+64|수코타이 역사공원|쑤코타이|Sukhothai Historical Park
+14|왓 마하탓|왓마하탓,나무뿌리 불상|Wat Mahathat, Ayutthaya
+14|왓 차이왓타나람|왓차이와타나람|Wat Chaiwatthanaram|100.5418,14.3430
+14|왓 프라시산펫|왓프라씨싼펫|Wat Phra Si Sanphet
+14|왓 야이차이몽콘|왓야이차이몽콜|Wat Yai Chai Mongkhon
+14|방파인 별궁|방빠인|Bang Pa-In Royal Palace|100.5790,14.2325
+16|롭부리 원숭이 사원|프라쁘랑쌈욧|Phra Prang Sam Yot
+20|파타야 비치|파타야해변|Pattaya Beach
+20|파타야 워킹 스트리트|워킹스트리트|Pattaya Walking Street|100.8720,12.9270
+20|꼬란 섬|산호섬,꼬란|Ko Lan|100.7790,12.9180
+20|진리의 성전|진리의성전,생추어리 오브 트루스|Sanctuary of Truth
+20|좀티엔 비치|좀티엔|Jomtien Beach
+20|농눅 빌리지|농눅,농눗|Nong Nooch Tropical Garden|100.9347,12.7650
+20|파타야 수상시장|파타야 플로팅마켓|Pattaya Floating Market
+20|빅 부다 파타야|왓프라야이|Wat Phra Yai, Pattaya|100.8686,12.9144
+20|터미널 21 파타야|터미널21파타야|Terminal 21 Pattaya
+20|카오키여우 동물원|카오키여우,무뎅|Khao Kheow Open Zoo
+21|꼬사멧 섬|꼬싸멧,코사멧|Ko Samet
+23|꼬창 섬|코창,꼬창|Ko Chang, Trat
+77|후아힌 비치|후아힌해변|Hua Hin Beach|99.9620,12.5670
+77|후아힌 야시장|후아힌 나이트마켓|Hua Hin Night Market
+77|후아힌 기차역|후아힌역|Hua Hin Railway Station|99.9548,12.5674
+77|시카다 마켓|시카다,cicada|Cicada Market
+71|콰이강의 다리|콰이강|Bridge over the River Kwai|99.5036,14.0410
+71|에라완 폭포|에라완 국립공원|Erawan Waterfall|99.1440,14.3690
+30|카오야이 국립공원|카오야이|Khao Yai National Park|101.3930,14.5300
+30|팜 초크차이|초크차이농장|Farm Chokchai
+84|차웽 비치|차웽,차웽해변|Chaweng Beach
+84|라마이 비치|라마이|Lamai Beach
+84|사무이 빅 부다|왓프라야이,빅부다|Wat Phra Yai, Ko Samui|100.0603,9.5710
+84|피셔맨스 빌리지|보풋,피셔맨빌리지|Fisherman's Village, Bophut|100.0265,9.5605
+84|힌따 힌야이|힌따힌야이|Hin Ta Hin Yai|100.0390,9.4530
+84|꼬 낭유안|낭유안섬|Ko Nang Yuan|99.8146,10.1171
+84|핫린 비치|풀문파티,핫린|Haad Rin Beach|100.0690,9.6760
+84|앙통 해양국립공원|앙통|Mu Ko Ang Thong National Park|99.6740,9.6320
+84|꼬사무이 공항|사무이공항|Samui Airport
+83|빠통 비치|빠똥,파통비치|Patong Beach
+83|방라 로드|방라로드|Bangla Road|98.2965,7.8930
+83|푸켓 올드타운|올드타운|Thalang Road, Phuket|98.3885,7.8848
+83|푸켓 빅 부다|빅부다|Phuket Big Buddha|98.3128,7.8276
+83|왓 찰롱|왓찰롱|Wat Chalong
+83|프롬텝 곶|프롬텝케이프|Promthep Cape
+83|까따 비치|카타비치|Kata Beach
+83|까론 비치|카론비치|Karon Beach
+83|까론 뷰포인트|카론뷰포인트|Karon View Point
+83|정실론|정실론 쇼핑몰|Jungceylon
+83|센트럴 푸켓|센트럴푸켓|Central Phuket
+83|찰롱 부두|찰롱피어|Chalong Pier
+83|푸켓 국제공항|푸껫공항,푸켓공항|Phuket International Airport
+81|피피섬|꼬피피,피피|Ko Phi Phi Don|98.7740,7.7400
+81|마야 베이|마야비치|Maya Bay|98.7660,7.6780
+81|라일레이 비치|라일레이,라일라이|Railay Beach|98.8375,8.0110
+81|아오낭 비치|아오낭|Ao Nang Beach|98.8230,8.0320
+81|에메랄드 풀|에메랄드풀|Emerald Pool, Krabi|99.2660,7.9260
+81|왓 탐쓰아|호랑이동굴사원,타이거케이브|Wat Tham Suea|98.9240,8.1250
+81|꼬 란따|란타섬|Ko Lanta Yai
+82|제임스 본드 섬|카오핑깐,팡아만|Khao Phing Kan
+82|시밀란 군도|시밀란|Similan Islands|97.6470,8.6530
+82|카오락 비치|카오락|Khao Lak Beach|98.2470,8.6350
+91|꼬리뻬 섬|리페섬,꼬리뻬|Ko Lipe|99.3050,6.4890
+90|핫야이 김용시장|김용시장|Kim Yong Market
+41|붉은 연꽃 바다|탈레부아댕|Red Lotus Lake|103.0390,17.2130

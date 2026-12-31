@@ -58,7 +58,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const biasCode = draft ? [...draft.pois.map((x) => x.regionCode), ...draft.regionCodes].reverse().find((c) => !c.startsWith("KR")) ?? (initialRegion && !initialRegion.startsWith("KR") ? initialRegion : null) : null;
   const bias = biasCode ? getRegion(biasCode)?.center ?? null : null;
   const biasKey = bias?.join(",") ?? "";
-  // 안까지 나눠 둔 나라(일본·베트남·대만): 지금 고른 지역, 없으면 지금 있는 곳. "교토 이치란"처럼 도시를 써도 됨
+  // 안까지 나눠 둔 나라(일본·베트남·대만·태국): 지금 고른 지역, 없으면 지금 있는 곳. "교토 이치란"처럼 도시를 써도 됨
   const hereFar = localStorage.getItem("handdang-here"), farCode = landOf(biasCode) && biasCode!.length > 2 ? biasCode : landOf(hereFar) && (!biasCode || landOf(biasCode) === landOf(hereFar)) ? hereFar : landOf(biasCode) ? biasCode : null, inLand = !!farCode;
   const lastPoi = draft?.pois.filter((x) => x.regionCode === biasCode && x.lat != null).at(-1);
   const [jp, setJp] = useState<{ q: string; hits: PoiHit[]; pref: string | null; bad?: boolean } | null>(null);
@@ -183,7 +183,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const ourKeys = new Set(ourHits.map((o) => keyOf(o.hit)));
   const nearShown = near.filter((h) => !ourKeys.has(keyOf(h)));
   const nearKeys = new Set(nearShown.map(keyOf));
-  const jpHits = q.trim().length < 2 ? [] : (jp?.hits ?? []).filter((h) => !ourKeys.has(keyOf(h))).slice(0, inLand || jp?.pref ? 12 : 3), jpNames = jp && jp.q === q.trim() && jp.pref && /[가-힣]/.test(q) ? justName(q, farCode) : null;
+  const jpHits = q.trim().length < 2 ? [] : (jp?.hits ?? []).filter((h) => !ourKeys.has(keyOf(h))).slice(0, inLand || jp?.pref ? 40 : 3), jpNames = jp && jp.q === q.trim() && jp.pref && /[가-힣]/.test(q) ? justName(q, farCode) : null;
   const restHits = hits.filter((h) => (inLand ? h.country !== "KR" : true) && !ourKeys.has(keyOf(h)) && !nearKeys.has(keyOf(h)));
   // 해외 가게는 도시를 알아야 찾음. 국내에서만 찾은 이름이면 묻지 않음
   const askCity = !!jp && jp.q === q.trim() && !jp.pref && !jp.bad && (inLand || (hasHangul(q) && !hitsBusy && !results.length && !cityHits.length && !ourHits.length && (jpHits.length > 0 || !hits.some((h) => h.country === "KR"))));

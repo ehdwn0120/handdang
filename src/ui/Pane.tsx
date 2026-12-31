@@ -54,5 +54,6 @@ export function Row({ label, sub, value, onClick, danger, disabled, open }: { la
 
 /** 몇 가지 중 하나 고르기 */
 export function Seg<T extends string>({ value, onPick, items }: { value: T | null; onPick: (v: T) => void; items: [T, string][] }) {
-  return <div className="set-pick">{items.map(([v, l]) => <button key={v} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>;
+  // 나라가 다섯 이상이면 옆으로 밀어 보고, 고른 칸은 가운데로
+  return <div className={items.length > 4 ? "set-pick many" : "set-pick"}>{items.map(([v, l]) => <button key={v} ref={(e) => { if (value === v && items.length > 4 && e?.parentElement) e.parentElement.scrollLeft = e.offsetLeft - e.parentElement.clientWidth / 2 + e.offsetWidth / 2; }} aria-pressed={value === v} onClick={() => onPick(v)}>{l}</button>)}</div>;
 }

@@ -280,6 +280,8 @@ export function titles(best: Quest[], done: Quest[]): Title[] {
     { id: "vn6", name: "다낭시 명예 시민", hint: "베트남 지역 6곳", got: by("wVNzone", 6), need: 1 },
     { id: "tw3", name: "버블티 두 잔째 냥", hint: "대만 현·시 3곳", got: by("wTWland", 3), need: 1 },
     { id: "tw6", name: "야시장 마감 요정", hint: "대만 지역 6곳", got: by("wTWzone", 6), need: 1 },
+    { id: "th3", name: "팟타이 볶는 냥", hint: "태국 주 3곳", got: by("wTHland", 3), need: 1 },
+    { id: "th6", name: "툭툭 뒷자리 단골", hint: "태국 지역 6곳", got: by("wTHzone", 6), need: 1 },
   ];
 }
 /** 달고 있는 칭호: 고른 것, 없으면 도장 개수로 가장 높이 오른 것 */

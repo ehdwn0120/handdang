@@ -49,7 +49,7 @@ function PickPref({ code }: { code: string }) {
               {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>가고 싶은 곳 {picks.length} ›</button>}
             </div>
             <h2 className="where-h">많이 가는 곳</h2>
-            <div className="sido-grid four">{l.top.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>
+            <div className={`sido-grid four${l.top.some((c) => callPref(c).length > 4) ? " long" : ""}`}>{l.top.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>
             <h2 className="where-h">{l.zone}에서 고르기</h2>
             <div className="sido-grid four">{l.zones.filter((z) => z.prefs.length > 1).map((z) => btn(z.code, z.name))}</div>
           </>

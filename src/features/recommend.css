@@ -275,6 +275,7 @@
 .where-cart { grid-column: 1 / -1; min-height: 44px; border: 0; background: none; color: var(--fact); font-size: 15px; font-weight: 700; }
 .where-h { margin: 26px 0 12px; font-size: 18px; }
 .sido-grid.four { grid-template-columns: repeat(4, 1fr); gap: 10px 8px; }
+.sido-grid.four.long { grid-template-columns: repeat(3, 1fr); } /* 깐짜나부리 */
 .sido-grid.four .btn { min-height: 56px; padding: 0 2px; font: var(--serif-w) 16px var(--serif); }
 
 /* 안 가 본 땅 추천 */

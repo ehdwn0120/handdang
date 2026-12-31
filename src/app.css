@@ -115,6 +115,8 @@
 .set-seg .set-l { flex: none; }
 .set-pick { flex: 1; max-width: 212px; margin-left: auto; display: flex; padding: 3px; border-radius: 12px; background: var(--well); }
 .set-pick button { flex: 1; min-height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.set-pick.many { position: relative; overflow-x: auto; scrollbar-width: none; }
+.set-pick.many button { flex: 1 0 auto; padding: 0 12px; }
 .push-team .set-pick { flex: 0 0 132px; }
 .set-pick button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(0, 20, 50, .14); }
 [data-theme="dark"] .set-pick button[aria-pressed="true"] { background: #4a4a55; }
