@@ -1,7 +1,7 @@
 // 가게·장소 검색
 //  국내: 카카오 로컬 (카카오맵 JS SDK, 도메인을 등록한 JavaScript 키 — 브라우저에 노출되는 용도의 키)
 //  해외: OpenStreetMap Photon (키 불필요). 구글 Places는 키를 받으면 추가
-import { callPref, isLand, landOf } from "../geo/lands";
+import { callPref, isLand, landOf, prefOf } from "../geo/lands";
 import type { Poi } from "../data/db";
 import { distM } from "./here";
 
@@ -109,7 +109,7 @@ export function bareName(name: string, where = ""): string {
 export const nick = (name: string) => name.replace(/\s*[([].*?[)\]]/g, "").trim() || name;
 /** 같은 곳인지 (번호가 같거나, 이름이 같고 1km 안) */
 /** 사진·후기를 찾을 때 앞에 붙이는 지역 이름 */
-export const areaOf = (h: PoiHit) => (h.poi.source === "jp" ? callPref(h.poi.id.slice(0, 5)) : h.poi.address.split(" ").slice(0, 2).join(" "));
+export const areaOf = (h: PoiHit) => (h.poi.source === "jp" ? callPref(prefOf(h.poi.id)) : h.poi.address.split(" ").slice(0, 2).join(" "));
 /** 구글 지도에서 찾을 말: 해외 목록은 "현지 이름, 지역", 직접 적은 가게는 이름만 믿을 수 있음, 나머지는 좌표 */
 const forGoogle = (name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) => encodeURIComponent(
   p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "") ? `${p.lat},${p.lng}` : p.poi?.source === "jp" && p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi?.address ?? ""}`.trim());

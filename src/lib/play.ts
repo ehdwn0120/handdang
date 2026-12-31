@@ -250,7 +250,7 @@ function abroad(l: Land, real: TripFull[], steps: Steps) {
   const been = real.flatMap((t) => t.places).filter((p) => p.regionPath[0] === l.code);
   if (!been.length) return;
   const got = prefsOf(real, l.code), zone = (z: Land["zones"][number]) => z.prefs.filter((c) => got.has(c)).length;
-  steps(`w${l.code}land`, got.size, [3, 5, 10, 20, countOf(l)], (n) => `${l.name} ${l.unit} ${n}곳 칠하기`);
+  steps(`w${l.code}land`, got.size, [3, 5, 10, ...(countOf(l) > 22 ? [20] : []), countOf(l)], (n) => `${l.name} ${l.unit} ${n}곳 칠하기`);
   steps(`w${l.code}zone`, l.zones.filter(zone).length, [3, 6, l.zones.length], (n) => `${l.name} ${l.zone} ${n}곳 밟기`);
   steps(`w${l.code}food`, new Set(been.filter((p) => spotKind(p) === "food").map((p) => p.name.replace(/\s/g, ""))).size, [3, 10, 30], (n) => `${l.name} 맛집 ${n}곳`);
   l.zones.forEach((z, i) => { const all = z.prefs.length; if (all > 1 && zone(z)) steps(`w${l.code}z${i}`, zone(z), [...new Set([Math.min(3, all), all])], (n) => (n === all ? `${z.name} 완전 정복` : `${z.name} ${n}곳 칠하기`)); });
@@ -278,6 +278,8 @@ export function titles(best: Quest[], done: Quest[]): Title[] {
     { id: "jp6", name: "신칸센 단골", hint: "일본 지방 6곳", got: by("wjzone", 6), need: 1 },
     { id: "vn3", name: "쌀국수 두 그릇 냥", hint: "베트남 성 3곳", got: by("wVNland", 3), need: 1 },
     { id: "vn6", name: "다낭시 명예 시민", hint: "베트남 지역 6곳", got: by("wVNzone", 6), need: 1 },
+    { id: "tw3", name: "버블티 두 잔째 냥", hint: "대만 현·시 3곳", got: by("wTWland", 3), need: 1 },
+    { id: "tw6", name: "야시장 마감 요정", hint: "대만 지역 6곳", got: by("wTWzone", 6), need: 1 },
   ];
 }
 /** 달고 있는 칭호: 고른 것, 없으면 도장 개수로 가장 높이 오른 것 */

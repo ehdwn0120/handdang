@@ -58,7 +58,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
   const biasCode = draft ? [...draft.pois.map((x) => x.regionCode), ...draft.regionCodes].reverse().find((c) => !c.startsWith("KR")) ?? (initialRegion && !initialRegion.startsWith("KR") ? initialRegion : null) : null;
   const bias = biasCode ? getRegion(biasCode)?.center ?? null : null;
   const biasKey = bias?.join(",") ?? "";
-  // 안까지 나눠 둔 나라(일본·베트남): 지금 고른 지역, 없으면 지금 있는 곳. "교토 이치란"처럼 도시를 써도 됨
+  // 안까지 나눠 둔 나라(일본·베트남·대만): 지금 고른 지역, 없으면 지금 있는 곳. "교토 이치란"처럼 도시를 써도 됨
   const hereFar = localStorage.getItem("handdang-here"), farCode = landOf(biasCode) && biasCode!.length > 2 ? biasCode : landOf(hereFar) && (!biasCode || landOf(biasCode) === landOf(hereFar)) ? hereFar : landOf(biasCode) ? biasCode : null, inLand = !!farCode;
   const lastPoi = draft?.pois.filter((x) => x.regionCode === biasCode && x.lat != null).at(-1);
   const [jp, setJp] = useState<{ q: string; hits: PoiHit[]; pref: string | null; bad?: boolean } | null>(null);
@@ -423,7 +423,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           {askCity && (
             <div className="jp-city">
               <p className="muted">{inLand ? "어느 도시 가게예요?" : "해외 가게라면 도시를 골라 주세요"}</p>
-              <div className="gu-pick">{(landOf(farCode)?.top ?? Object.values(LANDS).flatMap((l) => l.top.slice(0, 7))).map((c) => <button key={c} type="button" onClick={() => setQ(`${callPref(c)} ${q.trim()}`)}>{callPref(c)}</button>)}</div>
+              <div className="gu-pick">{(landOf(farCode)?.top ?? Object.values(LANDS).flatMap((l) => l.top.slice(0, 5))).map((c) => <button key={c} type="button" onClick={() => setQ(`${callPref(c)} ${q.trim()}`)}>{callPref(c)}</button>)}</div>
             </div>
           )}
           {q.trim().length >= 2 && !((jpNames || askCity) && jpHits.length) && hasHangul(q) && !hitsBusy && !hits.some((h) => h.country !== "KR") && (

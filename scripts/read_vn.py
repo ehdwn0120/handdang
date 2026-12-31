@@ -1,15 +1,6 @@
-# 베트남 식당·카페를 성별 파일로: python3 scripts/build-vnfood.py <vn.jsonl>   (vn.jsonl은 Overture Maps places 2026-12-16.0에서 많이 가는 도시의 베트남 식당만 뽑은 것. 줄 모양은 build-jpfood.py와 같음)
-#  결과 public/geo/vn/1/DN.json = {x, y, rows: "이름|한글 소리|경도|위도|종류|알려진 정도\n…"}
-import json, math, os, re, sys, unicodedata
-from collections import defaultdict
-import numpy as np, shapely
-from shapely.geometry import shape
-OUT = "public/geo/vn/1"
-# 종류 번호는 src/lib/shops.ts KIND와 같게
-RULE = [(14, "seafood"), (17, "vietnamese|soup"), (13, "korean"), (12, "chinese|dim_sum|taiwan"), (18, "thai|indian|asian|indonesian|malaysian"), (1, "ramen"), (2, "sushi|japanese"), (4, "barbecue|steak|bbq"), (7, "bakery|cupcake|sandwich"), (8, "dessert|ice_cream|frozen|candy"), (10, "burger|fast_food|chicken"), (11, "italian|pizza|french|american|european|mediterranean|mexican|spanish|western"), (6, "coffee|cafe|tea"), (9, "bar|pub|brewery")]
-kind = lambda cat, sub: next((i for i, r in RULE if re.search(r, sub or "")), None) or next((i for i, r in RULE if re.search(r, cat or "")), 0)
-
-# ── 베트남어를 한글로 (외래어 표기법 베트남어 표) ──
+# 베트남어 가게 이름을 한글 소리로 (build-food.py에서 씀)
+import re, unicodedata
+# 외래어 표기법 베트남어 표
 HEAD = [("ngh", "ㅇ"), ("ng", "ㅇ"), ("nh", "ㄴy"), ("ch", "ㅉ"), ("tr", "ㅉ"), ("th", "ㅌ"), ("ph", "ㅍ"), ("kh", "ㅋ"), ("gh", "ㄱ"), ("gi", "ㅈ"), ("qu", "ㄲw"), ("b", "ㅂ"), ("c", "ㄲ"), ("k", "ㄲ"), ("d", "ㅈ"), ("đ", "ㄷ"), ("g", "ㄱ"), ("h", "ㅎ"), ("l", "ㄹ"), ("m", "ㅁ"), ("n", "ㄴ"), ("p", "ㅃ"), ("r", "ㄹ"), ("s", "ㅅ"), ("t", "ㄸ"), ("v", "ㅂ"), ("x", "ㅆ")]
 CHO, JUNG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
 V = {"a": "ㅏ", "ă": "ㅏ", "â": "ㅓ", "e": "ㅔ", "ê": "ㅔ", "i": "ㅣ", "y": "ㅣ", "o": "ㅓ", "ơ": "ㅓ", "ô": "ㅗ", "u": "ㅜ", "ư": "ㅡ"}
@@ -44,21 +35,4 @@ def read(name):
 def clean(n):
     n = unicodedata.normalize("NFC", n).replace("|", " - "); n = re.sub(r"[(\[【].*?[)\]】]", " ", n)
     n = re.split(r"\s[-–—:]\s|\s?,\s", n)[0]; n = re.sub(r"[^\w\s'’&.+\-/]", " ", n); return re.sub(r"\s+", " ", n).strip(" -.&")
-if __name__ == "__main__":
-    for w, k in {"Phở Thìn Bờ Hồ": "퍼 틴 버 호", "Bún Chả Hương Liên": "분짜 흐엉 리엔", "Bánh Mì Phượng": "반미 프엉", "Quán Bé Mặn": "꽌 베 만", "Hoa Sen Đỏ": "화 센 더"}.items(): assert read(w) == k, (w, read(w))
-    P = [(f["properties"]["code"][3:], shape(f["geometry"]).buffer(.02)) for f in json.load(open("public/geo/world/a1/VN.json"))["features"]]
-    rows = [r for r in map(json.loads, open(sys.argv[1])) if r[4] >= .75 and not re.search("public_|internet", f"{r[2]}{r[3]}")]
-    x, y = np.array([r[5] for r in rows]), np.array([r[6] for r in rows]); at = np.full(len(rows), "", object)
-    for c, g in P: at[(at == "") & shapely.contains_xy(g, x, y)] = c
-    by = defaultdict(list); [by[c].append(r) for r, c in zip(rows, at) if c]
-    os.makedirs(OUT, exist_ok=True)
-    for c in sorted(by):
-        if len(by[c]) < 80: continue
-        seen, keep = defaultdict(list), []
-        for n, _, cat, sub, conf, lng, lat, _, src in sorted(by[c], key=lambda r: (-r[4], len(r[0]))):
-            n = clean(n); k = re.sub(r"\W", "", flat(n))
-            if not 2 <= len(n) <= 40 or not re.search(r"[^\W\d]", n) or n.lower() in PLAIN or any(math.hypot((a - lng) * 105, (b - lat) * 111) < .15 for a, b in seen[k]): continue
-            seen[k].append((lng, lat)); keep.append((n, read(n), lng, lat, kind(cat, sub), min(9, round((conf - .7) * 30))))
-        x0, y0 = min(r[2] for r in keep), min(r[3] for r in keep)
-        json.dump({"x": round(x0, 5), "y": round(y0, 5), "rows": "\n".join(f"{n}|{ko}|{round((a - x0) * 1e4)}|{round((b - y0) * 1e4)}|{k}|{p}" for n, ko, a, b, k, p in keep)}, open(f"{OUT}/{c}.json", "w"), ensure_ascii=False, separators=(",", ":"))
-        print(c, len(by[c]), "→", len(keep), os.path.getsize(f"{OUT}/{c}.json") // 1024, "KB", flush=True)
+for w, k in {"Phở Thìn Bờ Hồ": "퍼 틴 버 호", "Bún Chả Hương Liên": "분짜 흐엉 리엔", "Bánh Mì Phượng": "반미 프엉", "Quán Bé Mặn": "꽌 베 만", "Hoa Sen Đỏ": "화 센 더"}.items(): assert read(w) == k, (w, read(w))

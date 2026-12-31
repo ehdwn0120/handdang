@@ -55,9 +55,26 @@ export const LANDS: Record<string, Land> = {
     towns: "HN 하노이|HP 하이퐁*|13 하롱 깟바|18 닌빈|02 사파|01 라이쩌우*|71 디엔비엔푸*|05 목쩌우*|06 옌바이*|14 마이쩌우*|03 하장*|07 뚜옌꽝*|04 까오방*|53 박깐*|09 랑선*|69 타이응우옌*|68 비엣찌*|54 박장*|56 박닌*|61 하이즈엉*|63 푸리*|66 흥옌*|67 남딘*|20 타이빈*|70 빈옌*|21 타인호아*|22 응에안*|23 하띤*|24 퐁냐|25 동하*|26 후에|DN 다낭|27 호이안|29 꽝응아이*|31 꾸이년|32 뚜이호아*|34 나트랑|36 판랑*|40 무이네|35 달랏|72 자응이아*|33 부온마투옷*|30 쁠래이꾸*|28 꼰뚬*|SG 호치민|43 붕따우|39 비엔호아*|57 투저우못*|58 동쏘아이*|37 떠이닌*|CT 껀터|41 떤안*|46 미토*|50 벤째*|51 짜빈*|49 빈롱*|45 까올라인*|44 쩌우독*|73 비타인*|52 속짱*|55 박리에우*|59 까마우*|47 푸꾸옥",
     top: "DN 34 HN 47 SG 27 35 13 26 02 40 18 31",
   }),
+  TW: land("TW", {
+    rail: true, name: "대만", unit: "현·시", zone: "지역", eats: ["우육면", "샤오롱바오", "훠궈"],
+    zones: [
+      ["북부", "타이베이", [121.35, 25], "TPE TPQ KEE TAO HSZ HSQ"],
+      ["이란", "이란", [121.65, 24.55], "ILA"],
+      ["중부", "타이중", [120.8, 24.1], "TXG NAN MIA CHA YUN"],
+      ["남서부", "타이난", [120.4, 23.3], "TNN CYI CYQ"],
+      ["남부", "가오슝", [120.65, 22.75], "KHH PIF"],
+      ["동부", "화롄", [121.35, 23.6], "HUA TTT"],
+      ["펑후", "펑후", [119.6, 23.57], "PEN"],
+      ["진먼", "진먼", [118.37, 24.45], "KIN"],
+    ],
+    towns: "TPE 타이베이|TPQ 지우펀 단수이 예류 스펀|KEE 지룽|TAO 타오위안*|HSZ 신주*|HSQ 네이완*|ILA 이란 자오시|MIA 먀오리*|TXG 타이중|NAN 르웨탄|CHA 장화*|YUN 더우류*|CYI 자이|CYQ 아리산|TNN 타이난|KHH 가오슝|PIF 컨딩|HUA 화롄|TTT 타이둥|PEN 펑후|KIN 진먼",
+    top: "TPE TPQ KHH TXG TNN HUA NAN CYQ PIF ILA KEE TTT PEN",
+  }),
 };
 /** 이 지역이 든 나라 (안까지 나눠 둔 나라만) */
 export const landOf = (code: string | null | undefined): Land | undefined => (code ? LANDS[code.slice(0, 2)] : undefined);
+/** 지역이 든 현: 오사카시 기타구 → 오사카부, 가게 번호 "TW-TPE:12:3:이름" → TW-TPE. 지방(JP:간사이)이나 나라 전체는 그대로 */
+export const prefOf = (code: string) => (!landOf(code) || code[2] !== "-" ? code : code.startsWith("JP") ? code.slice(0, 5) : code.split(":")[0]);
 export const countOf = (l: Land) => l.zones.reduce((n, z) => n + z.prefs.length, 0);
 export const isLand = (code: string | null | undefined) => !!code && code in LANDS;
 export const ZONES = Object.values(LANDS).flatMap((l) => l.zones);
@@ -71,11 +88,11 @@ export const townsIn = (pref: string) => names(pref).map((n) => n.replace("*", "
 /** 갈 만한 도시가 있는 현만, 많이 가는 곳부터 */
 export const byFame = (prefs: string[]) => { const lesser = (p: string) => Number(names(p)[0].endsWith("*")); const rank = (p: string) => landOf(p)!.top.indexOf(p) + 1 || 99; return prefs.filter(cityIn).sort((a, b) => rank(a) - rank(b) || lesser(a) - lesser(b)); };
 /** 현을 부르는 이름: 널리 알려진 도시로 (효고현 → 고베). 현 하나가 지방인 곳은 지방 이름 */
-export const callPref = (pref: string) => ZONES.find((z) => z.code === pref)?.name ?? cityIn(pref.slice(0, 5)) ?? "후쿠시마"; // 도시 목록에 없는 현은 하나뿐
+export const callPref = (pref: string) => ZONES.find((z) => z.code === pref)?.name ?? cityIn(prefOf(pref)) ?? "후쿠시마"; // 도시 목록에 없는 현은 하나뿐
 /** 이름이 다 안 들어가는 현 지도에서 먼저 보일 곳인지 */
 export const known = (pref: string, name: string) => (pref === "JP-13" ? /^(신주쿠|시부야|미나토|다이토|주오|지요다|스미다|고토)구$/.test(name) : townsIn(pref).includes(name.replace(/[시정촌]$/, "")));
 /** 룰렛 칸: "JP-28/고베" */
 export const spinOf = (l: Land) => [...l.towns].flatMap(([p, ns]) => ns.filter((n) => !n.endsWith("*")).map((n) => `${p}/${n}`));
 
-/** 오사카부 → 오사카, 나가노현 → 나가노, 꽝남성 → 꽝남 (홋카이도는 그대로) */
-export const shortPref = (n: string) => (n === "홋카이도" ? n : n.replace(/[현부도성]$/, ""));
+/** 오사카부 → 오사카, 나가노현 → 나가노, 꽝남성 → 꽝남, 타이난시 → 타이난 (홋카이도는 그대로) */
+export const shortPref = (n: string) => (n === "홋카이도" ? n : n.replace(/[현부도성시]$/, ""));

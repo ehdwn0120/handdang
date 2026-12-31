@@ -2,7 +2,7 @@
 //  국가: ISO alpha-2 (KR, JP)   |  한국: KR-11(시도) / KR-11590(시군구) / KR-1159051000(행정동)
 //  일본: JP-27(현) / JP-27209(시·구·정·촌, scripts/build-jpcity.mjs). 구로 나뉜 시는 "JP-27:오사카시"
 import type { FeatureCollection } from "geojson";
-import { callPref, isLand, isZone, landOf, LANDS, townsIn } from "./lands";
+import { callPref, isLand, isZone, landOf, LANDS, prefOf, townsIn } from "./lands";
 
 export type Region = {
   code: string;
@@ -49,10 +49,9 @@ function joinGus() {
     for (const p of prefs) cityOfGu[p] = code;
   }
 }
-/** 일본 현, 베트남 성인지. 현 안의 시·구는 아님 */
-export const isPref = (code: string | null | undefined) => !!code && !!landOf(code) && /^..-\w{2}$/.test(code);
-/** 일본 지역이 든 현: 오사카시 기타구 → 오사카부. 지방(JP:간사이)이나 일본 전체는 그대로 */
-export const prefOf = (code: string) => (landOf(code) && code[2] === "-" ? code.slice(0, 5) : code);
+/** 일본 현, 베트남 성, 대만 현·시인지. 현 안의 시·구는 아님 */
+export const isPref = (code: string | null | undefined) => !!code && !!landOf(code) && /^(JP-\d{2}|(?!JP)..-\w{2,3})$/.test(code);
+export { prefOf };
 /** 구면 그 구가 든 시, 아니면 그대로 */
 export const cityOf = (code: string) => cityOfGu[code] ?? code;
 /** 구로 나뉜 시면 구들, 아니면 자기 하나 */

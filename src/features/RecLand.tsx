@@ -102,7 +102,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
   const [manual, setManual] = useState<Record<string, string[] | null>>({}); // 직접 바꾼 순서
   const openNear = open && closest(mine, open.hit)?.hit;
   const savePlan = () => {
-    const pois = ways.flatMap((g) => inOrder(g.hits, manual[g.id])).map((h) => ({ name: h.name, regionCode: h.poi.id.slice(0, 5), lat: h.lat, lng: h.lng, poi: h.poi }));
+    const pois = ways.flatMap((g) => inOrder(g.hits, manual[g.id])).map((h) => ({ name: h.name, regionCode: prefOf(h.poi.id), lat: h.lat, lng: h.lng, poi: h.poi }));
     useDraft.getState().setDraft({ ...emptyDraft(), title: pois.length ? "" : `${name} 여행`, status: "draft", startDate: dates[0], endDate: dates[1], regionCodes: pois.length ? [] : [code], pois }, true);
     go({ rec: false, edit: "plan" }, { replace: true });
   };

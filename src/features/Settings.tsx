@@ -295,7 +295,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               <Seal size={52} />
               <p className="serif about-name">한땅한땅</p>
               <p className="muted">버전 {VERSION}</p>
-              <p className="muted">행정동 경계 {geoVersion.replace(/(\d{4})(\d{2})(\d{2})/, "$1.$2.$3")} 기준 (vuski/admdongkor)<br />국가 경계 Natural Earth<br />일본 식당 Overture Maps · Foursquare, 명소 위치 © OpenStreetMap</p>
+              <p className="muted">행정동 경계 {geoVersion.replace(/(\d{4})(\d{2})(\d{2})/, "$1.$2.$3")} 기준 (vuski/admdongkor)<br />국가 경계 Natural Earth, 대만 내무부<br />해외 식당 Overture Maps · Foursquare, 명소 위치 © OpenStreetMap</p>
             </div>
           </Pane>
         )}

@@ -1,11 +1,11 @@
-// 해외 식당·명소를 한글로 찾기: 현지 이름의 소리와 한글을 소리 뼈대로 견줌. 현·성별 파일은 쓸 때 한 번만 받음 (scripts/build-jpfood.py, build-vnfood.py)
+// 해외 식당·명소를 한글로 찾기: 현지 이름의 소리와 한글을 소리 뼈대로 견줌. 현·성별 파일은 쓸 때 한 번만 받음 (scripts/build-jpfood.py, build-food.py)
 //  자료: Overture Maps · Foursquare (CDLA-Permissive-2.0, Apache-2.0)
 import { callPref, cityIn, isZone, landOf, LANDS, shortPref, zoneOf, ZONES } from "../geo/lands";
 import { getRegion, prefOf, searchCities } from "../geo/regions";
 import { distM, type Here } from "./here";
 import type { PoiHit } from "./poi";
 
-const KIND = ["식당", "라멘 식당", "초밥 식당", "우동·소바 식당", "고기 식당", "이자카야 식당", "카페", "빵집·베이커리", "디저트 카페", "술집", "햄버거·패스트푸드", "양식 식당", "중식 식당", "한식 식당", "해산물 식당", "카레 식당", "오코노미야키 식당", "베트남 식당", "아시아 식당"];
+const KIND = ["식당", "라멘 식당", "초밥 식당", "우동·소바 식당", "고기 식당", "이자카야 식당", "카페", "빵집·베이커리", "디저트 카페", "술집", "햄버거·패스트푸드", "양식 식당", "중식 식당", "한식 식당", "해산물 식당", "카레 식당", "오코노미야키 식당", "베트남 식당", "아시아 식당", "대만 식당"];
 
 const CHO = "K K n T T r m P P S S . C C C K T P H".split(" "), JUNG = "a e a e o e o e o a e e o u o e i u u i i".split(" ");
 /** 소리 뼈대: 카/가, 도/토, 츠/쓰/즈, 긴소리처럼 사람마다 다르게 적는 것을 하나로. "킨류라멘" "긴류 라면"… */
@@ -49,7 +49,7 @@ const known = (file: "spots" | "eats", land: string) => keep(`${land.toLowerCase
   { name: ja.replace(/(?<=[぀-ヿ一-鿿]) [一-鿿]+$/, ""), ko, keys: [ko, ...also.split(",").filter(Boolean), ja].map(soundKey), lng, lat, kind: file === "spots" || /카페|디저트|베이커리/.test(kind) ? kind : `${kind} 식당`, pop: 9, id: `${land}-${p}:${ko}` })));
 
 /** 지역 이름: 현은 그대로(오사카부), 베트남은 성 대신 도시(꽝남성 → 호이안) */
-const areaName = (pref: string) => (pref.startsWith("JP") ? getRegion(pref)?.name ?? "" : `${callPref(pref)}, ${landOf(pref)!.name}`);
+const areaName = (pref: string) => `${pref.startsWith("VN") ? callPref(pref) : getRegion(pref)?.name ?? ""}${pref.startsWith("JP") ? "" : `, ${landOf(pref)!.name}`}`;
 /** 이 현의 명소 (많이 가는 곳부터). 공항과 역은 놀러 가는 곳이 아니라 뺌 */
 export const spotsIn = async (pref: string) => asHits((await known("spots", pref.slice(0, 2))).filter((r) => !/공항|역/.test(r.kind)), pref);
 /** 이 현에서 널리 알려진 식당·카페. 앞쪽에 같은 음식만 몰리지 않게 음식마다 하나씩 돌아가며 */
@@ -63,7 +63,7 @@ const asHits = (rows: Row[], pref: string): PoiHit[] => rows.filter((r) => r.id.
 }));
 
 /** 가게 이름이 아니라 종류라서, 이름에 없어도 되는 말 */
-const PLAIN = /^(라멘|라면|스시|초밥|우동|소바|식당|맛집|카페|커피|이자카야|야키니쿠|본점|지점|점|일본|베트남|가게)$/;
+const PLAIN = /^(라멘|라면|스시|초밥|우동|소바|식당|맛집|카페|커피|이자카야|야키니쿠|본점|지점|점|일본|베트남|대만|가게)$/;
 
 /** 지금 보는 나라를 먼저 */
 const mineFirst = (code: string | null, prefs: string[]) => [...prefs].sort((a, b) => Number(landOf(b) === landOf(code)) - Number(landOf(a) === landOf(code)));
@@ -102,14 +102,14 @@ export async function searchAbroad(q: string, code: string | null, near: Here | 
   const far = (r: Row) => (from ? Math.min(6, Math.log2(1 + distM(from, r) / 1000) * 2) : 0);
   const rank = (x: { r: Row; s: number }) => x.s * 4 + x.r.pop * (from ? 0.1 : 0.5) - far(x.r);
   const sort = (all: { r: Row; s: number }[]) => all.sort((a, b) => rank(b) - rank(a)).map((x) => x.r).filter((r, i, l) => from || l.findIndex((x) => x.name === r.name) === i); // 거리를 모르면 같은 이름은 구별이 안 되니 하나만
-  const where = (r: Row) => areaName(r.id.slice(0, 5)).split(",")[0];
+  const where = (r: Row) => areaName(prefOf(r.id)).split(",")[0];
   // 자료 두 곳에 다르게 적힌 같은 가게("이치란 도톤보리점"과 "Ichiran Dotonbori")는 하나로
   const same = (a: Row, b: Row) => distM(a, b) < 150 && a.keys.some((x) => b.keys.some((y) => Math.min(x.length, y.length) > 3 && (x.startsWith(y) || y.startsWith(x))));
   const all = [...sort(sights()).slice(0, 3), ...sort(run(list[1])).slice(0, 24)];
   const hits = all.filter((r, i) => !all.slice(0, i).some((x) => same(x, r))).slice(0, 15).map((r): PoiHit => ({
     name: r.ko || r.name, lat: r.lat, lng: r.lng, country: r.id.slice(0, 2),
     caption: `${r.ko && r.ko !== r.name ? `${r.name} · ` : ""}${r.kind} · ${where(r)}${from && distM(from, r) < 30_000 ? ` · ${(distM(from, r) / 1000).toFixed(1)}km` : ""}`,
-    poi: { source: "jp", id: r.id, address: `${r.ko && r.ko !== r.name ? `${r.name}, ` : ""}${areaName(r.id.slice(0, 5))}`, /* 현지 이름은 현지에서 보여 주거나 지도에서 찾을 때 씀 */ category: r.kind, phone: "", url: "" },
+    poi: { source: "jp", id: r.id, address: `${r.ko && r.ko !== r.name ? `${r.name}, ` : ""}${areaName(prefOf(r.id))}`, /* 현지 이름은 현지에서 보여 주거나 지도에서 찾을 때 씀 */ category: r.kind, phone: "", url: "" },
   }));
   return { hits, pref };
 }

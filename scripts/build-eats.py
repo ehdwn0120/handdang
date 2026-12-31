@@ -1,4 +1,4 @@
-# 널리 알려진 해외 식당·카페 위치: python3 scripts/build-eats.py jp|vn   (build-jpfood.py·build-vnfood.py가 만든 현별 목록에서 그 동네의 같은 이름 가게를 찾음. 없으면 넣지 않음. 자리 뒤의 셋째 수는 이만큼 km까지 봄)
+# 널리 알려진 해외 식당·카페 위치: python3 scripts/build-eats.py jp|vn   (build-jpfood.py·build-food.py가 만든 현별 목록에서 그 동네의 같은 이름 가게를 찾음. 없으면 넣지 않음. 자리 뒤의 셋째 수는 이만큼 km까지 봄)
 import json, math, sys, unicodedata
 CC = sys.argv[1]; O = f"public/geo/{CC}/1/"; flat = lambda s: "".join(unicodedata.normalize("NFKC", s).lower().split()); files = {}; out = []; miss = []
 for l in open(f"scripts/{CC}-eats.txt").read().strip().split("\n"):

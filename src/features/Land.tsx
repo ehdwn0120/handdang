@@ -1,4 +1,4 @@
-// 우리 땅 → 해외 나라(일본·베트남): 현·성, 그 나라 퀘스트, 지방별 정복, 예전에 다녀온 곳
+// 우리 땅 → 해외 나라(일본·베트남·대만): 현·성, 그 나라 퀘스트, 지방별 정복, 예전에 다녀온 곳
 import { useMemo, useState } from "react";
 import { oldTrip, paintOld, type TripFull } from "../data/repo";
 import { getRegion } from "../geo/regions";
