@@ -62,7 +62,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const label = teamLabel(me?.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name);
 
   async function hand(n: { id: string; name: string }) {
-    if (!(await ask({ title: `'${n.name}' 님에게 팀장을 넘길까요?`, message: "나는 팀원이 돼요. 초대, 내보내기, 이 팀 기록 모두 지우기는 새 팀장이 해요. 되돌리려면 새 팀장이 다시 넘겨줘야 해요.", ok: "넘기기" }))) return;
+    if (!(await ask({ title: `'${n.name}' 님에게 팀장을 넘길까요?`, message: `나는 팀원이 돼요. 초대, 내보내기, 이 팀 기록 모두 지우기는 새 팀장이 해요. 되돌리려면 새 팀장이 다시 넘겨줘야 해요.${me?.team ? "" : ` 팀 이름도 '${teamLabel("", n.name)}'으로 바뀌어요.`}`, ok: "넘기기" }))) return;
     try { await giveOwner(n.id); toast(`이제 '${n.name}' 님이 팀장이에요`); setNames(await familyNames()); back(); } catch (x) { toast(why(x)); }
   }
 
@@ -74,7 +74,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   ));
 
   async function quit() {
-    if (!(await ask({ title: `${label}에서 나갈까요?`, message: "이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.", ok: "나가기", danger: true }))) return;
+    const heir = me?.role === "owner" && names.find((n) => !n.owner); // leave_team과 같은 순서
+    if (!(await ask({ title: `${label}에서 나갈까요?`, message: `이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.${heir ? ` 팀장은 가장 먼저 들어온 '${heir.name}' 님이 돼요. 다른 사람에게 주려면 팀장 넘기기를 먼저 해 주세요.` : ""}`, ok: "나가기", danger: true }))) return;
     try { await leaveTeam(); } catch (x) { toast(why(x)); }
   }
 
@@ -176,7 +177,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         {pop === "set-who" && <Pane title={`팀원 ${names.length}명`}>{people(false)}</Pane>}
 
         {pop === "set-boss" && me?.role === "owner" && (
-          <Pane title="누구에게 팀장을 넘길까요?">{names.filter((n) => !n.owner).map((n) => <Row key={n.id} label={n.name} onClick={() => void hand(n)} />)}</Pane>
+          <Pane title="누구에게 팀장을 넘길까요?">{names.filter((n) => !n.owner).map((n) => <Row key={n.id} label={n.name} sub={n.name === "이름 없음" && "이름을 정한 뒤에 넘길 수 있어요"} disabled={n.name === "이름 없음"} onClick={() => void hand(n)} />)}</Pane>
         )}
 
         {pop === "set-team" && me?.family_id && (
