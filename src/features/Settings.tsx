@@ -3,7 +3,8 @@ import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { goKakao, KAKAO_LOGIN } from "../sync/kakao";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, giveOwner, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
+import { savePhotos, stopSaving, teamPhotos, useSaving } from "../sync/savePhotos";
+import { backupDays, backupInfo, backupRestore, deleteAccount, familyNames, giveOwner, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON, KEEP_MS, restoreTrip, useTrash } from "../data/repo";
@@ -19,7 +20,7 @@ import { famNow } from "../data/scope";
 import { canPush, usePush } from "../sync/push";
 import { PushPane } from "./PushPane";
 import { VERSION, hasDesk, why } from "../lib/diag";
-import { saveFile } from "../lib/native";
+import { isApp, saveFile } from "../lib/native";
 
 export default function Settings({ geoVersion }: { geoVersion: string }) {
   const { author, theme, setTheme, color, setColor, home, nav, setNav } = usePrefs();
@@ -65,6 +66,11 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     if (!(await ask({ title: `'${n.name}' 님에게 팀장을 넘길까요?`, message: `나는 팀원이 돼요. 초대, 내보내기, 이 팀 기록 모두 지우기는 새 팀장이 해요. 되돌리려면 새 팀장이 다시 넘겨줘야 해요.${me?.team ? "" : ` 팀 이름도 '${teamLabel("", n.name)}'으로 바뀌어요.`}`, ok: "넘기기" }))) return;
     try { await giveOwner(n.id); toast(`이제 '${n.name}' 님이 팀장이에요`); setNames(await familyNames()); back(); } catch (x) { toast(why(x)); }
   }
+
+  const saving = useSaving();
+  const [bak, setBak] = useState<Awaited<ReturnType<typeof backupInfo>>>(null), [days, setDays] = useState<{ day: string; bytes: number }[] | string>("불러오는 중…");
+  useEffect(() => { if (pop === "set-data" && me?.admin) void backupInfo().then(setBak); }, [pop, me?.admin]);
+  useEffect(() => { if (pop === "set-backup") void backupDays().then((d) => setDays(d.length ? d : "아직 백업이 없어요"), (x) => setDays(why(x))); }, [pop]);
 
   const people = (edit: boolean) => names.map((n) => (
     <div className="set-row" key={n.id}>
@@ -112,6 +118,22 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     try {
       if (await saveFile(await exportJSON(), `handdang-${new Date().toISOString().slice(0, 10)}.json`)) toast("다운로드 폴더에 저장했어요");
     } catch (x) { toast(why(x)); }
+  }
+
+  async function photosOut() {
+    const list = await teamPhotos();
+    if (!list.length) return toast("아직 사진이 없어요");
+    if (!isApp && list.length > 1 && !await ask({ title: `사진 ${list.length}장을 받을까요?`, message: `모두 ${fmtBytes(list.reduce((n, m) => n + m.bytes, 0))}쯤이에요. 압축 파일로 저장되고, 많으면 여러 개로 나뉘어요.`, ok: "받기" })) return;
+    if (isApp && !await ask({ title: `사진 ${list.length}장을 사진첩에 저장할까요?`, message: `모두 ${fmtBytes(list.reduce((n, m) => n + m.bytes, 0))}쯤이에요. 다 될 때까지 앱을 켜 두세요. 다시 저장하면 사진첩에 두 장씩 생겨요.`, ok: "저장" })) return;
+    try {
+      const { saved, failed } = await savePhotos(list);
+      toast(failed ? `${saved}장 저장했어요. ${failed}장은 못 받았으니 인터넷을 확인해 주세요` : `사진 ${saved}장을 저장했어요`);
+    } catch (x) { toast(why(x)); }
+  }
+
+  async function bring(day: string) {
+    if (!(await ask({ title: `${fmtRange(day, null)} 사본에서 되살릴까요?`, message: `${label}에서 없어진 기록만 다시 넣어요. 지금 있는 기록은 그대로예요.`, ok: "되살리기" }))) return;
+    try { const n = await backupRestore(day); toast(n ? `여행 ${n}개를 되살렸어요` : "없어진 기록이 없어요"); void syncNow(); } catch (x) { toast(why(x)); }
   }
 
   const saved = !hasSupabase ? "이 폰에만" : savedLabel(sync.phase, sync.pending, sync.lastSync);
@@ -239,6 +261,9 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               </div>
             )}
             <hr />
+            {saving.at !== null
+              ? <Row label="사진을 저장하는 중…" value="멈추기" sub={`${saving.at} / ${saving.all}장`} onClick={stopSaving} />
+              : <Row label="우리 팀 사진 모두 저장" sub={isApp ? "이 폰 사진첩에 넣어요" : "압축 파일로 받아요"} onClick={() => void photosOut()} />}
             <Row label="파일로 내보내기" sub="글만 들어가요. 사진은 빠져요" onClick={() => void doExport()} />
             <Row label="파일에서 가져오기" onClick={() => file.current?.click()} />
             <input
@@ -258,11 +283,19 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
               <details className="set-admin">
                 <summary>관리자 메뉴<Chevron /></summary>
                 {usage.all != null && <div className="set-row"><span className="set-l">전체 팀 사진</span><span className="set-v">{fmtBytes(usage.all)} / 10GB</span></div>}
+                {bak && <Row label="밤마다 글 백업" value={bak.ok_at ? `${fmtRange(new Date(bak.ok_at).toLocaleDateString("sv"), null)} · ${fmtBytes(bak.bytes)}` : "아직 없음"} sub={bak.error ? "마지막 백업이 안 됐어요" : undefined} onClick={() => go({ pop: "set-backup" })} />}
                 {usage.supa != null && <div className="set-row"><span className="set-l">옛 저장소에 남은 파일</span><span className="set-v">{fmtBytes(usage.supa)}</span></div>}
                 {usage.left > 0 && <Row label="옛 사진 옮기기" value={`${usage.left}장`} onClick={() => void migrate()} disabled={mig?.endsWith("…")} />}
                 <Row label="사진 빠짐없는지 확인" sub={mig ?? undefined} onClick={() => void verify()} disabled={mig?.endsWith("…")} />
               </details>
             )}
+          </Pane>
+        )}
+
+        {pop === "set-backup" && (
+          <Pane title="글 백업">
+            <p className="muted set-note">날마다 새벽에 모든 팀의 글을 복사하고 30일 동안 보관해요. 날짜를 누르면 {label}에서 없어진 기록만 되살려요.</p>
+            {typeof days === "string" ? <p className="muted set-note">{days}</p> : days.map((d) => <Row key={d.day} label={fmtRange(d.day, null)} value={fmtBytes(d.bytes)} onClick={() => void bring(d.day)} />)}
           </Pane>
         )}
 

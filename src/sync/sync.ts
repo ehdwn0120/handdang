@@ -499,6 +499,10 @@ async function signedUrl(path: string): Promise<string | null> {
 /** 관리자: 옛 사진을 R2로 옮기기 (한 번에 20장) */
 export const migratePhotos = () => photoOp<{ moved: number; failed: string[]; left: number }>({ op: "migrate" });
 /** 관리자: 사진이 새 저장소에 진짜 다 있는지 확인하고 빠진 건 다시 가져오기 */
+/** 관리자: 밤마다 하는 글 백업 (backup.sql). 서버가 아직 준비 안 됐으면 null */
+export const backupInfo = () => rpc<{ ok_at: string | null; since: string; bytes: number; trips: number; error: string | null } | null>("backup_info").catch(() => null);
+export const backupDays = () => photoOp<{ days: { day: string; bytes: number }[] }>({ op: "backups" }).then((r) => r.days);
+export const backupRestore = (day: string) => photoOp<{ restored: number }>({ op: "restore", day }).then((r) => r.restored);
 export const verifyPhotos = () => photoOp<{ checked: number; repaired: number; missing: number }>({ op: "verify" });
 
 /** 썸네일은 받아서 이 기기에 저장해 둠 (오프라인에서도 보이게) */
