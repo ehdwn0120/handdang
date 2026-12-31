@@ -13,7 +13,7 @@ import { back, go, usePop, useRoute } from "../lib/router";
 import { Chevron, Edit, Seal } from "../ui/bits";
 import { Pane, Row, Seg } from "../ui/Pane";
 import { DeskLinks } from "./Help";
-import { TeamList } from "./Teams";
+import { OtherTeam, People, TeamList } from "./Teams";
 import { TeamFace, TeamPicPane } from "./TeamPic";
 import { unhide, useHidden } from "../lib/hide";
 import { famNow } from "../data/scope";
@@ -67,17 +67,14 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     try { await giveOwner(n.id); toast(`이제 '${n.name}' 님이 팀장이에요`); setNames(await familyNames()); back(); } catch (x) { toast(why(x)); }
   }
 
+  const [look, setLook] = useState<string>();
+  useEffect(() => { if (!pop) setLook(undefined); }, [pop]);
   const saving = useSaving();
   const [bak, setBak] = useState<Awaited<ReturnType<typeof backupInfo>>>(null), [days, setDays] = useState<{ day: string; bytes: number }[] | string>("불러오는 중…");
   useEffect(() => { if (pop === "set-data" && me?.admin) void backupInfo().then(setBak); }, [pop, me?.admin]);
   useEffect(() => { if (pop === "set-backup") void backupDays().then((d) => setDays(d.length ? d : "아직 백업이 없어요"), (x) => setDays(why(x))); }, [pop]);
 
-  const people = (edit: boolean) => names.map((n) => (
-    <div className="set-row" key={n.id}>
-      <span className="set-l">{n.name}{n.id === session?.user.id && <em>나</em>}</span>
-      {n.owner ? <span className="set-v">팀장</span> : edit && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
-    </div>
-  ));
+  const other = teams.find((t) => t.id === look && t.id !== famNow()); // 팀 관리에서 고른 다른 팀
 
   const heir = me?.role === "owner" && names.find((n) => !n.owner); // 팀장이 빠지면 될 사람: 서버(leave_team, account)와 같은 순서
   async function quit() {
@@ -196,7 +193,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {pop === "set-pic" && pic != null && <TeamPicPane />}
 
-        {pop === "set-who" && <Pane title={`팀원 ${names.length}명`}>{people(false)}</Pane>}
+        {pop === "set-who" && <Pane title={`팀원 ${names.length}명`}><People list={names} mine={session?.user.id} /></Pane>}
 
         {pop === "set-boss" && me?.role === "owner" && (
           <Pane title="누구에게 팀장을 넘길까요?">{names.filter((n) => !n.owner).map((n) => <Row key={n.id} label={n.name} sub={n.name === "이름 없음" && "이름을 정한 뒤에 넘길 수 있어요"} disabled={n.name === "이름 없음"} onClick={() => void hand(n)} />)}</Pane>
@@ -204,6 +201,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {pop === "set-team" && me?.family_id && (
           <Pane title="팀 관리">
+            {many && <><TeamList picked={other?.id ?? famNow() ?? undefined} onPick={setLook} /><hr /></>}
+            {other ? <OtherTeam team={other} mine={session?.user.id} /> : <>
             <Row label="팀 이름" value={label} open={editTeam} onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
             {editTeam && (
               <form className="set-form" onSubmit={async (e) => {
@@ -214,16 +213,17 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
                 <button className="btn btn-primary" disabled={!team.trim() || team.trim() === me.team}>저장</button>
               </form>
             )}
-            <h3>함께하는 사람</h3>
+            <h3>팀원{names.length > 0 && ` ${names.length}명`}</h3>
             {!names.length && <div className="set-row"><span className="muted">불러오는 중…</span></div>}
-            {people(me.role === "owner")}
+            <People list={names} mine={session?.user.id} onKick={me.role === "owner" ? (n) => void kick(n) : undefined} />
             {hidden.length > 0 && <h3>글을 숨긴 사람</h3>}
             {hidden.map((n) => <div className="set-row" key={n}><span className="set-l">{n}</span><button className="set-act" onClick={() => { unhide(n); toast(`'${n}' 님 글이 다시 보여요`); }}>다시 보기</button></div>)}
-            {(many || me.admin || me.open_signup) && <>{many ? <h3 className="set-line">내 팀</h3> : <hr />}<TeamList onSame={back} /></>}
+            {!many && (me.admin || me.open_signup) && <><hr /><TeamList /></>}
             {((many && names.length > 1) || me.role === "owner") && <hr />}
-            {me.role === "owner" && names.length > 1 && <Row label="팀장 넘기기" onClick={() => go({ pop: "set-boss" })} />}
+            {heir && <Row label="팀장 넘기기" onClick={() => go({ pop: "set-boss" })} />}
             {many && names.length > 1 && <Row label="이 팀에서 나가기" onClick={() => void quit()} />}
             {me.role === "owner" && <Row label="이 팀 기록 모두 지우기" danger onClick={() => void remove("delete_family")} />}
+            </>}
           </Pane>
         )}
 

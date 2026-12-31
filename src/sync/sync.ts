@@ -293,8 +293,11 @@ export async function saveMyName(name: string) {
 }
 
 /** 우리 가족 구성원 이름 */
-export async function familyNames(): Promise<{ id: string; name: string; owner: boolean }[]> {
-  const { data } = await supabase!.from("members").select("user_id, display_name, role").order("created_at");
+/** team: 지금 안 보는 내 팀의 팀원. 못 읽으면 던짐 */
+export async function familyNames(team?: string): Promise<{ id: string; name: string; owner: boolean }[]> {
+  const q = supabase!.from("members").select("user_id, display_name, role").order("created_at");
+  const { data, error } = await (team ? q.setHeader("x-family", team).abortSignal(AbortSignal.timeout(4000)) : q);
+  if (error && team) throw new Error("팀원을 불러오지 못했어요. 인터넷을 확인해 주세요");
   return (data ?? []).map((m) => ({ id: m.user_id, name: m.display_name || "이름 없음", owner: m.role === "owner" }));
 }
 

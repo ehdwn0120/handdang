@@ -141,6 +141,8 @@
 .team-list { display: grid; gap: 10px; }
 .team-new { justify-self: center; min-height: 44px; padding: 0 18px; border: 0; background: none; color: var(--fact); font: var(--serif-w) 18px var(--serif); }
 .team-new + .team-foot { margin-top: -10px; }
+.set-pane .team-go { position: sticky; bottom: 0; width: 100%; margin-top: 12px; box-shadow: 0 0 0 8px var(--card), 0 24px 0 8px var(--card); }
+.set-pane .team-man { min-height: 48px; }
 .team-row em.see { color: var(--fact); }
 
 /* 설정: 첫 화면은 짧게, 자세한 것은 창으로 */
@@ -182,7 +184,6 @@ img.bust { object-fit: cover !important; object-position: bottom; padding: 12% 6
 .set-pane h2 { margin-bottom: 8px; padding-right: 40px; word-break: keep-all; }
 .set-pane h3 { margin: 14px 0 4px; font: 600 15px Pretendard, sans-serif; color: var(--ink-2); }
 .set-pane hr { margin: 10px 0; border: 0; border-top: 1px solid var(--line); }
-.set-pane .set-line { padding-top: 14px; border-top: 1px solid var(--line); margin-bottom: 8px; }
 .set-pane .set-form { margin-top: 10px; }
 .set-pane .set-admin { padding: 0; margin-top: 10px; border-top: 1px solid var(--line); }
 .set-pane .about { margin: 6px 0 10px; }

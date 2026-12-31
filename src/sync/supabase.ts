@@ -12,7 +12,7 @@ function withTeam(url: RequestInfo | URL, init?: RequestInit) {
   const f = famNow();
   if (!f || !String(url).includes("/rest/v1/")) return fetch(url, init);
   const headers = new Headers(init?.headers);
-  headers.set("x-family", f);
+  if (!headers.has("x-family")) headers.set("x-family", f);
   return fetch(url, { ...init, headers });
 }
 
