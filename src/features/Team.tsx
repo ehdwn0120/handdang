@@ -72,7 +72,7 @@ const until = (iso: string) => { const d = new Date(iso); return `${d.getMonth()
 export function useTeamNews() {
   const me = useMe((s) => s.me), key = `handdang-team:${me?.family_id}`;
   const [all, setAll] = useState<{ id: string; name: string }[]>([]);
-  const [joined, setJoined] = useState<{ id: string; name: string }[]>([]);
+  const [joined, setJoined] = useState<{ id: string; name: string }[]>([]), [boss, setBoss] = useState(false);
   const save = (n: { id: string }[]) => localStorage.setItem(key, JSON.stringify(n.map((x) => x.id)));
   useEffect(() => {
     if (!me?.family_id) return;
@@ -83,8 +83,13 @@ export function useTeamNews() {
       if (seen) setJoined(n.filter((x) => !seen.includes(`"${x.id}"`))); else save(n);
     });
   }, [me]);
-  const owner = me?.role === "owner";
-  return { joined, ok: () => { save(all); setJoined([]); }, alone: all.length === 1 && owner, many: all.length > 1, owner };
+  const owner = me?.role === "owner", was = `handdang-role:${me?.family_id}`;
+  // 이 폰에서 팀원이었다가 팀장이 됐으면 한 번 알려 줌 (넘겨받았거나, 팀장이 나갔거나)
+  useEffect(() => {
+    if (!me?.family_id || !me.role) return;
+    if (owner && localStorage.getItem(was) === "member") setBoss(true); else { setBoss(false); localStorage.setItem(was, me.role); }
+  }, [me]);
+  return { boss, bossOk: () => { localStorage.setItem(was, "owner"); setBoss(false); }, joined, ok: () => { save(all); setJoined([]); }, alone: all.length === 1 && owner, many: all.length > 1, owner };
 }
 
 /** 로그인 전, 초대받은 사람이 보는 내용. 아직 모르거나 못 물어봤으면 null */

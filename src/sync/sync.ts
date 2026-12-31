@@ -303,7 +303,8 @@ export const removeMember = (id: string) => rpc<void>("remove_member", { p_user:
 
 /** 팀장: 다른 팀원에게 팀장을 넘기고 나는 팀원이 됨 (owner.sql) */
 export async function giveOwner(id: string) {
-  await rpc<void>("give_owner", { p_user: id });
+  const note = await rpc<string>("give_owner", { p_user: id });
+  void callFn("push", { op: "boss", note }).catch(() => {}); // 새 팀장 폰으로 알림. 못 보내도 그 사람 지도에 카드가 뜸
   useMe.setState(({ me }) => ({ me: me && { ...me, role: "member" } }));
 }
 

@@ -73,8 +73,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
     </div>
   ));
 
+  const heir = me?.role === "owner" && names.find((n) => !n.owner); // 팀장이 빠지면 될 사람: 서버(leave_team, account)와 같은 순서
   async function quit() {
-    const heir = me?.role === "owner" && names.find((n) => !n.owner); // leave_team과 같은 순서
     if (!(await ask({ title: `${label}에서 나갈까요?`, message: `이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.${heir ? ` 팀장은 가장 먼저 들어온 '${heir.name}' 님이 돼요. 다른 사람에게 주려면 팀장 넘기기를 먼저 해 주세요.` : ""}`, ok: "나가기", danger: true }))) return;
     try { await leaveTeam(); } catch (x) { toast(why(x)); }
   }
@@ -85,7 +85,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
   async function remove(action: "delete_me" | "delete_family") {
     const what = action === "delete_me" ? "내 계정을" : `${label}의 기록과 사진을 모두`;
-    if (!(await ask({ title: `${what} 지울까요?`, message: action === "delete_me" ? "되돌릴 수 없어요." : "팀도 없어져서 함께하는 사람 모두 볼 수 없게 돼요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
+    if (!(await ask({ title: `${what} 지울까요?`, message: action === "delete_me" ? `되돌릴 수 없어요.${heir ? ` ${label}의 팀장은 가장 먼저 들어온 '${heir.name}' 님이 돼요.` : ""}` : "팀도 없어져서 함께하는 사람 모두 볼 수 없게 돼요. 되돌릴 수 없어요.", ok: "지우기", danger: true }))) return;
     if (!(await ask({ title: "정말 지울까요?", message: "'파일로 내보내기'에는 글만 들어가요. 사진은 따로 저장해 두세요.", ok: "그래도 지우기", danger: true }))) return;
     try { await deleteAccount(action); } catch (x) { toast(why(x)); }
   }

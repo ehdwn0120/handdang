@@ -105,7 +105,8 @@ const landOf = (code: string) => { const p = placePath(code); return code.starts
 export const useWanted = create<{ trip: string | null }>(() => ({ trip: wanted }));
 export function listenOpen(sync: () => void) {
   const open = (m: { team?: string | null; trip?: string | null }) => {
-    if (!m.trip || useDraft.getState().draft) return; // 쓰던 기록이 있으면 그대로 둠
+    if (useDraft.getState().draft) return; // 쓰던 기록이 있으면 그대로 둠
+    if (!m.trip) return m.team ? location.assign(`./?team=${m.team}`) : undefined; // 팀장 넘겨받음: 새로 열어 권한을 다시 받음
     if (m.team && m.team !== famNow() && localStorage.getItem(NOW) !== m.team) return location.assign(`./?team=${m.team}&open=${m.trip}`);
     useWanted.setState({ trip: m.trip });
     sync();

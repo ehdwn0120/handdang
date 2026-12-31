@@ -58,6 +58,20 @@ function NudgeCard({ trips, children }: { trips: TripFull[]; children: ReactNode
   const team = useTeamNews(), admin = useMe((s) => !!s.me?.admin), [full, setFull] = useState(0);
   useEffect(() => { if (admin) void photoUsage().then((u) => setFull(u?.all ?? 0)); }, [admin]);
 
+  if (team.boss) return (
+    <div className="nudge card" role="region" aria-label="새 팀장">
+      <div className="nudge-cover nudge-cat"><img src="./art/pose/party.webp" alt="" /></div>
+      <div className="nudge-body">
+        <h4>이제 팀장이에요!</h4>
+        <p className="nudge-cap">초대와 팀 관리를 할 수 있어요</p>
+        <div className="nudge-btns">
+          <button className="btn btn-primary btn-sm" onClick={team.bossOk}>알겠어요</button>
+          <button className="btn btn-sm" onClick={() => { team.bossOk(); go({ tab: "settings", pop: "set-team" }); }}>팀 관리</button>
+        </div>
+      </div>
+    </div>
+  );
+
   if (team.joined.length) return (
     <div className="nudge card" role="region" aria-label="새 팀원">
       <div className="nudge-cover nudge-cat"><img src="./art/pose/party.webp" alt="" /></div>
