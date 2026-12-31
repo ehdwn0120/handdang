@@ -23,7 +23,7 @@
 .ph-err { grid-column: 1 / -1; }
 .ph-hint { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-.lightbox { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .94); display: grid; place-items: center; touch-action: pan-y; }
+.lightbox { position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, .94); display: grid; place-items: center; overflow: hidden; touch-action: none; }
 .lightbox img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
 .lightbox .muted { color: #b0b8c1; }
 .lb-close { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; color: #fff; background: rgba(0,0,0,.35); border-radius: 50%; }
