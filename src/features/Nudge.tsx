@@ -13,6 +13,7 @@ import { Pane } from "../ui/Pane";
 import { PhotoThumb } from "./photos/Photos";
 import { TripCover } from "./trips/TripCard";
 import { useTeamNews } from "./Team";
+import { photoUsage, useMe } from "../sync/sync";
 import { isApp } from "../lib/native";
 import { canPush, pushNo, usePush } from "../sync/push";
 import { turnOn } from "./PushPane";
@@ -21,7 +22,7 @@ import "./extras.css";
 const KEY = "handdang-nudge";
 /** 선물 카드를 눌러 고양이 고르기로 갈 때, 선물 칸부터 열리게 */
 export const GIFT_OPEN = "handdang-gift-open";
-type Seen = { gift?: number; memories?: string[]; team?: boolean; talk?: number; plans?: Record<string, string> };
+type Seen = { gift?: number; memories?: string[]; team?: boolean; talk?: number; full?: string; plans?: Record<string, string> };
 const load = (): Seen => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } };
 
 const FIRST = "handdang-first"; // 이 폰에서 처음 연 날. 첫날에는 알림을 묻지 않음
@@ -54,7 +55,8 @@ function NudgeCard({ trips, children }: { trips: TripFull[]; children: ReactNode
   const save = (s: Seen) => { localStorage.setItem(KEY, JSON.stringify(s)); setSeen(s); };
   const t = today();
   const adj = useAdj(), stamps = useMemo(() => (adj ? quests(trips).best.length : 0), [trips, adj]);
-  const team = useTeamNews();
+  const team = useTeamNews(), admin = useMe((s) => !!s.me?.admin), [full, setFull] = useState(0);
+  useEffect(() => { if (admin) void photoUsage().then((u) => setFull(u?.all ?? 0)); }, [admin]);
 
   if (team.joined.length) return (
     <div className="nudge card" role="region" aria-label="새 팀원">
@@ -66,6 +68,18 @@ function NudgeCard({ trips, children }: { trips: TripFull[]; children: ReactNode
           <button className="btn btn-primary btn-sm" onClick={team.ok}>반가워요</button>
           {team.owner && <button className="btn btn-sm nudge-no" onClick={() => { team.ok(); go({ tab: "settings" }); }}>모르는 사람이에요</button>}
         </div>
+      </div>
+    </div>
+  );
+
+  // 앱 주인에게만: 모두의 사진이 7GB를 넘으면 하루 한 번 (9GB에서 새 사진이 멈춤)
+  if (full >= 7 * 1024 ** 3 && seen.full !== t) return (
+    <div className="nudge card" role="region" aria-label="사진 공간">
+      <div className="nudge-cover nudge-cat"><img src="./art/pose/boxed.webp" alt="" /></div>
+      <div className="nudge-body">
+        <h4>사진 공간이 {(full / 1024 ** 3).toFixed(1)}GB 찼어요</h4>
+        <p className="nudge-cap">9GB가 되면 새 사진이 멈춰요. 앱 주인에게만 보여요</p>
+        <div className="nudge-btns"><button className="btn btn-primary btn-sm" onClick={() => { save({ ...seen, full: t }); go({ tab: "settings", pop: "set-data" }); }}>확인하기</button></div>
       </div>
     </div>
   );

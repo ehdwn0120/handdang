@@ -15,7 +15,7 @@ const r2 = new AwsClient({ accessKeyId: env("R2_ACCESS_KEY_ID"), secretAccessKey
 const BASE = `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com/${env("R2_BUCKET")}/`;
 const keyUrl = (key: string) => BASE + key.split("/").map(encodeURIComponent).join("/");
 const GB = 1024 ** 3;
-const FAMILY_MAX = 1 * GB, TOTAL_MAX = 9 * GB; // R2 무료는 10GB. 넘으면 요금이 나오므로 9GB에서 멈춤
+const TOTAL_MAX = 9 * GB; // R2 무료는 10GB. 넘으면 요금이 나오므로 9GB에서 멈춤
 const KEEP_DAYS = 30; // 지운 사진 파일을 이만큼 뒀다가 실제로 삭제
 const FILE = /^[0-9a-f-]{36}(_t)?\.(webp|jpg)$/;
 const thumbOf = (p: string) => p.replace(/(\.\w+)$/, "_t$1");
@@ -62,7 +62,8 @@ Deno.serve(async (req) => {
     if (list.some((k) => typeof k !== "string" || !k.startsWith(fam + "/") || !FILE.test(k.slice(fam.length + 1)))) return json({ error: "우리 가족 사진이 아니에요" }, 403);
     if (op === "put") {
       const { data: b } = await admin.rpc("photo_bytes", { p_fam: fam });
-      if (b?.mine >= FAMILY_MAX) return json({ error: "가족 사진 용량 1GB를 다 썼어요. 안 보는 사진을 지우면 다시 올라가요." }, 413);
+      const max = b?.max ?? GB; // 팀마다 다른 한도 (families.photo_max, open.sql)
+      if (b?.mine >= max) return json({ error: `우리 팀 사진 용량 ${max >= GB ? "1GB" : "500MB"}를 다 썼어요. 안 보는 사진을 지우면 다시 올라가요.` }, 413);
       if (b?.all >= TOTAL_MAX) return json({ error: "앱 전체 사진 공간이 꽉 찼어요. 앱 주인에게 알려 주세요." }, 413);
     }
     const urls: Record<string, string> = {};

@@ -34,11 +34,12 @@ import { locate } from "./geo/locate";
 import { Goal, MapCard, Flags } from "./features/Hud";
 import Login from "./features/Login";
 import Terms from "./features/Terms";
+import Start from "./features/Start";
 import InstallPrompt from "./features/InstallPrompt";
 import { useSession } from "./sync/auth";
 import { hasSupabase, supabase } from "./sync/supabase";
-import { SCOPE } from "./data/scope";
-import { clearAll, isOwner, markLoggedOut, saveMyName, startSync, stopSync, syncNow, unsentAll, useSync, useTeams } from "./sync/sync";
+import { SCOPE, famNow } from "./data/scope";
+import { clearAll, isOwner, markLoggedOut, saveMyName, startSync, stopSync, syncNow, unsentAll, useMe, useSync, useTeams } from "./sync/sync";
 import { listenOpen, loadPush, useWanted } from "./sync/push";
 import { ask, toast } from "./lib/Dialog";
 import "./app.css";
@@ -49,7 +50,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const session = useSession();
   useEffect(() => { loadIndex().then(() => { setReady(true); void relocateOverseas(); }); }, []);
-  const uid = session?.user.id;
+  const uid = session?.user.id, me = useMe((s) => s.me), failed = useSync((s) => !!s.error);
   // 이 폰에 다른 계정의 기록이 남아 있으면 비운 뒤에 시작 (가족끼리 섞이지 않게)
   useEffect(() => { if (hasSupabase && session === null) markLoggedOut(); }, [session]);
   const [mine, setMine] = useState<string | null>(null), [agreed, setAgreed] = useState(false);
@@ -75,6 +76,8 @@ export default function App() {
   if (hasSupabase && session === null) return <Login />;
   if (!ready || session === undefined || (uid && mine !== uid)) return <div className="boot paper"><Seal size={72} /></div>;
   if (session && !session.user.user_metadata?.terms && !agreed) return <Terms onAgree={() => setAgreed(true)} />;
+  if (uid && !me && !famNow() && !failed) return <div className="boot paper"><Seal size={72} /></div>; // 팀이 있는지 아직 모름: 빈 지도를 스치지 않게
+  if (me && !me.family_id && me.open_start) return <Start email={session?.user.email} />;
   return <><Main /><InstallPrompt /></>;
 }
 

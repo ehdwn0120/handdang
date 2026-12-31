@@ -44,7 +44,7 @@ export async function preparePhoto(file: File): Promise<Prepared> {
     .parse(file, { pick: ["DateTimeOriginal", "CreateDate", "latitude", "longitude", "GPSLatitude", "GPSLongitude"], gps: true })
     .catch(() => null);
   const bmp = await openPhoto(file);
-  const full = await resize(bmp, FULL, 0.82);
+  const full = await resize(bmp, FULL, 0.75);
   const thumb = await resize(bmp, THUMB, 0.72);
   const width = Math.round(bmp.width * Math.min(1, FULL / Math.max(bmp.width, bmp.height)));
   const height = Math.round(bmp.height * Math.min(1, FULL / Math.max(bmp.width, bmp.height)));

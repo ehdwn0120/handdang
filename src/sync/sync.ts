@@ -107,7 +107,7 @@ export async function syncNow(): Promise<void> {
 }
 
 // ───────── 내 가족 ─────────
-export type MyInfo = { family_id: string | null; role: "owner" | "member" | null; name: string; admin: boolean; open_signup: boolean; team?: string };
+export type MyInfo = { family_id: string | null; role: "owner" | "member" | null; name: string; admin: boolean; open_signup: boolean; open_start?: boolean; photo_max?: number | null; team?: string };
 export const useMe = create<{ me: MyInfo | null }>(() => ({ me: null }));
 const INVITE = "handdang-invite";
 export const pendingInvite = () => localStorage.getItem(INVITE);
@@ -224,6 +224,7 @@ async function joinMore(code: string) {
 }
 
 let checkedAt = 0;
+export const NO_TEAM = "아직 들어간 팀이 없어요. 팀원에게 받은 초대 링크를 열어 주세요.";
 /** 가족이 없는 계정이면 아무것도 올리거나 받지 않음 (RLS가 막지만, 화면에 이유를 보여 주려고). 초대 코드가 있으면 여기서 들어감 */
 async function checkMember() {
   // 내보내졌는지 알 수 있게 10분마다 다시 물어봄
@@ -240,7 +241,7 @@ async function checkMember() {
   if (!me.family_id && code) {
     const { error } = await supabase!.rpc("accept_invite", { p_code: code });
     if (!error || !/fetch|network/i.test(error.message)) dropInvite(); // 인터넷이 끊긴 거면 초대 코드를 남겨 두고 다음에 다시
-    if (error) throw new Error(error.message);
+    if (error) { useMe.setState({ me }); throw new Error(error.message); }
     me = await rpc<MyInfo>("my_info");
   }
   // 가족에서 내보내졌거나 다른 가족으로 옮겼으면 이 폰에 남은 이전 가족 기록을 비움
@@ -250,7 +251,7 @@ async function checkMember() {
   setFam(me.family_id);
   checkedAt = Date.now();
   useMe.setState({ me });
-  if (!me.family_id) throw new Error("아직 들어간 팀이 없어요. 팀원에게 받은 초대 링크를 열어 주세요.");
+  if (!me.family_id) throw new Error(NO_TEAM);
   // 새 휴대폰: 서버에 정해 둔 내 이름을 그대로 씀
   if (me.name && (!usePrefs.getState().author || useTeams.getState().teams.length > 1)) usePrefs.getState().setAuthor(me.name);
 }
@@ -259,6 +260,23 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase!.rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;
+}
+
+/** 팀이 없는 사람: 내 팀을 하나 만들고 시작 */
+export async function startFamily() {
+  await rpc("start_family");
+  await joined();
+}
+/** 붙여 넣은 초대 링크로 들어가기 */
+export async function takeInvite(text: string) {
+  const code = text.match(/[0-9a-f]{32}/)?.[0];
+  if (!code) throw new Error("초대 링크가 아니에요. 받은 링크를 통째로 붙여 넣어 주세요");
+  localStorage.setItem(INVITE, code);
+  await joined();
+}
+async function joined() {
+  await syncNow();
+  if (!useMe.getState().me?.family_id) throw new Error(useSync.getState().error ?? "들어가지 못했어요. 인터넷을 확인하고 다시 해 주세요.");
 }
 
 /** 내 이름 저장. 이 휴대폰에서 쓰던 이름(예: '남편')으로 쓴 기록의 작성자도 바꿈 */

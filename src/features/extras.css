@@ -215,3 +215,9 @@ a.set-row { text-decoration: none; }
 .terms footer a { display: inline-block; padding: 12px 6px; color: inherit; }
 .terms footer .btn { width: 100%; min-height: 56px; }
 .terms footer .link-btn { color: var(--ink-2); }
+.start { bottom: 210px; }
+.start img { height: clamp(96px, 23dvh, 190px); }
+.start ~ .gate-foot .btn { font-family: var(--serif); font-weight: var(--serif-w); }
+.start ~ .gate-foot .btn:not(.btn-primary) { background: #fff; color: #2b4a62; } /* 이 화면은 어두운 모드에서도 밝은 하늘 */
+.start .hint, .start ~ .gate-foot .link-btn { color: #1d7561; }
+.start-out { min-height: 44px; font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }

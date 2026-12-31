@@ -51,6 +51,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   const [team, setTeam] = useState(""), [editTeam, setEditTeam] = useState(false);
   const { evt, installed } = useInstall();
   const mode = installMode(evt, installed);
+  const limit = me?.photo_max ?? FAMILY_LIMIT;
   const guide = usePop("install"), help = usePop("help");
 
   async function kick(n: { id: string; name: string }) {
@@ -218,8 +219,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             {usage && (
               <div className="set-row set-usage">
                 <span className="set-l">사진 용량</span>
-                <span className="set-v">{fmtBytes(usage.mine)} / {fmtBytes(FAMILY_LIMIT)}{usage.mine >= FAMILY_LIMIT * 0.9 && " · 거의 다 찼어요"}</span>
-                <div className={`set-bar${usage.mine >= FAMILY_LIMIT * 0.9 ? " full" : ""}`} aria-hidden><i style={{ width: `${Math.min(100, Math.max(1.5, (usage.mine / FAMILY_LIMIT) * 100))}%` }} /></div>
+                <span className="set-v">{fmtBytes(usage.mine)} / {fmtBytes(limit)}{usage.mine >= limit * 0.9 && " · 거의 다 찼어요"}</span>
+                <div className={`set-bar${usage.mine >= limit * 0.9 ? " full" : ""}`} aria-hidden><i style={{ width: `${Math.min(100, Math.max(1.5, (usage.mine / limit) * 100))}%` }} /></div>
               </div>
             )}
             <hr />
@@ -307,7 +308,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 const NAV = { naver: "네이버 지도", kakao: "카카오내비" }, THEME = { system: "자동", light: "밝게", dark: "어둡게" };
 const COLOR = { mint: "민트", pink: "벚꽃", lavender: "라벤더", forest: "숲", cocoa: "코코아" };
 
-const FAMILY_LIMIT = 1024 * 1024 * 1024; // 가족마다 사진 1GB (넘으면 안내만). 전체는 R2 무료 10GB
+const FAMILY_LIMIT = 1024 * 1024 * 1024; // 서버가 팀 한도를 알려 주지 않을 때
 
 async function share(url: string) {
   const text = "한땅한땅에 초대해요. 링크를 열고 이메일로 로그인해 주세요.";
