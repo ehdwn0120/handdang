@@ -19,7 +19,7 @@ export function MapCard({ region, visits, trips }: { region: string | null; visi
   const subs = useMemo(() => (code && !ours ? childrenOf(code) : []), [code, ours]);
   const n = code ? visits.get(code)?.visits ?? 0 : abroadOf(visits).length;
   const got = useMemo(() => (ours ? firstVisits(trips).size : subs.filter((r) => visits.has(r.code)).length), [ours, subs, trips, visits]);
-  const all = ours ? totalSgg() : subs.length, bar = land || (got > 0 && all > 1);
+  const all = ours ? totalSgg() : subs.length, bar = ours || (far && !(n && !got)) || (got > 0 && all > 1); // 나라 이름만 적은 기록뿐이면 몇 번 갔는지
   const title = useMemo(() => {
     if (!land) return;
     const q = quests(trips), t = titles(q.best, q.done);
