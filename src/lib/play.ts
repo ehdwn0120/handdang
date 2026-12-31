@@ -1,7 +1,7 @@
 // 놀이 규칙: 땅 잇기와 퀘스트. 전부 여행 기록에서 계산하므로 따로 저장하지 않고, 가족이 같은 것을 봄
 import { useEffect, useState } from "react";
 import { OLD_TAG, type TripFull } from "../data/repo";
-import { getRegion, shortSido } from "../geo/regions";
+import { getRegion, isPref, shortSido } from "../geo/regions";
 import { ZONES } from "../geo/japan";
 import { adjOf, loadAdj } from "./cart";
 import { distM } from "./here";
@@ -229,7 +229,7 @@ function more(real: TripFull[], steps: Steps) {
 }
 
 /** 다녀온 일본 현 */
-export const prefsOf = (trips: TripFull[]) => new Set(trips.filter((t) => t.status === "confirmed").flatMap((t) => t.places.flatMap((p) => p.regionPath.filter((c) => c.startsWith("JP-")))));
+export const prefsOf = (trips: TripFull[]) => new Set(trips.filter((t) => t.status === "confirmed").flatMap((t) => t.places.flatMap((p) => p.regionPath.filter(isPref))));
 /** 일본. 한 번도 안 간 팀에는 나오지 않음 */
 function japan(real: TripFull[], steps: Steps) {
   const got = prefsOf(real), jp = real.flatMap((t) => t.places).filter((p) => p.regionPath[0] === "JP");

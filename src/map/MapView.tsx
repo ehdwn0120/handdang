@@ -5,12 +5,12 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // 워커를 한 파일로 번들해서 명시적으로 지정 (Vite 사전 번들링/빌드에서도 깨지지 않게)
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
-import { childLayerUrl, cityOf, getRegion, guName, isWhole, loadGeo, mapPath, partsOf, townSpots, WORLD_URL, shortSido, type Spot } from "../geo/regions";
+import { childLayerUrl, cityOf, getRegion, guName, isPref, isWhole, loadGeo, mapPath, partsOf, townSpots, WORLD_URL, shortSido, type Spot } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
-import { callPref, shortPref, ZONES } from "../geo/japan";
+import { callPref, known, shortPref, ZONES } from "../geo/japan";
 import { clayAt, loadClay, tint, type Clay } from "./clay";
 import "./map.css";
 
@@ -40,7 +40,7 @@ const OFM = "https://tiles.openfreemap.org/planet";
 /* ---------- 국기 ---------- */
 let flagColors: Record<string, string> | null = null;
 /** 멀리 떨어진 섬까지 담으면 본토가 너무 작아지는 나라: 처음 보여 줄 범위 */
-const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6], JP: [127.2, 26.1, 145.9, 45.6], "JP:규슈": [128.6, 31, 132.1, 34.7] };
+const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6], JP: [127.2, 26.1, 145.9, 45.6], "JP:규슈": [128.6, 31, 132.1, 34.7], "JP-13": [139.56, 35.52, 139.93, 35.82] };
 /** 나라를 화면에 맞출 때의 범위. 날짜변경선에 걸친 나라(미국·러시아 등)는 가운데만 */
 const boxOf = (r: { code: string; bbox: [number, number, number, number]; center: [number, number] }): [number, number, number, number] => {
   const [w, s, e, n] = MAIN[r.code] ?? r.bbox;
@@ -96,7 +96,7 @@ async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection 
   const r = getRegion(region);
   const path = r ? mapPath(r.code) : [], zone = path.find((c) => c.startsWith("JP:"));
   if (!r || !(zone || /^KR-/.test(r.code))) return null;
-  const own = new Set(zone ? partsOf(zone) : path), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
+  const own = new Set(!zone ? path : path.length < 3 ? partsOf(zone) : [path[2]]), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
   const over = (b: number[]) => b[0] < e + x && b[2] > w - x && b[1] < n + y && b[3] > s - y;
   const sido = zone ? [] : (await loadGeo(childLayerUrl("KR")!)).features.map((f) => f.properties!.code as string).filter((c) => over(getRegion(c)!.bbox) && !(path.length === 2 && own.has(c)));
   const all = zone ? (await loadGeo(childLayerUrl("JP")!)).features : (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
@@ -315,7 +315,7 @@ export default function MapView(p: Props) {
       const m = map.current!;
       const want = layersFor(p.region);
       const deep = want[want.length - 1].key;
-      const [towns, around, datas, art] = await Promise.all([p.region?.startsWith("JP-") ? townSpots(p.region).catch(() => []) : [], nearOf(p.region), Promise.all(want.map(async (l) => {
+      const [towns, around, datas, art] = await Promise.all([isPref(p.region) ? townSpots(p.region!).catch(() => []) : [], nearOf(p.region), Promise.all(want.map(async (l) => {
         const g = await loadGeo(l.url);
         return isWhole(l.key) ? { ...g, features: g.features.filter((f) => partsOf(l.key).includes(f.properties!.code)) } : g;
       })), loadClay(deep)]);
@@ -370,6 +370,8 @@ export default function MapView(p: Props) {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
       }]));
       paint();
+      const own = deep.startsWith("JP-") ? new Set([callPref(deep), ...inner.current.map((f) => (f.properties!.name as string).replace(/[시정촌]$/, ""))]) : null;
+      if (own) towns.splice(0, towns.length, ...towns.filter((t) => !own.has(t.name))); // 땅에 이미 이름이 있는 도시는 점을 안 찍음
       dots.current = p.spot && p.spot.name !== "독도" && !towns.some((t) => t.name === p.spot!.name) ? [p.spot, ...towns] : towns;
       placeLabels(want, datas);
       fly();
@@ -525,11 +527,11 @@ export default function MapView(p: Props) {
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
       // 군까지만 기록했으면 안쪽 동네는 아주 연하게
-      const land = css(!isDeep ? "--map-far" : ((isWhole(l.key) && l.key.startsWith("KR")) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) ? "--v0" : "--map-land");
+      const land = css(!isDeep ? "--map-far" : ((isWhole(l.key) && !l.key.startsWith("JP")) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) || (l.key.startsWith("JP-") && visits.has(l.key) && ![...visits.keys()].some((c) => c !== l.key && (cityOf(c) === l.key || (isPref(l.key) && c.startsWith(l.key))))) ? "--v0" : "--map-land");
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
       const flagOp: (string | number)[] = [];
-      const parts = (c: string) => (isWhole(l.key) ? [c] : isWhole(c) ? partsOf(c) : cityOf(c) === c ? [c] : []); // 시를 다녀왔으면 구를 모두
+      const parts = (c: string) => (isWhole(l.key) ? [c] : isWhole(c) ? [c, ...partsOf(c)] : cityOf(c) === c ? [c] : []); // 시를 다녀왔으면 구를 모두
       for (const [code, v] of [...visits].flatMap(([c, v]) => parts(c).map((x) => [x, v] as const))) {
         const s = shadeStep(v.visits);
         if (!s || (art && code === l.hide) || (isDeep && picked.includes(code))) continue;
@@ -550,11 +552,11 @@ export default function MapView(p: Props) {
       if (isDeep) for (const c of new Set([...picked, ...planned])) if (!colorPairs.includes(c)) { colorPairs.push(c, shade(c)); opPairs.push(c, 1); }
       const color = colorPairs.length ? (["match", ["get", "code"], ...colorPairs, land] as unknown as ExpressionSpecification) : land;
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
-      const hideFilter: ExpressionSpecification | null = l.hide ? ["!", ["in", ["get", "code"], lit(partsOf(l.hide))]] : null;
+      const hideFilter: ExpressionSpecification | null = l.hide ? ["!", ["in", ["get", "code"], lit([l.hide, ...partsOf(l.hide)])]] : null;
       for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
       if (art && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 입체 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
       const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
-      const ring = l.key.startsWith("KR-"); // 우리나라 안에서는 지금 보는 곳에 테두리를 둘러 둘레와 구분
+      const ring = /^(KR|JP)-/.test(l.key); // 우리나라 안에서는 지금 보는 곳에 테두리를 둘러 둘레와 구분
       m.setPaintProperty(`shade-${l.key}`, "line-color", css(ring ? "--map-edge" : "--map-shade"));
       if (ring) { m.setPaintProperty(`shade-${l.key}`, "line-width", 11); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, 1.5]); }
       m.setPaintProperty(`rim-${l.key}`, "line-color", l.key === "JP" ? ["match", ["get", "code"], "JP-47", shade("JP-47") || lineC, lineC] : lineC); // 오키나와는 작아서 테두리까지 칠해야 보임
@@ -601,22 +603,22 @@ export default function MapView(p: Props) {
     }
     labelData.current = [...spots].filter(([code]) => code !== want[want.length - 1].hide).map(([code, at]) => ({
       code, name: isWhole(code) ? getRegion(code)!.name : cityOf(code) !== code ? guName(code) : name.get(code)!,
-      sub: code.startsWith("JP-") && shortPref(getRegion(code)!.name) !== guName(code) ? shortPref(getRegion(code)!.name) : undefined,
+      sub: isPref(code) && shortPref(getRegion(code)!.name) !== guName(code) ? shortPref(getRegion(code)!.name) : undefined,
       at: [0, 1].map((i) => at.reduce((s, a) => s + a[i], 0) / at.length) as [number, number], // 구로 나뉜 시는 구들의 가운데
     }));
     if (want[want.length - 1].key === "JP") labelData.current = ZONES.map((z) => ({ code: z.code, name: z.city, at: z.at, sub: z.name === z.city ? undefined : z.name }));
-    if (dots.current.length) labelData.current = [...dots.current.map((s) => ({ code: `spot:${s.name}`, ...s, spot: true })), ...labelData.current.filter((d) => !(d.code.startsWith("JP-") && d.code === props.current.region))]; // 도시 점이 있으면 가운데 현 이름은 뺌
+    if (dots.current.length) labelData.current = [...dots.current.map((s) => ({ code: `spot:${s.name}`, ...s, spot: true })), ...labelData.current.filter((d) => !(isPref(d.code) && d.code === props.current.region))]; // 도시 점이 있으면 가운데 현 이름은 뺌
     refreshLabels();
   }
   function refreshLabels() {
     const m = map.current!;
     labels.current.forEach((mk) => mk.remove());
     const isWorld = active.current.length === 1;
-    const vis = props.current.visits;
+    const vis = props.current.visits, crowd = isPref(props.current.region) ? props.current.region : null; // 시·구·정·촌이 많은 일본 현: 알려진 곳, 시, 정·촌 순
     const list = (isWorld ? labelData.current.filter((d) => d.spot || d.code === "KR" || vis.has(d.code)) : labelData.current)
       .map((d) => {
         const b = getRegion(d.code)?.bbox;
-        return { ...d, prio: d.spot ? 1e12 : (vis.get(d.code)?.visits ?? 0) * 1e6 + (b ? (b[2] - b[0]) * (b[3] - b[1]) : 0) };
+        return { ...d, minor: !!crowd && !d.spot && !vis.has(d.code) && /[정촌]$/.test(d.name) && !known(crowd, d.name), prio: d.spot ? 1e12 : (crowd && known(crowd, d.name) ? 1e10 : 0) + (crowd && /[시구]$/.test(d.name) ? 1e3 : 0) + (vis.get(d.code)?.visits ?? 0) * 1e6 + (b ? (b[2] - b[0]) * (b[3] - b[1]) : 0) };
       })
       .sort((a, b) => b.prio - a.prio);
     const sel = new Set(props.current.pick ? props.current.selected : []);
@@ -634,6 +636,7 @@ export default function MapView(p: Props) {
         if (d.sub) div.append(Object.assign(document.createElement("small"), { textContent: d.sub }));
       }
       if (d.spot) div.classList.add("map-spot");
+      if (d.minor && list.length > 30) div.classList.add("minor");
       return new maplibregl.Marker({ element: div, anchor: d.spot ? "top" : "center" }).setLngLat(d.at).addTo(m);
     });
     placeCat();
@@ -689,7 +692,7 @@ export default function MapView(p: Props) {
       if (q === all.length) { if (!more) break; more = false; all = [...all, ...cities()]; if (q === all.length) break; }
       const { ids, list, city } = all[q], c = ids[0];
       if (list.length < 14) continue;
-      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : r.code.startsWith("JP-") ? callPref(r.code) : r.name;
+      const r = getRegion(city || codes[c - 1])!, up = getRegion(r.parent), text = city ? shortSido(r.name).replace("전남·", "") : /구$/.test(r.name) && up && !props.current.region?.startsWith(up.code) ? `${shortSido(up.name)} ${r.name}` : isPref(r.code) ? callPref(r.code) : r.name;
       const cx = list.reduce((s, p) => s + (p % W), 0) / list.length, cy = list.reduce((s, p) => s + Math.floor(p / W), 0) / list.length;
       let best: { s: number; i: number; j: number; w: number; h: number; big: boolean } | null = null;
       for (const big of [true, false]) {
@@ -789,7 +792,7 @@ export default function MapView(p: Props) {
       const el = mk.getElement();
       const off = mk.getOffset();
       const r0 = el.getBoundingClientRect();
-      if (r0.width === 0) { el.classList.add("is-hidden"); continue; }
+      if (r0.width === 0 || (el.classList.contains("minor") && map.current!.getZoom() < fit.current + .9)) { el.classList.add("is-hidden"); continue; } // 작은 마을은 늘리면
       const tries = onHouse(r0, off) ? besideHouse(r0, off) // 집 표시와 겹치는 이름만 비켜 줌
         : inside(r0, off);
       let ok: [number, number] | null = null;

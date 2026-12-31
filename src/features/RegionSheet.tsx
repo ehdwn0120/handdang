@@ -1,6 +1,6 @@
 import type { TripFull, Visit } from "../data/repo";
 import { byFame, callPref, cityIn, shortPref, ZONES } from "../geo/japan";
-import { childLayerUrl, getRegion, levelLabel, mapPath, partsOf, regionCaption } from "../geo/regions";
+import { childLayerUrl, getRegion, isPref, levelLabel, mapPath, partsOf, regionCaption } from "../geo/regions";
 import { fmtDate } from "../lib/store";
 import { go } from "../lib/router";
 import Sheet, { type Snap } from "../ui/Sheet";
@@ -25,9 +25,9 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
   const r = getRegion(code);
   if (!r) return null;
   const list = seen.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
-  const jp = code.startsWith("JP-"), title = jp ? callPref(code) : r.name; // 일본 현은 널리 알려진 도시 이름으로
+  const jp = isPref(code), title = jp ? callPref(code) : r.name; // 일본 현은 널리 알려진 도시 이름으로
   const cap = jp ? `일본 · ${r.name}` : `${regionCaption(code)} · ${levelLabel(code)}`.replace(/^ · /, "");
-  const cq = /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
+  const cq = jp || /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
   const zone = code.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null, been = zone ? prefsOf(trips) : null;
   const todo = zone ? byFame(zone.prefs.filter((c) => !been!.has(c))) : [], got = zone ? zone.prefs.filter((c) => been!.has(c)).length : 0;
   return (
@@ -52,8 +52,8 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
       }
     >
       {cq && (
-        <button className="rs-conq dock-stats-btn" onClick={() => go({ tab: "land", pop: "land-area" })}>
-          <span>시군구 {cq.total}곳 중 <b>{cq.got}곳</b></span>
+        <button className="rs-conq dock-stats-btn" onClick={() => go(jp ? { tab: "land" } : { tab: "land", pop: "land-area" })}>
+          <span>{jp ? "시·구·정·촌" : "시군구"} {cq.total}곳 중 <b>{cq.got}곳</b></span>
           <span style={{ width: 90 }}><Bar got={cq.got} total={cq.total} /></span>
         </button>
       )}

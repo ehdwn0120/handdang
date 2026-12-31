@@ -1,7 +1,7 @@
 // 지역 모양 그림: 정복 화면, 사진 없는 기록의 썸네일
 import { useEffect, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { loadGeo, partsOf, placePath, shapeUrl } from "../geo/regions";
+import { isPref, loadGeo, partsOf, placePath, shapeUrl } from "../geo/regions";
 
 const SGG = /^KR-\d{5}$/;
 
@@ -13,7 +13,7 @@ export function useShape(code: string | null | undefined): string | null {
     setShape(null);
     const url = code && shapeUrl(code);
     if (url) void loadGeo(url).then((g) => {
-      const own = partsOf(code), fs = g.features.filter((x) => own.includes(x.properties?.code)); // 구로 나뉜 시는 구들을 함께
+      const own = [code, ...partsOf(code)], fs = g.features.filter((x) => own.includes(x.properties?.code)); // 구로 나뉜 시는 구들을 함께
       if (fs.length && !off) setShape(outline(fs.length > 1 ? { type: "GeometryCollection", geometries: fs.map((f) => f.geometry) } : fs[0].geometry));
     }).catch(() => {});
     return () => { off = true; };
@@ -24,7 +24,7 @@ export function useShape(code: string | null | undefined): string | null {
 /** 사진 없는 기록: 다녀온 지역 모양에 깃발. 계획은 연한 살구색 */
 export function LandThumb({ trip }: { trip: TripFull }) {
   const at = trip.places[0]?.regionCode;
-  const shape = useShape(at && (placePath(at).find((x) => SGG.test(x)) ?? at));
+  const shape = useShape(at && (placePath(at).find((x) => SGG.test(x) || isPref(x)) ?? at));
   return (
     <div className={`land-thumb${trip.status === "draft" ? " plan" : ""}`} aria-hidden="true">
       {shape && (

@@ -1,7 +1,7 @@
 // 일본 어디 갈까?: 도시·지방 고르기 → 명소 추천과 코스 → 담은 곳으로 계획. 경로는 RoutePage에서
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
-import { getRegion } from "../geo/regions";
+import { getRegion, prefOf } from "../geo/regions";
 import { byFame, callPref, shortPref, TOP_JP, townsIn, ZONES, zoneOf } from "../geo/japan";
 import { byDist, findPick, keyOf, closest, tripAround, useCart } from "../lib/cart";
 import { kindOfFood, walkCourses } from "../lib/course";
@@ -26,7 +26,7 @@ const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { ln
 
 export default function RecJapan({ code, trips }: { code: string; trips: TripFull[] }) {
   if (useRoute().pop === "spin") return <Roulette trips={trips} />;
-  return code.startsWith("JP-") ? <Pref key={code} code={code} trips={trips} /> : <PickPref code={code} />;
+  return code.startsWith("JP-") ? <Pref key={prefOf(code)} code={prefOf(code)} trips={trips} /> : <PickPref code={code} />;
 }
 
 /** 일본 전체면 도시와 지방, 지방이면 그 안의 현 */

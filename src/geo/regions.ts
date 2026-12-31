@@ -1,5 +1,6 @@
 // 지역 코드 체계
 //  국가: ISO alpha-2 (KR, JP)   |  한국: KR-11(시도) / KR-11590(시군구) / KR-1159051000(행정동)
+//  일본: JP-27(현) / JP-27209(시·구·정·촌, scripts/build-jpcity.mjs). 구로 나뉜 시는 "JP-27:오사카시"
 import type { FeatureCollection } from "geojson";
 import { callPref, townsIn, ZONES } from "./japan";
 
@@ -31,7 +32,7 @@ const whole: Record<string, Raw & { gus: string[] }> = {};
 const cityOfGu: Record<string, string> = {};
 function joinGus() {
   for (const [code, r] of Object.entries(index!)) {
-    const n = /^KR-\d{5}$/.test(code) && r.n.match(/^(.+시).+구$/)?.[1];
+    const n = /^(KR|JP)-\d{5}$/.test(code) && r.n.match(code.startsWith("JP") ? /^(\S+시) / : /^(.+시).+구$/)?.[1];
     if (!n) continue;
     const key = `${r.p}:${n}`, w = (whole[key] ??= { n, p: r.p, l: 2, b: [...r.b], c: [0, 0], gus: [] });
     w.gus.push(code);
@@ -48,6 +49,10 @@ function joinGus() {
     for (const p of prefs) cityOfGu[p] = code;
   }
 }
+/** 일본 현인지. 현 안의 시·구는 아님 */
+export const isPref = (code: string | null | undefined) => !!code && /^JP-\d{2}$/.test(code);
+/** 일본 지역이 든 현: 오사카시 기타구 → 오사카부. 지방(JP:간사이)이나 일본 전체는 그대로 */
+export const prefOf = (code: string) => (code.startsWith("JP-") ? code.slice(0, 5) : code);
 /** 구면 그 구가 든 시, 아니면 그대로 */
 export const cityOf = (code: string) => cityOfGu[code] ?? code;
 /** 구로 나뉜 시면 구들, 아니면 자기 하나 */
@@ -85,7 +90,7 @@ export const mapPath = (code: string) => pathOf(code).flatMap((c) => (cityOfGu[c
 const SIDO = "11 41 28 51 36 30 43 44 27 47 26 31 48 52 12 50".split(" ");
 export const sidos = () => childrenOf("KR").sort((a, b) => SIDO.indexOf(a.code.slice(3)) - SIDO.indexOf(b.code.slice(3)));
 
-export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return code.startsWith("JP-") ? callPref(code) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length).trim() : n; };
+export const guName = (code: string) => { const n = getRegion(code)?.name ?? code; return isPref(code) ? callPref(code) : cityOfGu[code] ? n.slice(whole[cityOfGu[code]].n.length).trim() : n; };
 
 // 제주만 시군구(제주시·서귀포시) 대신 여행 구역 4개로 들어감: 제주 → 동쪽 → 성산읍 (scripts/build-jeju.mjs)
 const JEJU_ZONES: Record<string, string> = { "KR-50N": "공항·동문시장", "KR-50E": "성산·우도", "KR-50S": "서귀포·중문", "KR-50W": "애월·협재" };
@@ -105,6 +110,8 @@ export function childLayerUrl(code: string): string | null {
   if (JEJU_SGG.test(code)) return null; // 지도에서는 구역으로 들어감
   if (JEJU_ZONES[code]) return `${base}geo/kr/emd/${code}.json`;
   if (/^KR-\d{2}$/.test(code)) return `${base}geo/kr/sgg/${code}.json`;
+  if (isPref(code)) return `${base}geo/jp/m1/${code.slice(3)}.json`;
+  if (whole[code] && code.startsWith("JP-")) return `${base}geo/jp/m1/${code.slice(3, 5)}-gu.json`;
   if (whole[code]) return childLayerUrl(whole[code].p!); // 시·도 파일에서 그 시의 구만 골라 씀
   if (/^KR-\d{5}$/.test(code)) return `${base}geo/kr/emd/${code}.json`;
   if (index?.[code]?.a) return `${base}geo/world/a1/${code}.json`; // 해외: 나라 → 1차 행정구역(일본 현 등)
@@ -114,6 +121,7 @@ export function childLayerUrl(code: string): string | null {
 /** 이 지역의 모양이 들어 있는 파일 */
 export function shapeUrl(code: string): string | null {
   if (JEJU_SGG.test(code)) return `${base}geo/kr/sgg/KR-50.json`;
+  if (/^JP-\d{5}$/.test(code) && cityOfGu[code]) return childLayerUrl(cityOfGu[code]);
   const p = getRegion(code)?.parent;
   return p ? childLayerUrl(p) : WORLD_URL;
 }
@@ -127,7 +135,7 @@ export function loadGeo(url: string): Promise<FeatureCollection> {
 }
 
 export function levelLabel(code: string): string {
-  if (code.startsWith("JP")) return whole[code] ? "지방" : code === "JP" ? "나라" : "현";
+  if (code.startsWith("JP")) return code === "JP" ? "나라" : code.startsWith("JP:") ? "지방" : isPref(code) ? "현" : "시·구·정·촌";
   if (!code.startsWith("KR")) return code.includes("-") ? "광역 지역" : "나라";
   if (code === "KR") return "나라";
   if (JEJU_ZONES[code]) return JEJU_ZONES[code];
@@ -147,7 +155,7 @@ export function searchRegions(q: string, limit = 12): Region[] {
     const i = name.indexOf(s);
     if (i < 0) continue;
     const reg = getRegion(code)!;
-    hits.push({ r: reg, score: (i === 0 ? 0 : 10) + (name.length - s.length) + (r.l === 0 ? -2 : 0) });
+    hits.push({ r: reg, score: (i === 0 ? 0 : 10) + (name.length - s.length) + (r.l === 0 ? -2 : 0) + (r.l === 2 && code.startsWith("JP") ? 5 : 0) }); // 이름이 비슷하면 우리나라부터
   }
   return hits.sort((a, b) => a.score - b.score).slice(0, limit).map((h) => h.r);
 }

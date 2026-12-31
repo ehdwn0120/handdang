@@ -1,7 +1,7 @@
 // 일본 식당·명소를 한글로 찾기: 일본어 이름의 소리와 한글을 소리 뼈대로 견줌. 현별 파일은 쓸 때 한 번만 받음 (scripts/build-jpfood.py)
 //  자료: Overture Maps · Foursquare (CDLA-Permissive-2.0, Apache-2.0)
 import { cityIn, shortPref, zoneOf, ZONES } from "../geo/japan";
-import { getRegion, searchCities } from "../geo/regions";
+import { getRegion, prefOf, searchCities } from "../geo/regions";
 import { distM, type Here } from "./here";
 import type { PoiHit } from "./poi";
 
@@ -72,7 +72,7 @@ function prefFrom(words: string[], code: string | null): { pref: string | null; 
     if (c && near) return { pref: near.p, named: true, rest: words.filter((x) => x !== w), at: c };
   }
   const zone = code?.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null;
-  return { pref: zone ? zone.prefs.find((p) => cityIn(p) === zone.city)! : code?.startsWith("JP-") ? code : null, named: false, rest: words };
+  return { pref: zone ? zone.prefs.find((p) => cityIn(p) === zone.city)! : code?.startsWith("JP-") ? prefOf(code) : null, named: false, rest: words };
 }
 
 export type JapanFind = { hits: PoiHit[]; pref: string | null };

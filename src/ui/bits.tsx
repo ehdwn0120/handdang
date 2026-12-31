@@ -1,7 +1,7 @@
 import type { Kind } from "../lib/cart";
 import type { ReactNode, SVGProps } from "react";
 import { shortPref } from "../geo/japan";
-import { getRegion, guName, mapPath } from "../geo/regions";
+import { getRegion, guName, isPref, mapPath } from "../geo/regions";
 import { back } from "../lib/router";
 
 /** 냥이와 나비가 있는 앱 아이콘 */
@@ -22,7 +22,7 @@ export function PageBar({ title, right }: { title?: ReactNode; right?: ReactNode
 
 /** 고르는 단추의 지역 이름. 일본 현은 도시를 앞세움: 나고야 아이치 */
 export function PlaceName({ code }: { code: string }) {
-  const pref = code.startsWith("JP-") ? shortPref(getRegion(code)!.name) : "", name = guName(code);
+  const pref = isPref(code) ? shortPref(getRegion(code)!.name) : "", name = guName(code);
   return <>{name}{pref && pref !== name && <small>{pref}</small>}</>;
 }
 

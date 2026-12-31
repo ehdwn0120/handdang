@@ -1,18 +1,47 @@
 import type { Collection } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
+import { create } from "zustand";
 import { db, uid, type Mark, type Media, type Place, type Poi, type Trip } from "./db";
-import { cityOf, placePath, getRegion, childLayerUrl } from "../geo/regions";
-import { locate } from "../geo/locate";
+import { cityOf, isPref, placePath, prefOf, getRegion, childLayerUrl } from "../geo/regions";
+import { cityIn, locate } from "../geo/locate";
 import { scoped } from "./scope";
 
 export type TripFull = Trip & { places: Place[]; media: Media[]; marks: Mark[] };
 
+/** 일본 가게가 어느 시·구인지. 기록에는 현까지만 적고(예전 앱에서도 그대로 보이게) 좌표로 찾아 이 폰에 적어 둠 */
+const CITY = "handdang-jpcity:1", spotKey = (p: { lat: number | null; lng: number | null }) => `${p.lng},${p.lat}`;
+const useCities = create<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem(CITY) ?? "{}"); } catch { return {}; } });
+function keepCities(got: Record<string, string>) {
+  if (!Object.keys(got).length) return;
+  useCities.setState(got);
+  try { localStorage.setItem(CITY, JSON.stringify(useCities.getState())); } catch { /* 저장이 안 되면 켜 둔 동안만 */ }
+}
+const asking = new Set<string>();
+/** 아직 모르는 곳은 뒤에서 찾아 둠. 못 받으면 다음에 다시 */
+async function findCities(places: Place[]) {
+  const got: Record<string, string> = {};
+  for (const p of places) {
+    const k = spotKey(p);
+    if (asking.has(k)) continue;
+    asking.add(k);
+    try { got[k] = await cityIn(p.regionCode, p.lng!, p.lat!); } catch { asking.delete(k); }
+  }
+  keepCities(got);
+}
+
 /** 삭제되지 않은 모든 여행 + 장소 + 미디어 (두 사람 기록 규모에선 통째로 읽어도 충분히 빠름) */
 export function useAllTrips(): TripFull[] | undefined {
+  const cities = useCities();
   return useLiveQuery(async () => {
     const [trips, places, media, marks] = await Promise.all([db.trips.toArray(), db.places.toArray(), db.media.toArray(), db.marks.where("kind").anyOf("paw", "say").toArray()]);
     // 제주 구역이 생기기 전에 쓴 기록도 구역에 들어가게, 저장된 경로 대신 지금 경로로 읽음
     for (const p of places) if (/^KR-50\d{8}$/.test(p.regionCode)) p.regionPath = placePath(p.regionCode);
+    const far: Place[] = [];
+    for (const p of places) if (!p.deletedAt && p.lat != null && p.lng != null && isPref(p.regionCode)) {
+      const c = cities[spotKey(p)];
+      if (c) { p.regionCode = c; p.regionPath = placePath(c); } else far.push(p);
+    }
+    if (far.length) void findCities(far);
     const pBy = group(places.filter((p) => !p.deletedAt), (p) => p.tripId);
     const mBy = group(media.filter((m) => !m.deletedAt && m.tripId), (m) => m.tripId!);
     const kBy = group(marks.filter((k) => !k.deletedAt), (k) => k.target);
@@ -20,7 +49,7 @@ export function useAllTrips(): TripFull[] | undefined {
       .filter((t) => !t.deletedAt)
       .map((t) => ({ ...t, places: (pBy[t.id] ?? []).sort((a, b) => +!a.poi - +!b.poi || a.updatedAt - b.updatedAt), media: (mBy[t.id] ?? []).sort((a, b) => a.sort - b.sort), marks: kBy[t.id] ?? [] }))
       .sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? "") || b.createdAt - a.createdAt);
-  });
+  }, [cities]);
 }
 
 function group<T>(xs: T[], key: (x: T) => string): Record<string, T[]> {
@@ -117,7 +146,8 @@ export async function saveTrip(input: TripInput): Promise<string> {
     const oldPlaces = (await db.places.where("tripId").equals(id).toArray()).filter((p) => !p.deletedAt);
     const keyOf = (p: { regionCode: string; poi?: Poi | null }) => (p.poi ? `${p.poi.source}:${p.poi.id}` : `r:${p.regionCode}`);
     const want = new Map<string, Omit<Place, "id" | "tripId" | "updatedAt" | "deletedAt">>();
-    for (const d of input.pois)
+    keepCities(Object.fromEntries(input.pois.filter((d) => /^JP-\d{5}$/.test(d.regionCode) && d.lat != null).map((d) => [spotKey(d), d.regionCode])));
+    for (const d of input.pois.map((d) => (d.lat == null ? d : { ...d, regionCode: prefOf(d.regionCode) })))
       want.set(keyOf(d), { regionCode: d.regionCode, regionPath: placePath(d.regionCode), name: d.name, lat: d.lat, lng: d.lng, visitedOn: null, memo: "", poi: d.poi });
     for (const code of input.regionCodes)
       want.set(`r:${code}`, { regionCode: code, regionPath: placePath(code), name: getRegion(code)?.name ?? code, lat: null, lng: null, visitedOn: null, memo: "", poi: null });

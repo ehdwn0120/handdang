@@ -4,7 +4,7 @@ import { create } from "zustand";
 import type { Visit } from "../data/repo";
 import { callPref, shortPref, TOP_JP, townsIn, ZONES } from "../geo/japan";
 import { locate } from "../geo/locate";
-import { cityOf, getRegion, levelLabel, loadCities, regionCaption, searchCities, searchRegions, shortSido, sidos, townSpots, type Spot } from "../geo/regions";
+import { cityOf, getRegion, isPref, levelLabel, loadCities, regionCaption, searchCities, searchRegions, shortSido, sidos, townSpots, type Spot } from "../geo/regions";
 import { back, go } from "../lib/router";
 import { Back, Pin, X } from "../ui/bits";
 
@@ -15,6 +15,8 @@ type Hit = { key: string; name: string; sub: string; code: string; spot?: string
 const flat = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 /** 제주는 시 대신 여행 구역으로 들어감 */
 const JEJU: Record<string, string> = { "KR-50110": "KR-50", "KR-50130": "KR-50S" };
+
+const bare = (n: string) => flat(n).replace(/(특별자치시|특별자치도|특별시|광역시|[시군구읍면동도현정촌])$/, "");
 
 export function findRegions(q: string): Hit[] {
   const s = flat(q), out: Hit[] = [];
@@ -32,7 +34,7 @@ export function findRegions(q: string): Hit[] {
     }
   }
   for (const { code } of searchRegions(q, 40)) {
-    if (code.startsWith("JP-")) continue;
+    if (isPref(code) || (code.startsWith("JP-") && out.some((h) => h.spot && bare(getRegion(code)!.name) === flat(h.spot)))) continue; // 위에 이미 나온 도시
     const up = cityOf(code);
     if (up !== code && has(getRegion(up)!.name)) korea(up); // 수원 → 수원시와 그 안의 구
     korea(code);
@@ -42,7 +44,6 @@ export function findRegions(q: string): Hit[] {
     out.push({ key: c.country + c.en + c.lat, code: c.country, name: c.name, sub: `${getRegion(c.country)!.name} · ${c.en}`, at: [c.lng, c.lat], part: true });
   }
   // 이름이 꼭 맞는 곳, 그 이름으로 시작하는 곳, 나머지 순. 같으면 큰 지역부터
-  const bare = (n: string) => flat(n).replace(/(특별자치시|특별자치도|특별시|광역시|[시군구읍면동도현])$/, "");
   const score = (h: Hit) => (flat(h.name) === s || bare(h.name) === s ? 0 : flat(h.name).startsWith(s) ? 10 : 20) + (h.at ? 2 : getRegion(h.code)?.level ?? 0);
   return out.filter((h, i) => out.findIndex((x) => x.key === h.key) === i).sort((a, b) => score(a) - score(b)).slice(0, 20);
 }

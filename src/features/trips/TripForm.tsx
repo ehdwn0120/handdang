@@ -342,7 +342,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
         <div className="field" style={isPlan ? undefined : { marginTop: 18 }}>
           <span>{city && `${city.name} `}{isPlan ? "어디 가 볼까요?" : "어디 다녀왔어요?"} {placeCount > 0 && `· ${placeCount}곳`}</span>
           {city && (
-            <div className="gu-pick" role="group" aria-label={`${city.name}의 ${city.code.startsWith("JP") ? "현" : "구"}`}>
+            <div className="gu-pick" role="group" aria-label={`${city.name}의 ${city.code.startsWith("JP:") ? "현" : "구"}`}>
               {gus.map((c) => { const on = draft.regionCodes.includes(c); return <button key={c} type="button" aria-pressed={on} onClick={() => toggleRegion(c)}>{on && <Check size={14} />}<PlaceName code={c} /></button>; })}
               <button type="button" aria-pressed={allGus} onClick={() => patch({ regionCodes: allGus ? rest : [...rest, ...gus] })}>{allGus && <Check size={14} />}{city.name.replace(/시$/, "")} 전체</button>
             </div>
