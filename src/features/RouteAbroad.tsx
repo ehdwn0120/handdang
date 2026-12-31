@@ -29,7 +29,7 @@ export default function RouteAbroad({ hits, manual, onManual, saved }: { hits: P
           {order.length === 1 && <a className="btn btn-soft" href={wayLink(order[0].name, order[0])} {...out}>구글 지도에서 가는 길</a>}
           {links.map((l) => <a key={l.from} className="btn btn-soft" href={l.href} {...out}>{links.length > 1 ? `구글 지도에서 ${l.from}~${l.to}번 경로 보기` : "구글 지도에서 경로 보기"}</a>)}
         </div>
-      {order.length > 1 && <p className="route-note flat">거리는 직선거리예요. 전철 길은 장소마다 있는 '길 보기'에서 볼 수 있어요.</p>}
+      {order.length > 1 && <p className="route-note flat">거리는 직선거리예요. 가는 길은 장소마다 있는 '길 보기'에서 볼 수 있어요.</p>}
     </section>
     </>
   );

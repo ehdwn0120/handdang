@@ -35,7 +35,7 @@ export type Place = {
 };
 
 export type Poi = {
-  source: "kakao" | "google" | "osm" | "city" | "tour" | "jp" | "mine"; // jp 일본 식당·명소 목록, mine 이름만 적은 곳
+  source: "kakao" | "google" | "osm" | "city" | "tour" | "jp" | "mine"; // jp 해외(일본·베트남) 식당·명소 목록, mine 이름만 적은 곳
   id: string;
   address: string;
   category: string;

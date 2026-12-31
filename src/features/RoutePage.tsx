@@ -2,8 +2,8 @@
 import { useState, type ReactNode } from "react";
 import { setPlaceOrder, type TripFull } from "../data/repo";
 import type { Place } from "../data/db";
-import { getRegion } from "../geo/regions";
-import { callPref } from "../geo/japan";
+import { getRegion, isPref, prefOf } from "../geo/regions";
+import { callPref } from "../geo/lands";
 import type { Here } from "../lib/here";
 import type { PoiHit } from "../lib/poi";
 import { idOf } from "../lib/route";
@@ -16,8 +16,8 @@ import RouteBox from "./RouteBox";
 
 /** 한 번에 도는 묶음: 한국은 통째로, 일본은 도시마다, 다른 나라는 나라마다 */
 export type RouteGroup = { id: string; label: string; hits: PoiHit[] };
-export const groupId = (c: string) => (c.startsWith("JP-") ? c.slice(0, 5) : c.slice(0, 2));
-const labelOf = (id: string) => (id.startsWith("JP-") ? callPref(id) : getRegion(id)?.name ?? id);
+export const groupId = (c: string) => (isPref(prefOf(c)) ? prefOf(c) : c.slice(0, 2));
+const labelOf = (id: string) => (isPref(id) ? callPref(id) : getRegion(id)?.name ?? id);
 export const groupsOf = (xs: { code: string; hit: PoiHit }[]): RouteGroup[] => [...new Set(xs.map((x) => groupId(x.code)))]
   .map((id) => ({ id, label: labelOf(id), hits: xs.filter((x) => groupId(x.code) === id).map((x) => x.hit) }));
 

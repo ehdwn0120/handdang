@@ -1,13 +1,13 @@
-// 일본 어디 갈까?: 도시·지방 고르기 → 명소 추천과 코스 → 담은 곳으로 계획. 경로는 RoutePage에서
+// 해외 어디 갈까?: 도시·지방 고르기 → 명소 추천과 코스 → 담은 곳으로 계획. 경로는 RoutePage에서
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { getRegion, prefOf } from "../geo/regions";
-import { byFame, callPref, shortPref, TOP_JP, townsIn, ZONES, zoneOf } from "../geo/japan";
+import { byFame, callPref, landOf, shortPref, townsIn, zoneOf } from "../geo/lands";
 import { byDist, findPick, keyOf, closest, tripAround, useCart } from "../lib/cart";
 import { kindOfFood, walkCourses } from "../lib/course";
 import { distM } from "../lib/here";
 import { nick } from "../lib/poi";
-import { eatsIn, naverUrl, spotsIn } from "../lib/jpfood";
+import { eatsIn, naverUrl, spotsIn } from "../lib/shops";
 import { inOrder } from "../lib/route";
 import { back, go, useRoute } from "../lib/router";
 import { emptyDraft, useDates, useDraft } from "../lib/store";
@@ -24,19 +24,19 @@ import { PickTip } from "./Tips";
 
 const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lng, lat }; };
 
-export default function RecJapan({ code, trips }: { code: string; trips: TripFull[] }) {
+export default function RecLand({ code, trips }: { code: string; trips: TripFull[] }) {
   if (useRoute().pop === "spin") return <Roulette trips={trips} />;
-  return code.startsWith("JP-") ? <Pref key={prefOf(code)} code={prefOf(code)} trips={trips} /> : <PickPref code={code} />;
+  return code[2] === "-" ? <Pref key={prefOf(code)} code={prefOf(code)} trips={trips} /> : <PickPref code={code} />;
 }
 
-/** 일본 전체면 도시와 지방, 지방이면 그 안의 현 */
+/** 나라 전체면 도시와 지방, 지방이면 그 안의 현 */
 function PickPref({ code }: { code: string }) {
-  const { picks } = useCart(), pop = useRoute().pop, zone = ZONES.find((z) => z.code === code);
+  const { picks } = useCart(), pop = useRoute().pop, l = landOf(code)!, zone = l.zones.find((z) => z.code === code);
   const btn = (c: string, name: string) => <button key={c} className="btn" onClick={() => go({ region: c })}>{name}</button>;
   return (
     <main className="page rec-page" aria-label="어디 갈까?">
       <div className="page-inner">
-        <PageBar title={<div className="rec-title"><b>어디 갈까?</b><span>{zone?.name ?? "일본"}</span></div>} />
+        <PageBar title={<div className="rec-title"><b>어디 갈까?</b><span>{zone?.name ?? l.name}</span></div>} />
         <CatSay who="nabi" say={zone ? `${zone.name}? 나쁘지 않네. 어디로 갈래?` : "못 고르겠어? 하… 내가 골라 줄게."} />
         {zone ? (
           <section className="card set-card">
@@ -49,9 +49,9 @@ function PickPref({ code }: { code: string }) {
               {picks.length > 0 && <button className="where-cart" onClick={() => go({ pop: "cart" })}>가고 싶은 곳 {picks.length} ›</button>}
             </div>
             <h2 className="where-h">많이 가는 곳</h2>
-            <div className="sido-grid four">{TOP_JP.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>
-            <h2 className="where-h">지방에서 고르기</h2>
-            <div className="sido-grid four">{ZONES.filter((z) => z.prefs.length > 1).map((z) => btn(z.code, z.name))}</div>
+            <div className="sido-grid four">{l.top.slice(0, 12).map((c) => btn(c, callPref(c)))}</div>
+            <h2 className="where-h">{l.zone}에서 고르기</h2>
+            <div className="sido-grid four">{l.zones.filter((z) => z.prefs.length > 1).map((z) => btn(z.code, z.name))}</div>
           </>
         )}
       </div>
@@ -110,7 +110,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
   return (
     <main className={`page rec-page${picks.length ? " has-cart" : ""}`} aria-label={`${name} 추천`}>
       <div className="page-inner">
-        <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ region: "JP" })} aria-label="지역 바꾸기"><b>어디 갈까?</b><span>{towns.length ? towns.join(" · ") : shortPref(getRegion(code)!.name)} ▾</span></button>} />
+        <PageBar title={<button className="rec-title rec-title-btn" onClick={() => go({ region: code.slice(0, 2) })} aria-label="지역 바꾸기"><b>어디 갈까?</b><span>{towns.length ? towns.join(" · ") : shortPref(getRegion(code)!.name)} ▾</span></button>} />
         {beside.length > 0 && (
           <nav className="near" aria-label="옆 도시">
             <div className="near-row">
@@ -134,7 +134,7 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
         )}
         <section className="rec-sec">
           <div className="rec-head"><h3>{eats.length ? "다른 식당은" : "먹을 곳은"} 네이버에서</h3></div>
-          <div className="sido-grid">{["라멘", "초밥", "이자카야"].map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
+          <div className="sido-grid">{landOf(code)!.eats.map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
         </section>
         <p className="muted rec-src">거리는 직선거리예요 · {eats.length > 0 && "가게는 문 닫거나 옮겼을 수 있으니 가기 전에 지도에서 확인해 주세요 · 가게 위치: Overture Maps, Foursquare · "}명소 위치: OpenStreetMap · 사진: 다음 검색</p>
       </div>

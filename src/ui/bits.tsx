@@ -1,6 +1,6 @@
 import type { Kind } from "../lib/cart";
 import type { ReactNode, SVGProps } from "react";
-import { shortPref } from "../geo/japan";
+import { shortPref } from "../geo/lands";
 import { getRegion, guName, isPref, mapPath } from "../geo/regions";
 import { back } from "../lib/router";
 

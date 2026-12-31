@@ -10,7 +10,7 @@ import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
-import { callPref, known, shortPref, ZONES } from "../geo/japan";
+import { callPref, isLand, isZone, known, landOf, shortPref } from "../geo/lands";
 import "./map.css";
 
 type Props = {
@@ -45,8 +45,8 @@ const boxOf = (r: { code: string; bbox: [number, number, number, number]; center
   const [w, s, e, n] = MAIN[r.code] ?? r.bbox;
   return e - w > 180 ? [r.center[0] - 30, s, r.center[0] + 30, n] : [w, s, e, n];
 };
-/** 일본 전체에서는 현 대신 지방 경계만 (scripts/build-japan.py) */
-const EDGE = "geo/world/a1/JP-edge.json";
+/** 해외 나라 전체에서는 현·성 대신 지방 경계만 (scripts/build-japan.py, build-land.py) */
+const edgeUrl = (land: string) => `geo/world/a1/${land}-edge.json`;
 /** 딸린 섬이 같은 코드를 쓰는 나라(호주)는 맨 앞의 본토만 */
 const mainland = (fs: GeoJSON.Feature[]) => fs.filter((f, i) => fs.findIndex((x) => x.properties!.code === f.properties!.code) === i);
 const flagColorsReady = fetch("flags/colors.json").then((r) => r.json()).then((j) => { flagColors = j; }).catch(() => { flagColors = {}; });
@@ -88,17 +88,17 @@ function css(name: string) {
 const unitOf = (layer: string) => (isWhole(layer) ? (c: string) => c : cityOf);
 
 const NEAR = "near"; // 지금 보는 곳 둘레의 시·군·구
-/** 둘레에서 한 덩어리로 볼 땅: 시, 일본은 현 */
-const nearUnit = (c: string) => (c.startsWith("JP") ? c : cityOf(c));
-/** 우리나라 시·도나 시·군·구를 볼 때: 둘레에 걸친 시·도들의 시·군·구 경계 (지금 보는 곳은 뺌). 일본 지방을 볼 때는 둘레의 현 */
+/** 둘레에서 한 덩어리로 볼 땅: 시, 해외는 현·성 */
+const nearUnit = (c: string) => (landOf(c) ? c : cityOf(c));
+/** 우리나라 시·도나 시·군·구를 볼 때: 둘레에 걸친 시·도들의 시·군·구 경계 (지금 보는 곳은 뺌). 해외 지방을 볼 때는 둘레의 현 */
 async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection | null> {
   const r = getRegion(region);
-  const path = r ? mapPath(r.code) : [], zone = path.find((c) => c.startsWith("JP:"));
+  const path = r ? mapPath(r.code) : [], zone = path.find(isZone);
   if (!r || !(zone || /^KR-/.test(r.code))) return null;
   const own = new Set(!zone ? path : path.length < 3 ? partsOf(zone) : [path[2]]), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
   const over = (b: number[]) => b[0] < e + x && b[2] > w - x && b[1] < n + y && b[3] > s - y;
   const sido = zone ? [] : (await loadGeo(childLayerUrl("KR")!)).features.map((f) => f.properties!.code as string).filter((c) => over(getRegion(c)!.bbox) && !(path.length === 2 && own.has(c)));
-  const all = zone ? (await loadGeo(childLayerUrl("JP")!)).features : (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
+  const all = zone ? (await loadGeo(childLayerUrl(path[0])!)).features : (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
   const features = all.filter((f) => !own.has(f.properties!.code) && !own.has(cityOf(f.properties!.code)) && over(getRegion(f.properties!.code)?.bbox ?? [0, 0, 0, 0]));
   return features.length ? { type: "FeatureCollection", features } : null; // 제주는 둘레가 바다
 }
@@ -312,7 +312,7 @@ export default function MapView(p: Props) {
         if (!want.some((w) => w.key === l.key)) {
           for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `soft-${l.key}`, `fill-${l.key}`, `rim-${l.key}`, `shade-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
           if (m.getSource(`src-${l.key}`)) m.removeSource(`src-${l.key}`);
-          if (l.key === "JP" && m.getSource("edge-JP")) m.removeSource("edge-JP");
+          if (m.getSource(`edge-${l.key}`)) m.removeSource(`edge-${l.key}`);
         }
       }
       // 새 레이어 추가 (길 레이어 아래로)
@@ -326,8 +326,8 @@ export default function MapView(p: Props) {
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
         // 땅 안쪽 가장자리의 옅은 그늘
         if (smoothUrl(l.key)) m.addLayer({ id: `soft-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: l.key === "KR" ? { "line-width": 9, "line-blur": 7, "line-offset": 1.5 } : { "line-width": 6, "line-blur": 5, "line-offset": 1 } }, "ofm-water");
-        if (l.key === "JP") m.addSource("edge-JP", { type: "geojson", data: { type: "FeatureCollection", features: [] } }), void loadGeo(EDGE).then((d) => m.getSource<maplibregl.GeoJSONSource>("edge-JP")?.setData(d)).catch(() => {});
-        m.addLayer({ id: `line-${l.key}`, type: "line", source: l.key === "JP" ? "edge-JP" : `src-${l.key}`, layout: round, paint: {} }, "ofm-water");
+        if (isLand(l.key)) m.addSource(`edge-${l.key}`, { type: "geojson", data: { type: "FeatureCollection", features: [] } }), void loadGeo(edgeUrl(l.key)).then((d) => m.getSource<maplibregl.GeoJSONSource>(`edge-${l.key}`)?.setData(d)).catch(() => {});
+        m.addLayer({ id: `line-${l.key}`, type: "line", source: isLand(l.key) ? `edge-${l.key}` : `src-${l.key}`, layout: round, paint: {} }, "ofm-water");
         m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
         m.addLayer({ id: `sel-${l.key}`, type: "line", source: `src-${l.key}`, layout: { "line-join": "round" }, paint: {} });
       });
@@ -484,7 +484,7 @@ export default function MapView(p: Props) {
     active.current.forEach((l, i) => {
       const isDeep = i === n - 1;
       // 군까지만 기록했으면 안쪽 동네는 아주 연하게
-      const land = css(!isDeep ? "--map-far" : ((isWhole(l.key) && !l.key.startsWith("JP")) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) || (l.key.startsWith("JP-") && visits.has(l.key) && ![...visits.keys()].some((c) => c !== l.key && (cityOf(c) === l.key || (isPref(l.key) && c.startsWith(l.key))))) ? "--v0" : "--map-land");
+      const land = css(!isDeep ? "--map-far" : ((isWhole(l.key) && !landOf(l.key)) || /^KR-\d{2}(\d{3}|[A-Z])$/.test(l.key)) && visits.has(l.key) || (landOf(l.key) && l.key[2] === "-" && visits.has(l.key) && ![...visits.keys()].some((c) => c !== l.key && (cityOf(c) === l.key || (isPref(l.key) && c.startsWith(l.key))))) ? "--v0" : "--map-land");
       const colorPairs: string[] = [];
       const opPairs: (string | number)[] = [];
       const flagOp: (string | number)[] = [];
@@ -564,7 +564,7 @@ export default function MapView(p: Props) {
       sub: isPref(code) && shortPref(getRegion(code)!.name) !== guName(code) ? shortPref(getRegion(code)!.name) : undefined,
       at: [0, 1].map((i) => at.reduce((s, a) => s + a[i], 0) / at.length) as [number, number], // 구로 나뉜 시는 구들의 가운데
     }));
-    if (want[want.length - 1].key === "JP") labelData.current = ZONES.map((z) => ({ code: z.code, name: z.city, at: z.at, sub: z.name === z.city ? undefined : z.name }));
+    if (isLand(want[want.length - 1].key)) labelData.current = landOf(want[want.length - 1].key)!.zones.map((z) => ({ code: z.code, name: z.city, at: z.at, sub: z.name === z.city ? undefined : z.name }));
     if (dots.current.length) labelData.current = [...dots.current.map((s) => ({ code: `spot:${s.name}`, ...s, spot: true })), ...labelData.current.filter((d) => !(isPref(d.code) && d.code === props.current.region))]; // 도시 점이 있으면 가운데 현 이름은 뺌
     refreshLabels();
   }
@@ -680,7 +680,7 @@ export default function MapView(p: Props) {
     if (!at || active.current.length === 1) return;
     const d = document.createElement("div"), pic = d.appendChild(document.createElement("i")); // 바깥 상자는 지도가 옮기므로 커지고 작아지는 것은 안쪽 그림에
     d.className = catWas.current === props.current.cat ? "map-cat" : "map-cat hop";
-    const small = props.current.region === "JP"; // 이름이 촘촘한 일본 전체 지도: 작게, 옆 이름에 안 닿게 왼쪽으로
+    const small = isLand(props.current.region); // 이름이 촘촘한 나라 전체 지도: 작게, 옆 이름에 안 닿게 왼쪽으로
     d.classList.toggle("small", small || tight.current);
     catWas.current = props.current.cat ?? null;
     pic.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
@@ -769,7 +769,7 @@ export default function MapView(p: Props) {
   const tight = useRef(false);
   function shrinkCat() {
     const el = catMarker.current?.getElement();
-    if (!el || props.current.region === "JP") return;
+    if (!el || isLand(props.current.region)) return;
     const c = el.getBoundingClientRect();
     const over = labels.current.filter((mk) => !mk.getElement().classList.contains("is-hidden")).map((mk) => mk.getElement().getBoundingClientRect())
       .reduce((sum, q) => sum + Math.max(0, Math.min(c.right - 6, q.right) - Math.max(c.left + 6, q.left)) * Math.max(0, Math.min(c.bottom - 4, q.bottom) - Math.max(c.top + 4, q.top)), 0);

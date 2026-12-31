@@ -1,4 +1,5 @@
 // 추천 카드를 누르면: 가게·장소 브리핑 (고른 이유 + 아는 정보 전부 + 바로가기)
+import { isLand } from "../geo/lands";
 import { Fragment, useEffect, useState } from "react";
 import { distM, fmtDist } from "../lib/here";
 import { areaOf, mapLink, parkingNear, wayLink, type PoiHit } from "../lib/poi";
@@ -69,7 +70,7 @@ export default function PlaceSheet({ rec, from, base, been, on, onToggle, onClos
     return () => { live = false; };
   }, [h.poi.id, rec.tourType, isTour]);
 
-  const area = areaOf(h), jp = h.country === "JP";
+  const area = areaOf(h), jp = isLand(h.country);
   // 블로그 후기: 카카오(다음) 블로그 검색 맨 위 글
   const [blog, setBlog] = useState<BlogHit | null | undefined>(undefined);
   useEffect(() => {

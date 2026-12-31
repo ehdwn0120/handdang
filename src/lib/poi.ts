@@ -1,7 +1,7 @@
 // 가게·장소 검색
 //  국내: 카카오 로컬 (카카오맵 JS SDK, 도메인을 등록한 JavaScript 키 — 브라우저에 노출되는 용도의 키)
 //  해외: OpenStreetMap Photon (키 불필요). 구글 Places는 키를 받으면 추가
-import { callPref } from "../geo/japan";
+import { callPref, isLand, landOf } from "../geo/lands";
 import type { Poi } from "../data/db";
 import { distM } from "./here";
 
@@ -110,14 +110,14 @@ export const nick = (name: string) => name.replace(/\s*[([].*?[)\]]/g, "").trim(
 /** 같은 곳인지 (번호가 같거나, 이름이 같고 1km 안) */
 /** 사진·후기를 찾을 때 앞에 붙이는 지역 이름 */
 export const areaOf = (h: PoiHit) => (h.poi.source === "jp" ? callPref(h.poi.id.slice(0, 5)) : h.poi.address.split(" ").slice(0, 2).join(" "));
-/** 구글 지도에서 찾을 말: 일본은 "일본어 이름, 현", 직접 적은 가게는 이름만 믿을 수 있음, 나머지는 좌표 */
+/** 구글 지도에서 찾을 말: 해외 목록은 "현지 이름, 지역", 직접 적은 가게는 이름만 믿을 수 있음, 나머지는 좌표 */
 const forGoogle = (name: string, p: { lat: number | null; lng: number | null; poi?: Poi | null }) => encodeURIComponent(
   p.lat != null && p.lng != null && !/kakao|jp|mine/.test(p.poi?.source ?? "") ? `${p.lat},${p.lng}` : p.poi?.source === "jp" && p.poi.address.includes(",") ? p.poi.address : `${name} ${p.poi?.address ?? ""}`.trim());
 /** 해외: 지금 있는 곳에서 거기까지 (출발지를 비우면 구글이 지금 위치로) */
-export const wayLink = (name: string, p: Parameters<typeof forGoogle>[1]) => `https://www.google.com/maps/dir/?api=1&destination=${forGoogle(name, p)}&travelmode=${p.poi?.source === "jp" ? "transit" : "driving"}`;
+export const wayLink = (name: string, p: Parameters<typeof forGoogle>[1]) => `https://www.google.com/maps/dir/?api=1&destination=${forGoogle(name, p)}&travelmode=${landOf(p.poi?.source === "jp" ? p.poi.id : "")?.rail ? "transit" : "driving"}`;
 const WALK = 1500;
 /** 해외: 두 곳 사이. 걸을 만하면 걷기, 아니면 전철·버스 (한국에서 온 사람은 차가 없을 때가 많음) */
-export const legLink = (a: PoiHit, b: PoiHit) => `https://www.google.com/maps/dir/?api=1&origin=${forGoogle(a.name, a)}&destination=${forGoogle(b.name, b)}&travelmode=${distM(a, b) <= WALK ? "walking" : "transit"}`;
+export const legLink = (a: PoiHit, b: PoiHit) => `https://www.google.com/maps/dir/?api=1&origin=${forGoogle(a.name, a)}&destination=${forGoogle(b.name, b)}&travelmode=${distM(a, b) <= WALK ? "walking" : landOf(b.country)?.rail === false ? "driving" : "transit"}`;
 /** 해외: 순서대로 도는 길. 들르는 곳을 따로 적는 주소(api=1&waypoints)는 구글 지도 앱이 한 곳을 빠뜨려서 순서대로 이어 적음. 한 번에 다섯 곳 (앞 묶음의 끝에서 이어서) */
 export function dayLinks(stops: PoiHit[]): { from: number; to: number; href: string }[] {
   const out = [];
@@ -129,9 +129,9 @@ export function dayLinks(stops: PoiHit[]): { from: number; to: number; href: str
   }
   return out;
 }
-/** 지도 앱 주소. 일본은 카카오맵에 없어서 구글 지도에서 일본어 이름으로 */
+/** 지도 앱 주소. 해외는 카카오맵에 없어서 구글 지도에서 현지 이름으로 */
 export const mapLink = (h: PoiHit) => (h.poi.url ? h.poi.url.replace(/^http:/, "https:")
-  : h.country === "JP" ? `https://www.google.com/maps/search/?api=1&query=${forGoogle(h.name, h)}`
+  : isLand(h.country) ? `https://www.google.com/maps/search/?api=1&query=${forGoogle(h.name, h)}`
   : `https://map.kakao.com/link/map/${encodeURIComponent(h.name)},${h.lat},${h.lng}`);
 export const samePlace = (a: PoiHit, b: PoiHit) => (a.poi.source === b.poi.source && a.poi.id === b.poi.id) || (bareName(a.name, a.poi.address) === bareName(b.name, b.poi.address) && distM(a, b) < 1000);
 const lots = new Map<string, Promise<PoiHit | null>>();

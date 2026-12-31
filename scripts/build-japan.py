@@ -4,9 +4,9 @@ from shapely.geometry import shape, mapping, Point
 from shapely.ops import unary_union
 g = json.load(open("public/geo/world/a1/JP.json"))
 prefs = {f["properties"]["code"]: shape(f["geometry"]).buffer(0) for f in g["features"]}
-src = open("src/geo/japan.ts").read()
+src = open("src/geo/lands.ts").read().split("  VN: land(")[0]  # 일본 부분만
 out = []
-for name, codes in re.findall(r'z\("([^"]+)".*?"([\d ]+)"\)', src):
+for name, codes in re.findall(r'\["([^"]+)", "[^"]+", \[[^\]]+\], "([\d ]+)"\]', src):
     u = unary_union([prefs[f"JP-{c}"].buffer(0.004) for c in codes.split()]).buffer(-0.004)
     polys = [u] if u.geom_type == "Polygon" else list(u.geoms)
     lines = [[[round(x, 4), round(y, 4)] for x, y in p.exterior.coords] for p in polys if p.area > 0.002]

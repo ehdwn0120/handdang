@@ -37,7 +37,7 @@ export function useAllTrips(): TripFull[] | undefined {
     // 제주 구역이 생기기 전에 쓴 기록도 구역에 들어가게, 저장된 경로 대신 지금 경로로 읽음
     for (const p of places) if (/^KR-50\d{8}$/.test(p.regionCode)) p.regionPath = placePath(p.regionCode);
     const far: Place[] = [];
-    for (const p of places) if (!p.deletedAt && p.lat != null && p.lng != null && isPref(p.regionCode)) {
+    for (const p of places) if (!p.deletedAt && p.lat != null && p.lng != null && isPref(p.regionCode) && childLayerUrl(p.regionCode)) {
       const c = cities[spotKey(p)];
       if (c) { p.regionCode = c; p.regionPath = placePath(c); } else far.push(p);
     }

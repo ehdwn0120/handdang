@@ -1,7 +1,7 @@
-# 널리 알려진 일본 식당·카페 위치: python3 scripts/build-jpeats.py   (build-jpfood.py가 만든 현별 목록에서 그 동네의 같은 이름 가게를 찾음. 없으면 넣지 않음. 자리 뒤의 셋째 수는 이만큼 km까지 봄)
-import json, math, unicodedata
-O = "public/geo/jp/1/"; flat = lambda s: "".join(unicodedata.normalize("NFKC", s).lower().split()); files = {}; out = []; miss = []
-for l in open("scripts/jp-eats.txt").read().strip().split("\n"):
+# 널리 알려진 해외 식당·카페 위치: python3 scripts/build-eats.py jp|vn   (build-jpfood.py·build-vnfood.py가 만든 현별 목록에서 그 동네의 같은 이름 가게를 찾음. 없으면 넣지 않음. 자리 뒤의 셋째 수는 이만큼 km까지 봄)
+import json, math, sys, unicodedata
+CC = sys.argv[1]; O = f"public/geo/{CC}/1/"; flat = lambda s: "".join(unicodedata.normalize("NFKC", s).lower().split()); files = {}; out = []; miss = []
+for l in open(f"scripts/{CC}-eats.txt").read().strip().split("\n"):
     p, ko, also, ja, food, at = l.split("|"); x, y, far = [*map(float, at.split(",")), 1.6][:3]; want = [flat(w) for w in ja.split(";")]
     if p not in files:
         j = json.load(open(f"{O}{p}.json")); files[p] = [(r[0], flat(r[0]), j["x"] + int(r[2]) / 1e4, j["y"] + int(r[3]) / 1e4) for r in (l.split("|") for l in j["rows"].split("\n"))]

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import type { Visit } from "../data/repo";
-import { callPref, shortPref, TOP_JP, townsIn, ZONES } from "../geo/japan";
+import { callPref, landOf, LANDS, shortPref, townsIn } from "../geo/lands";
 import { locate } from "../geo/locate";
 import { cityOf, getRegion, isPref, levelLabel, loadCities, regionCaption, searchCities, searchRegions, shortSido, sidos, townSpots, type Spot } from "../geo/regions";
 import { back, go } from "../lib/router";
@@ -25,16 +25,16 @@ export function findRegions(q: string): Hit[] {
   const korea = (code: string) => { const r = getRegion(code)!; out.push({ key: code, code: JEJU[code] ?? code, name: r.name, sub: regionCaption(code) || levelLabel(code) }); };
   if ("독도".startsWith(s)) out.push({ key: "독도", name: "독도", sub: "경상북도 울릉군 울릉읍", code: "KR-47940", at: [131.8665, 37.2415], part: true });
   for (const r of sidos()) if (has(shortSido(r.name))) korea(r.code); // 충남, 경북
-  for (const z of ZONES) {
-    if (z.prefs.length > 1 && has(z.name)) out.push({ key: z.code, code: z.code, name: z.name, sub: "일본 · 지방" });
+  for (const l of Object.values(LANDS)) for (const z of l.zones) {
+    if (z.prefs.length > 1 && has(z.name)) out.push({ key: z.code, code: z.code, name: z.name, sub: `${l.name} · ${l.zone}` });
     for (const p of z.prefs) {
-      const pref = getRegion(p)!.name, sub = `일본 · ${pref}`, towns = townsIn(p), found = towns.filter((t) => has(t));
+      const pref = getRegion(p)!.name, sub = `${l.name} · ${pref}`, towns = townsIn(p), found = towns.filter((t) => has(t));
       for (const t of found) out.push({ key: p + t, code: p, name: t, sub, spot: t, part: t !== towns[0] });
       if (!found.length && has(callPref(p), pref, shortPref(pref))) out.push({ key: p, code: p, name: callPref(p), sub });
     }
   }
   for (const { code } of searchRegions(q, 40)) {
-    if (isPref(code) || (code.startsWith("JP-") && out.some((h) => h.spot && bare(getRegion(code)!.name) === flat(h.spot)))) continue; // 위에 이미 나온 도시
+    if (isPref(code) || (landOf(code) && out.some((h) => h.spot && bare(getRegion(code)!.name) === flat(h.spot)))) continue; // 위에 이미 나온 도시
     const up = cityOf(code);
     if (up !== code && has(getRegion(up)!.name)) korea(up); // 수원 → 수원시와 그 안의 구
     korea(code);
@@ -49,14 +49,14 @@ export function findRegions(q: string): Hit[] {
 }
 
 /** 아직 안 쳤을 때 바로 고를 수 있는 곳 */
-const POPULAR = ["제주", "부산", "강릉", "경주", "여수", "도쿄", "오사카", "후쿠오카"];
+const POPULAR = ["제주", "부산", "강릉", "경주", "여수", "도쿄", "오사카", "다낭"];
 
 /** 지도 위에서 바로 찾음: 위에는 검색창, 그 아래 결과. 지도는 그대로 보임 */
 export default function FindRegion({ region, visits }: { region: string | null; visits: Map<string, Visit> }) {
   const [q, setQ] = useState(""), [ready, setReady] = useState(false), input = useRef<HTMLInputElement>(null);
   useEffect(() => { void loadCities().then(() => setReady(true)); }, []);
   const hits = useMemo(() => findRegions(q), [q, ready]), s = flat(q);
-  const quick = region?.startsWith("JP") ? TOP_JP.slice(0, 8).map(callPref) : POPULAR;
+  const quick = landOf(region)?.top.slice(0, 8).map(callPref) ?? POPULAR;
   const pick = async (h: Hit | undefined) => {
     if (!h) return;
     input.current?.blur();

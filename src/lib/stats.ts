@@ -1,6 +1,6 @@
 // 정복률·결산·추억 카드용 계산. 시군구는 일반구를 시 하나로 합쳐 센다 (수원 장안구·팔달구 → 수원시)
 import { computeVisits, type TripFull, type Visit } from "../data/repo";
-import { childrenOf, cityOf, getRegion, isPref, shortSido } from "../geo/regions";
+import { childLayerUrl, childrenOf, cityOf, getRegion, isPref, shortSido } from "../geo/regions";
 import { today } from "./store";
 
 const SGG = /^KR-\d{5}$/;
@@ -47,7 +47,7 @@ export function firstVisits(trips: TripFull[]): Map<string, string | null> {
 export function conquest(trips: TripFull[], code: string): { got: number; total: number } | null {
   const fv = firstVisits(trips);
   if (code === "KR") return { got: fv.size, total: totalSgg() };
-  if (isPref(code)) { const v = computeVisits(trips), all = new Set(childrenOf(code).map((c) => cityOf(c.code))); return { got: [...all].filter((c) => v.has(c)).length, total: all.size }; }
+  if (isPref(code) && childLayerUrl(code)) { const v = computeVisits(trips), all = new Set(childrenOf(code).map((c) => cityOf(c.code))); return { got: [...all].filter((c) => v.has(c)).length, total: all.size }; }
   const set = allSgg().get(code);
   if (!set || set.size < 2) return null;
   return { got: [...set].filter((k) => fv.has(k)).length, total: set.size };

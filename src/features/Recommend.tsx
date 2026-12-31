@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { childLayerUrl, childrenOf, cityOf, getRegion, isWhole, partsOf, pathOf, shortSido, type Region, sidos } from "../geo/regions";
-import { callPref } from "../geo/japan";
+import { callPref, isLand, landOf } from "../geo/lands";
 import { locate } from "../geo/locate";
 import { byDist, closest, findPick, keyOf, loadAdj, near, neighbors, tripAround, useCart, type Kind } from "../lib/cart";
 import { byPicks, callName, nearCourses, nearPick, partners, realCourses, relations, withSeason, type Course, type Rel, type Tagged } from "../lib/course";
@@ -392,7 +392,7 @@ function nearName(c: string, from: string) {
 /** 담은 곳 묶음 이름: 경기 수원 권선구 / 예산군 광시면 */
 export function placeName(c: string) {
   const r = getRegion(c);
-  if (c.startsWith("JP")) return callPref(c);
+  if (landOf(c)) return callPref(c);
   return r?.level === 3 && r.parent && !c.startsWith("KR-50") ? `${shortSgg(getRegion(r.parent)?.name ?? "")} ${r.name}` : placeLabel(c);
 }
 
@@ -466,7 +466,7 @@ export function Card({ rec, kind, on, been, from, near, onToggle, onOpen }: { re
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      photoFor(h).then((ph) => { if (live) { if (ph) setImg(ph.uri); else setFlat(h.country === "JP"); } });
+      photoFor(h).then((ph) => { if (live) { if (ph) setImg(ph.uri); else setFlat(isLand(h.country)); } });
     }, { rootMargin: "200px" });
     io.observe(box.current);
     return () => { live = false; io.disconnect(); };
@@ -486,7 +486,7 @@ export function Card({ rec, kind, on, been, from, near, onToggle, onOpen }: { re
         {near && <span className="rec-why tied rec-near">{nick(near.name)}에서 {fmtDist(distM(near, h))}</span>}
         {/* 카드마다 같은 말은 빼고 상세에서만 */}
         {rec.why && !(near && rec.why.endsWith("에서 가까워요")) && !rec.why.startsWith("관광공사가") && <span className={`rec-why${rec.from ? " tied" : ""}`}>{rec.why}</span>}
-        <span className="muted">{rec.note ?? (h.country === "JP" ? h.caption : [!near && `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).filter((w) => w !== "·").map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
+        <span className="muted">{rec.note ?? (isLand(h.country) ? h.caption : [!near && `${rec.from ? "거기서 " : ""}${fmtDist(distM(from, h))}`, h.caption.split(" ").slice(0, 2).filter((w) => w !== "·").map((w, i) => (i ? w : shortSido(w))).join(" ")].filter(Boolean).join(" · "))}</span>
       </button>
       <div className="rec-acts">
         {!flat && <a href={mapUrl} target="_blank" rel="noopener noreferrer">지도</a>}

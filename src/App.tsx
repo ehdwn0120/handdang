@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MapView from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex, partsOf, pathOf } from "./geo/regions";
+import { isLand, landOf } from "./geo/lands";
 import { back, go, leavePick, useRoute } from "./lib/router";
 import { useSeen } from "./lib/hide";
 import { usePrefs, useDraft, useStamps } from "./lib/store";
@@ -13,7 +14,7 @@ import RegionSheet from "./features/RegionSheet";
 import TripDetail from "./features/trips/TripDetail";
 import TripForm from "./features/trips/TripForm";
 import Recommend from "./features/Recommend";
-import RecJapan from "./features/RecJapan";
+import RecLand from "./features/RecLand";
 import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
 import Old from "./features/Old";
@@ -152,7 +153,7 @@ function Main() {
   const gone = !!trips && !!route.trip && !seen.some((t) => t.id === route.trip);
   useEffect(() => { if (gone) go({ trip: null }, { replace: true }); }, [gone]);
   useEffect(() => { if (route.pick && !useDraft.getState().draft) go({ pick: false, edit: null }, { replace: true }); }, [route.pick]);
-  const atHome = !region || region === "KR" || region === "JP"; // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
+  const atHome = !region || region === "KR" || isLand(region); // 첫 화면: 우리나라 지도 (한 단계 위는 세계)
   const hud = !picking && (!region || pathOf(region).length === 1); // 지역 안에서는 이름이 아래 시트에 있으니 위 카드를 빼고 지도를 넓게
   const showSheet = route.tab === "map" && !atHome && !picking && !route.trip && !formOpen && !route.rec;
   const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home;
@@ -177,7 +178,7 @@ function Main() {
     if (!trips.length) { fresh.current = true; return; }
     if (fresh.current && pulling) return;
     opened.current = true;
-    if (abroad.length > 0 && !visits.has("KR") && !localStorage.getItem(HERE)?.startsWith("JP")) go({ region: null }, { replace: true });
+    if (abroad.length > 0 && !visits.has("KR") && !landOf(localStorage.getItem(HERE))) go({ region: null }, { replace: true });
   }, [trips, pulling, abroad, visits, route.region]);
 
   const tabH = 60;
@@ -235,12 +236,12 @@ function Main() {
     document.addEventListener("visibilitychange", find);
     return () => document.removeEventListener("visibilitychange", find);
   }, [ready]);
-  // 일본에 있으면 일본 지도로 열고, 돌아오면 다시 우리나라로. 그 사이 다른 곳을 눌렀으면 그대로 둠
+  // 일본·베트남에 있으면 그 나라 지도로 열고, 돌아오면 다시 우리나라로. 그 사이 다른 곳을 눌렀으면 그대로 둠
   const auto = useRef("KR");
   useEffect(() => {
     if (!auto.current || !trips) return;
     if (location.hash !== `#/r/${auto.current}`) { auto.current = ""; return; }
-    const want = hereCode && (hereCode.startsWith("JP") ? "JP" : "KR");
+    const want = hereCode && (landOf(hereCode)?.code ?? "KR");
     if (want && want !== auto.current) { auto.current = want; go({ region: want }, { replace: true }); }
   }, [hereCode, trips, route]);
   const lastCode = useMemo(() => {
@@ -307,7 +308,7 @@ function Main() {
       {/* 아래: 소식이나 다음 목표 + 기록 */}
       {route.tab === "map" && !showSheet && !picking && !formOpen && !route.trip && !empty && (
         <div className="dock" ref={dock}>
-          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={seen}><Goal trips={all} japan={region === "JP"} /></Nudge> : <Goal trips={all} />}
+          {!region && abroad.length > 0 ? <nav className="goal card flag-row" aria-label="다녀온 나라"><div><Flags list={abroad} /></div></nav> : author && atHome ? <Nudge trips={seen}><Goal trips={all} land={region!} /></Nudge> : <Goal trips={all} />}
           <button className="fab btn btn-primary" onClick={() => go({ edit: "new" })}><Plus size={22} />쓰기</button>
         </div>
       )}
@@ -332,7 +333,7 @@ function Main() {
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
       {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={seen} />}
-      {route.rec && region && !formOpen && (region.startsWith("JP") ? <RecJapan code={region} trips={all} /> : <Recommend code={region} trips={all} />)}
+      {route.rec && region && !formOpen && (landOf(region) ? <RecLand code={region} trips={all} /> : <Recommend code={region} trips={all} />)}
       {route.trip && <TripDetail trip={seen.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}
 

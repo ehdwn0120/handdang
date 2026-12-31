@@ -1,5 +1,5 @@
 import type { TripFull, Visit } from "../data/repo";
-import { byFame, callPref, cityIn, shortPref, ZONES } from "../geo/japan";
+import { byFame, callPref, cityIn, isZone, landOf, shortPref, ZONES } from "../geo/lands";
 import { childLayerUrl, getRegion, isPref, levelLabel, mapPath, partsOf, regionCaption } from "../geo/regions";
 import { fmtDate } from "../lib/store";
 import { go } from "../lib/router";
@@ -25,10 +25,10 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
   const r = getRegion(code);
   if (!r) return null;
   const list = seen.filter((t) => t.status === "confirmed" && t.places.some((p) => partsOf(code).some((c) => p.regionPath.includes(c))));
-  const jp = isPref(code), title = jp ? callPref(code) : r.name; // 일본 현은 널리 알려진 도시 이름으로
-  const cap = jp ? `일본 · ${r.name}` : `${regionCaption(code)} · ${levelLabel(code)}`.replace(/^ · /, "");
-  const cq = jp || /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
-  const zone = code.startsWith("JP:") ? ZONES.find((z) => z.code === code) : null, been = zone ? prefsOf(trips) : null;
+  const far = landOf(code), jp = isPref(code), title = jp ? callPref(code) : r.name; // 해외는 널리 알려진 도시 이름으로
+  const cap = jp ? `${far!.name} · ${r.name}` : `${regionCaption(code)} · ${levelLabel(code)}`.replace(/^ · /, "");
+  const cq = (jp && childLayerUrl(code)) || /^KR-\d{2}$/.test(code) ? conquest(trips, code) : null;
+  const zone = isZone(code) ? ZONES.find((z) => z.code === code) : null, been = zone ? prefsOf(trips, far!.code) : null;
   const todo = zone ? byFame(zone.prefs.filter((c) => !been!.has(c))) : [], got = zone ? zone.prefs.filter((c) => been!.has(c)).length : 0;
   return (
     <Sheet
@@ -44,7 +44,7 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
             <p className="muted rs-cap">{cap}</p>
             <h2 className="serif rs-title">{title}</h2>
             <p className="muted rs-meta">
-              {zone && `현 ${zone.prefs.length}곳 중 ${got}곳 · `}{visit ? `마지막 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
+              {zone && `${far!.unit} ${zone.prefs.length}곳 중 ${got}곳 · `}{visit ? `마지막 ${fmtDate(visit.last) || "날짜 없음"}` : "아직 기록이 없어요"}
             </p>
           </div>
           {visit ? <span className="stamp rs-stamp">{visit.visits}번 갔어요</span> : null}
@@ -67,7 +67,7 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
         <button className="btn btn-primary" onClick={() => go({ edit: "new" })}>
           <Plus size={18} /> 기록 남기기
         </button>
-        {/^(KR|JP)[-:]/.test(code) && (
+        {(far || code.startsWith("KR-")) && (
           <button className="btn btn-soft" onClick={() => go({ rec: true })}>갈 곳 추천</button>
         )}
       </div>

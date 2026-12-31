@@ -2,7 +2,7 @@
 //  국가: ISO alpha-2 (KR, JP)   |  한국: KR-11(시도) / KR-11590(시군구) / KR-1159051000(행정동)
 //  일본: JP-27(현) / JP-27209(시·구·정·촌, scripts/build-jpcity.mjs). 구로 나뉜 시는 "JP-27:오사카시"
 import type { FeatureCollection } from "geojson";
-import { callPref, townsIn, ZONES } from "./japan";
+import { callPref, isLand, isZone, landOf, LANDS, townsIn } from "./lands";
 
 export type Region = {
   code: string;
@@ -41,18 +41,18 @@ function joinGus() {
     cityOfGu[code] = key;
     r.n = `${n} ${r.n.slice(n.length).trim()}`; // 자료에는 "전주시완산구"로 붙어 있음
   }
-  // 일본 지방도 같은 방법으로: 일본 → 간사이 → 오사카부
-  for (const { code, name, at, prefs } of ZONES) {
+  // 해외 지방도 같은 방법으로: 일본 → 간사이 → 오사카부
+  for (const l of Object.values(LANDS)) for (const { code, name, at, prefs } of l.zones) {
     if (prefs.length < 2) continue;
     const b = prefs.map((p) => index![p].b);
-    whole[code] = { n: name, p: "JP", l: 1, c: at, gus: prefs, b: [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...b.map((x) => x[i]))) };
+    whole[code] = { n: name, p: l.code, l: 1, c: at, gus: prefs, b: [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...b.map((x) => x[i]))) };
     for (const p of prefs) cityOfGu[p] = code;
   }
 }
-/** 일본 현인지. 현 안의 시·구는 아님 */
-export const isPref = (code: string | null | undefined) => !!code && /^JP-\d{2}$/.test(code);
+/** 일본 현, 베트남 성인지. 현 안의 시·구는 아님 */
+export const isPref = (code: string | null | undefined) => !!code && !!landOf(code) && /^..-\w{2}$/.test(code);
 /** 일본 지역이 든 현: 오사카시 기타구 → 오사카부. 지방(JP:간사이)이나 일본 전체는 그대로 */
-export const prefOf = (code: string) => (code.startsWith("JP-") ? code.slice(0, 5) : code);
+export const prefOf = (code: string) => (landOf(code) && code[2] === "-" ? code.slice(0, 5) : code);
 /** 구면 그 구가 든 시, 아니면 그대로 */
 export const cityOf = (code: string) => cityOfGu[code] ?? code;
 /** 구로 나뉜 시면 구들, 아니면 자기 하나 */
@@ -113,7 +113,7 @@ export function childLayerUrl(code: string): string | null {
   if (JEJU_SGG.test(code)) return null; // 지도에서는 구역으로 들어감
   if (JEJU_ZONES[code]) return `${base}geo/kr/emd/${code}.json`;
   if (/^KR-\d{2}$/.test(code)) return `${base}geo/kr/sgg/${code}.json`;
-  if (isPref(code)) return `${base}geo/jp/m1/${code.slice(3)}.json`;
+  if (isPref(code)) return code.startsWith("JP") ? `${base}geo/jp/m1/${code.slice(3)}.json` : null;
   if (whole[code] && code.startsWith("JP-")) return `${base}geo/jp/m1/${code.slice(3, 5)}-gu.json`;
   if (whole[code]) return childLayerUrl(whole[code].p!); // 시·도 파일에서 그 시의 구만 골라 씀
   if (/^KR-\d{5}$/.test(code)) return `${base}geo/kr/emd/${code}.json`;
@@ -138,7 +138,8 @@ export function loadGeo(url: string): Promise<FeatureCollection> {
 }
 
 export function levelLabel(code: string): string {
-  if (code.startsWith("JP")) return code === "JP" ? "나라" : code.startsWith("JP:") ? "지방" : isPref(code) ? "현" : "시·구·정·촌";
+  const l = landOf(code);
+  if (l) return isLand(code) ? "나라" : isZone(code) ? l.zone : isPref(code) ? l.unit : "시·구·정·촌";
   if (!code.startsWith("KR")) return code.includes("-") ? "광역 지역" : "나라";
   if (code === "KR") return "나라";
   if (JEJU_ZONES[code]) return JEJU_ZONES[code];
@@ -196,7 +197,7 @@ export function searchCities(q: string, limit = 6): City[] {
 
 /** 현 안의 갈 만한 도시들 자리: 아이치현 → 나고야 */
 export async function townSpots(pref: string): Promise<Spot[]> {
-  const [w, s, e, n] = getRegion(pref)?.bbox ?? [0, 0, 0, 0], all = (await loadCities()).filter((c) => c.country === "JP" && c.lng > w - .1 && c.lng < e + .1 && c.lat > s - .1 && c.lat < n + .1);
+  const [w, s, e, n] = getRegion(pref)?.bbox ?? [0, 0, 0, 0], all = (await loadCities()).filter((c) => c.country === pref.slice(0, 2) && c.lng > w - .1 && c.lng < e + .1 && c.lat > s - .1 && c.lat < n + .1);
   return townsIn(pref).flatMap((name) => { const c = all.find((x) => x.name === name || x.name.replace(/[시도]$/, "") === name); return c ? [{ name, at: [c.lng, c.lat] as [number, number] }] : []; });
 }
 /** 지역 안의 한 자리 (지도에 점으로) */

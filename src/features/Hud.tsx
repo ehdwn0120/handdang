@@ -4,16 +4,17 @@ import type { TripFull, Visit } from "../data/repo";
 import { childrenOf, getRegion, pathOf } from "../geo/regions";
 import { abroadOf, firstVisits, landPct, totalSgg } from "../lib/stats";
 import { go } from "../lib/router";
-import { daysLeft, isJapan, monthQuest, posesFor, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
+import { daysLeft, monthQuest, posesFor, questLand, quests, titleNow, titles, useAdj, weekLeft, weekQuest } from "../lib/play";
 import { today, usePrefs } from "../lib/store";
 import { useTeams } from "../sync/sync";
 import { Back, Search } from "../ui/bits";
+import { isLand } from "../geo/lands";
 import { TeamPill } from "./Teams";
 import "./game.css";
 
 /** 지도 위 카드 하나: 위는 누구의 어떤 기록인지, 아래는 갈 곳 찾기. 국기는 세계로(두 손가락으로 줄여도), 진행은 우리 땅으로 */
 export function MapCard({ region, visits, trips }: { region: string | null; visits: Map<string, Visit>; trips: TripFull[] }) {
-  const code = region && pathOf(region)[0], name = code ? getRegion(code)?.name : "세계", ours = code === "KR", jp = code === "JP", land = ours || jp;
+  const code = region && pathOf(region)[0], name = code ? getRegion(code)?.name : "세계", ours = code === "KR", far = isLand(code), land = ours || far;
   const many = useTeams((s) => s.teams.length > 1), picked = usePrefs((s) => s.title), adj = useAdj();
   const subs = useMemo(() => (code && !ours ? childrenOf(code) : []), [code, ours]);
   const n = code ? visits.get(code)?.visits ?? 0 : abroadOf(visits).length;
@@ -22,9 +23,9 @@ export function MapCard({ region, visits, trips }: { region: string | null; visi
   const title = useMemo(() => {
     if (!land) return;
     const q = quests(trips), t = titles(q.best, q.done);
-    return jp ? t.filter((t) => t.id.startsWith("jp") && t.got >= t.need).at(-1) : titleNow(t, picked);
-  }, [land, jp, trips, picked, adj]);
-  const Box = ours || (jp && n) ? "button" : "div";
+    return far ? t.filter((t) => t.id.startsWith(code!.toLowerCase()) && t.got >= t.need).at(-1) : titleNow(t, picked);
+  }, [land, code, trips, picked, adj]);
+  const Box = ours || (far && n) ? "button" : "div";
   return (
     <section className="hud card" aria-label={`${name} 지도`}>
       <div className="hud-top">
@@ -60,10 +61,10 @@ export const Flags = ({ list }: { list: { code: string; n: number }[] }) => list
 });
 
 /** 조금만 더 하면 되는 퀘스트 하나. 누르면 전부 보기 */
-export function Goal({ trips, japan }: { trips: TripFull[]; japan?: boolean }) {
+export function Goal({ trips, land }: { trips: TripFull[]; land?: string }) {
   const adj = useAdj();
   // 이번 주, 이달 퀘스트를 깰 때까지는 그것부터
-  const q = useMemo(() => { const open = quests(trips).open, jp = japan && open.find(isJapan); if (jp) return jp; const w = weekQuest(trips), m = monthQuest(trips, today().slice(0, 7)); return w.got < w.need ? w : m.got < m.need ? m : open.find((x) => !isJapan(x)); }, [trips, adj, japan]);
+  const q = useMemo(() => { const open = quests(trips).open, far = land && open.find((x) => questLand(x) === land); if (far) return far; const w = weekQuest(trips), m = monthQuest(trips, today().slice(0, 7)); return w.got < w.need ? w : m.got < m.need ? m : open.find((x) => !questLand(x)); }, [trips, adj, land]);
   const month = q && "month" in q ? q.month : 0;
   const left = q ? q.need - q.got : 0;
   return (
