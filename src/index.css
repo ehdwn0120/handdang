@@ -38,6 +38,7 @@
   --map-shade: #a9cde2;
   --clay-base: #ffffff;
   --map-far: #e3e8ee; /* 지금 보는 곳 바깥 땅 */
+  --map-soft: rgba(20, 60, 80, .22); /* 땅 안쪽 가장자리 그늘 */
   --map-edge: #8fa6b8; /* 지금 보는 곳의 테두리와 그림자 */
   --map-edge-shade: rgba(40, 70, 95, .45);
   --map-far-v: #cdebe3;
@@ -83,6 +84,7 @@
   --map-shade: #0d161e;
   --clay-base: #46545f;
   --map-far: #1f2b35;
+  --map-soft: rgba(0, 0, 0, .35);
   --map-edge: #6f8596;
   --map-edge-shade: rgba(0, 0, 0, .6);
   --map-far-v: #203a39;

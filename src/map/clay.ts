@@ -1,5 +1,5 @@
-// 입체 점토 지도: 색 없는 3D 그림(art/map.py로 만듦)에 다녀온 만큼 색을 입혀 지도 위에 덮음
-export type Clay = { key: string; at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray; seams?: ReturnType<typeof seams>; edge?: { color: string; canvas: HTMLCanvasElement }; look?: string /* 마지막으로 입힌 색 */ };
+// 입체 점토 지도: 색 없는 3D 그림(art/map.py로 만듦)에 다녀온 만큼 색을 입힘 (룰렛, 예전에 다녀온 곳). 큰 지도는 scripts/build-smooth.py의 땅으로 그림
+export type Clay = { key: string; at: [[number, number], [number, number], [number, number], [number, number]]; codes: string[]; far?: GeoJSON.FeatureCollection; names?: Record<string, [number, number]>; canvas: HTMLCanvasElement; art: ImageData; ids: Uint8ClampedArray; seams?: ReturnType<typeof seams>; look?: string /* 마지막으로 입힌 색 */ };
 const cache = new Map<string, Promise<Clay | null>>();
 
 /** 이 지역의 점토 지도. 없거나 못 불러오면 null (그러면 평면 지도 그대로) */
@@ -31,8 +31,8 @@ const rgb = (hex: string) => (hex.length < 6 ? [1, 2, 3].map((i) => parseInt(hex
 const WARM = [0.75, 1.1, 1.5]; // 그늘을 회색 대신 따뜻한 색으로
 const TOP = 240; // 그림에서 땅 윗면의 밝기
 
-/** color(code) = 땅 색, base = 흰 받침 색, mine(code) = 우리 땅 (붙어 있으면 사이의 흰 선도 칠해 하나로 이음), unit(code) = 한 덩어리로 보일 땅 (한 시의 구들) */
-export function tint(c: Clay, color: (code: string) => string, base: string, mine: (code: string) => boolean = () => false, unit: (code: string) => string = (code) => code) {
+/** color(code) = 땅 색, base = 흰 받침 색, unit(code) = 한 덩어리로 보일 땅 (한 시의 구들) */
+export function tint(c: Clay, color: (code: string) => string, base: string, unit: (code: string) => string = (code) => code) {
   c.look = undefined;
   const land = c.codes.map((code) => rgb(color(code)));
   const table = [rgb(base).map((v) => Uint8ClampedArray.from({ length: 256 }, (_, i) => (v * i) / 255)),
@@ -43,12 +43,12 @@ export function tint(c: Clay, color: (code: string) => string, base: string, min
     const t = table[c.ids[i]] ?? table[0];
     o[i] = t[0][a[i]]; o[i + 1] = t[1][a[i + 1]]; o[i + 2] = t[2][a[i + 2]]; o[i + 3] = a[i + 3];
   }
-  const own = [false, ...c.codes.map(mine)], one = ["", ...c.codes.map(unit)];
-  if (own.filter(Boolean).length > 1 || new Set(one).size < one.length) {
+  const one = ["", ...c.codes.map(unit)];
+  if (new Set(one).size < one.length) {
     const { at, near, far } = c.seams ??= seams(c);
     for (let k = 0; k < at.length; k++) {
       const x = near[k], y = far[k];
-      if (!((own[x] && own[y]) || one[x] === one[y])) continue;
+      if (one[x] !== one[y]) continue;
       const j = at[k] * 4, t = table[x];
       for (let z = 0; z < 3; z++) o[j + z] = t[z][225];
     }
@@ -77,15 +77,6 @@ function seams(c: Clay) {
   for (let y = 0; y < h; y++) sew(y * w, 1, w);
   for (let x = 0; x < w; x++) sew(x, w, h);
   return { at: Uint32Array.from(at), near: Uint8Array.from(near), far: Uint8Array.from(far) };
-}
-
-const merc = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-/** 그림에서 누른 자리의 지역. 둥글게 편 경계 그대로라 보이는 땅이 눌림 (받침·바다면 null) */
-export function clayAt(c: Clay, lng: number, lat: number): string | null {
-  const [[w, n], , [e, s]] = c.at;
-  const x = Math.floor(((lng - w) / (e - w)) * c.art.width), y = Math.floor(((merc(n) - merc(lat)) / (merc(n) - merc(s))) * c.art.height);
-  if (x < 0 || y < 0 || x >= c.art.width || y >= c.art.height) return null;
-  return c.codes[c.ids[(y * c.art.width + x) * 4] - 1] ?? null;
 }
 
 /** 누른 화면 좌표 → 지역 */

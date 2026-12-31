@@ -42,7 +42,7 @@ export default function Old({ trips }: { trips: TripFull[] }) {
       if (!c || !live || !canvas.current) return;
       const color = sido ? (z: string) => (locked.has(own(z)) ? "--v3" : has(own(z)) ? "--v1" : "")
         : (s: string) => (locked.has(s) || [...on].some((x) => x.startsWith(s)) ? "--v1" : "");
-      tint(c, (z) => css(color(z) || "--map-land"), css("--clay-base"), (z) => !!color(z), cityOf);
+      tint(c, (z) => css(color(z) || "--map-land"), css("--clay-base"), cityOf);
       at.current = drawClay(c, canvas.current);
     });
     return () => { live = false; };

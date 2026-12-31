@@ -40,7 +40,7 @@ export function findRegions(q: string): Hit[] {
     korea(code);
   }
   for (const c of searchCities(q, 8)) {
-    if (c.country === "KR" || !getRegion(c.country) || out.some((h) => (h.spot ?? h.name) === c.name.replace(/[시도]$/, "") && h.code?.startsWith(`${c.country}-`))) continue; // 위에 이미 나온 곳
+    if (c.country === "KR" || !getRegion(c.country) || out.some((h) => bare(h.spot ?? h.name) === bare(c.name) && h.code?.startsWith(`${c.country}-`))) continue; // 위에 이미 나온 곳
     out.push({ key: c.country + c.en + c.lat, code: c.country, name: c.name, sub: `${getRegion(c.country)!.name} · ${c.en}`, at: [c.lng, c.lat], part: true });
   }
   // 이름이 꼭 맞는 곳, 그 이름으로 시작하는 곳, 나머지 순. 같으면 큰 지역부터

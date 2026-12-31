@@ -11,7 +11,6 @@ import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
 import { flagShape } from "./flagShapes";
 import { callPref, known, shortPref, ZONES } from "../geo/japan";
-import { clayAt, loadClay, tint, type Clay } from "./clay";
 import "./map.css";
 
 type Props = {
@@ -40,7 +39,7 @@ const OFM = "https://tiles.openfreemap.org/planet";
 /* ---------- 국기 ---------- */
 let flagColors: Record<string, string> | null = null;
 /** 멀리 떨어진 섬까지 담으면 본토가 너무 작아지는 나라: 처음 보여 줄 범위 */
-const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6], JP: [127.2, 26.1, 145.9, 45.6], "JP:규슈": [128.6, 31, 132.1, 34.7], "JP-13": [139.56, 35.52, 139.93, 35.82] };
+const MAIN: Record<string, [number, number, number, number]> = { FR: [-5.2, 41.2, 9.7, 51.2], ES: [-9.5, 35.8, 4.4, 43.9], EC: [-81.1, -5.1, -75.1, 1.6], JP: [127.2, 26.1, 145.9, 45.6], "JP:규슈": [128.6, 31, 132.1, 34.7], "KR-28": [126.07, 37.18, 126.81, 37.85], "JP-13": [139.56, 35.52, 139.93, 35.82] };
 /** 나라를 화면에 맞출 때의 범위. 날짜변경선에 걸친 나라(미국·러시아 등)는 가운데만 */
 const boxOf = (r: { code: string; bbox: [number, number, number, number]; center: [number, number] }): [number, number, number, number] => {
   const [w, s, e, n] = MAIN[r.code] ?? r.bbox;
@@ -77,7 +76,7 @@ function countryColor(iso: string | undefined | null): string | null {
   const c = iso && flagColors?.[iso];
   return c ? tame(c) : null;
 }
-/** 독도. 경계 자료에는 너무 작아서 빠져 있음. 전국·경북은 그림에 있고(scripts/add-dokdo.py), 다른 단계는 작은 그림 표시로 */
+/** 독도. 경계 자료에는 너무 작아서 빠져 있음. 전국·경북은 땅 자료에 넣어 두었고(scripts/build-smooth.py), 다른 단계는 작은 그림 표시로 */
 const DOKDO: [number, number] = [131.8665, 37.2415];
 const STEP_OPACITY = [0, 0.35, 0.55, 0.75, 0.95];
 
@@ -104,19 +103,8 @@ async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection 
   return features.length ? { type: "FeatureCollection", features } : null; // 제주는 둘레가 바다
 }
 
-/** 입체 땅 둘레의 테두리와 그림자 */
-function edgeOf(c: Clay, color: string, shade: string) {
-  if (c.edge?.color === color) return c.edge.canvas;
-  const to = Object.assign(document.createElement("canvas"), { width: c.canvas.width, height: c.canvas.height }), x = to.getContext("2d")!, R = c.canvas.width / 150;
-  const one = Object.assign(document.createElement("canvas"), { width: to.width, height: to.height }), y = one.getContext("2d")!;
-  // 그림에 든 옅은 그림자는 빼고 땅만
-  const d = new ImageData(new Uint8ClampedArray(c.art.data), to.width, to.height); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 235 ? 255 : 0;
-  y.putImageData(d, 0, 0); y.globalCompositeOperation = "source-in"; y.fillStyle = color; y.fillRect(0, 0, to.width, to.height);
-  x.shadowColor = shade; x.shadowBlur = R * 5; x.shadowOffsetY = R * 2; x.drawImage(one, 0, 0); x.shadowColor = "transparent";
-  for (let k = 0; k < 24; k++) x.drawImage(one, Math.cos(k * Math.PI / 12) * R, Math.sin(k * Math.PI / 12) * R);
-  c.edge = { color, canvas: to };
-  return to;
-}
+/** 경계를 매끈하게 편 땅으로 그리는 단계: 우리나라 전국과 시·도 안쪽 (scripts/build-smooth.py) */
+const isSmooth = (key: string) => /^KR(-\d{2})?$/.test(key);
 
 /** 현재 지역까지의 경로에서 보여 줄 경계 레이어 목록 */
 function layersFor(region: string | null): LayerSpec[] {
@@ -124,7 +112,7 @@ function layersFor(region: string | null): LayerSpec[] {
   if (!region) return out;
   const path = mapPath(region);
   for (const c of path) {
-    const url = childLayerUrl(c);
+    const url = isSmooth(c) ? `geo/clay/${c === "KR" ? "kr" : c.slice(3)}-v.json` : childLayerUrl(c);
     if (!url) break;
     out[out.length - 1].hide = c; // 상위 레이어에서 이 지역은 하위 레이어가 덮으므로 숨김
     out.push({ key: c, url, depth: out.length, hide: null });
@@ -183,7 +171,6 @@ export default function MapView(p: Props) {
   const near = useRef<GeoJSON.FeatureCollection | null>(null), nearNames = useRef<maplibregl.Marker[]>([]), inner = useRef<GeoJSON.Feature[]>([]);
   const homeMarker = useRef<maplibregl.Marker | null>(null);
   const worldGeo = useRef<Map<string, { geom: GeoJSON.Geometry; at: [number, number] | null }>>(new Map());
-  const clay = useRef<Awaited<ReturnType<typeof loadClay>>>(null); // 지금 단계의 입체 지도
   const flagLayers = useRef<Map<string, number>>(new Map()); // 레이어 id → 투명도
   const props = useRef(p);
   props.current = p;
@@ -222,8 +209,6 @@ export default function MapView(p: Props) {
     });
 
     m.on("click", (e) => {
-      const seen = clay.current && clayAt(clay.current, e.lngLat.lng, e.lngLat.lat);
-      if (seen) return props.current.onTap(cityOf(seen), { drillable: !!childLayerUrl(cityOf(seen)), inFocus: true });
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       const by = m.getLayer("fill-near") && !m.queryRenderedFeatures(e.point, { layers: [ids.at(-1)!] }).length && m.queryRenderedFeatures(e.point, { layers: ["fill-near"] })[0];
       if (by) { const c = nearUnit(by.properties.code); return props.current.onTap(c, { drillable: !!childLayerUrl(c), inFocus: false }); }
@@ -315,10 +300,10 @@ export default function MapView(p: Props) {
       const m = map.current!;
       const want = layersFor(p.region);
       const deep = want[want.length - 1].key;
-      const [towns, around, datas, art] = await Promise.all([isPref(p.region) ? townSpots(p.region!).catch(() => []) : [], nearOf(p.region), Promise.all(want.map(async (l) => {
+      const [towns, around, datas] = await Promise.all([isPref(p.region) ? townSpots(p.region!).catch(() => []) : [], nearOf(p.region), Promise.all(want.map(async (l) => {
         const g = await loadGeo(l.url);
         return isWhole(l.key) ? { ...g, features: g.features.filter((f) => partsOf(l.key).includes(f.properties!.code)) } : g;
-      })), loadClay(deep)]);
+      }))]);
       if (cancelled) return;
       if (glide.current?.to !== p.region) glide.current = null;
       if (shown.current !== undefined && shown.current !== p.region) await melt(m);
@@ -328,7 +313,7 @@ export default function MapView(p: Props) {
       // 필요 없는 레이어 제거
       for (const l of active.current) {
         if (!want.some((w) => w.key === l.key)) {
-          for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `fill-${l.key}`, `rim-${l.key}`, `shade-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
+          for (const id of [`sel-${l.key}`, `plan-${l.key}`, `line-${l.key}`, `soft-${l.key}`, `fill-${l.key}`, `rim-${l.key}`, `shade-${l.key}`]) if (m.getLayer(id)) m.removeLayer(id);
           if (m.getSource(`src-${l.key}`)) m.removeSource(`src-${l.key}`);
           if (l.key === "JP" && m.getSource("edge-JP")) m.removeSource("edge-JP");
         }
@@ -342,6 +327,8 @@ export default function MapView(p: Props) {
         m.addLayer({ id: `shade-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": l.key === "JP" ? 5 : 9, "line-translate": [0, l.key === "JP" ? 4 : 5] } }, "ofm-water");
         m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": l.key === "JP" ? 4 : 8 } }, "ofm-water");
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
+        // 땅 안쪽 가장자리의 옅은 그늘
+        if (isSmooth(l.key)) m.addLayer({ id: `soft-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: l.key === "KR" ? { "line-width": 9, "line-blur": 7, "line-offset": 1.5 } : { "line-width": 6, "line-blur": 5, "line-offset": 1 } }, "ofm-water");
         if (l.key === "JP") m.addSource("edge-JP", { type: "geojson", data: { type: "FeatureCollection", features: [] } }), void loadGeo(EDGE).then((d) => m.getSource<maplibregl.GeoJSONSource>("edge-JP")?.setData(d)).catch(() => {});
         m.addLayer({ id: `line-${l.key}`, type: "line", source: l.key === "JP" ? "edge-JP" : `src-${l.key}`, layout: round, paint: {} }, "ofm-water");
         m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
@@ -351,7 +338,7 @@ export default function MapView(p: Props) {
       for (const l of want) {
         for (const k of ["shade", "rim", "fill"]) m.moveLayer(`${k}-${l.key}`, "ofm-water");
         if (l.key === "world") for (const id of flagLayers.current.keys()) m.moveLayer(id, "ofm-water");
-        m.moveLayer(`line-${l.key}`, "ofm-water");
+        for (const k of ["soft", "line"]) if (m.getLayer(`${k}-${l.key}`)) m.moveLayer(`${k}-${l.key}`, "ofm-water");
       }
       for (const l of want) { m.moveLayer(`plan-${l.key}`); m.moveLayer(`sel-${l.key}`); }
       for (const id of ["line-near", "fill-near"]) if (m.getLayer(id)) m.removeLayer(id);
@@ -364,8 +351,6 @@ export default function MapView(p: Props) {
         m.addLayer({ id: "line-near", type: "line", source: NEAR, layout: { "line-join": "round" }, paint: { "line-width": 1.2 } }, `shade-${deep}`);
       }
       active.current = want;
-      clay.current = art;
-      for (const id of ["clay", "edge"]) if (m.getLayer(id)) { m.removeLayer(id); m.removeSource(id); }
       worldGeo.current = new Map(mainland(datas[0].features).map((f) => [f.properties!.code as string, {
         geom: f.geometry, at: f.properties!.lx != null ? [f.properties!.lx, f.properties!.ly] as [number, number] : null,
       }]));
@@ -437,8 +422,6 @@ export default function MapView(p: Props) {
       return;
     }
     let [w, s, e, n] = boxOf(r);
-    const art = clay.current;
-    if (art?.far) [[w, n], , [e, s]] = art.at; // 먼 섬까지 다 넣으면 본토가 너무 작아짐
     const spot = props.current.spot?.at;
     if (spot) [w, s, e, n] = [Math.min(w, spot[0]), Math.min(s, spot[1]), Math.max(e, spot[0]), Math.max(n, spot[1])]; // 독도처럼 지역 범위 밖에 있는 곳도 보이게
     if (region === "KR") s = 33.1; // 나라 범위에 제주가 빠져 있어서 넣음
@@ -490,34 +473,11 @@ export default function MapView(p: Props) {
     const fallback = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
     const lineC = css("--map-line");
     // 고른 곳과 계획한 곳은 빨간 선 대신 땅 색으로 (선은 둥근 땅과 어긋나고 눈에 거슬림)
-    const n = active.current.length, unit = unitOf(active.current[n - 1]?.key ?? ""), all = (l: string[]) => l.flatMap((c) => partsOf(unit(c)));
+    const n = active.current.length, isDeepSmooth = isSmooth(active.current[n - 1]?.key ?? ""), unit = unitOf(active.current[n - 1]?.key ?? ""), all = (l: string[]) => [...new Set(l.flatMap((c) => [unit(c), ...partsOf(unit(c))]))];
     const picked = pick ? all(selected) : [];
     const planned = pick ? [] : all(props.current.plans ?? []);
     const shade = (c: string) => picked.includes(c) ? css("--pick") : fallback[shadeStep(visits.get(unit(c))?.visits ?? 0)] || (planned.includes(c) ? css("--plan") : "");
     const lit = (v: unknown) => ["literal", v] as unknown as ExpressionSpecification;
-
-    // 입체 지도가 있는 단계: 점토 그림에 색을 입혀 덮고, 아래 평면 지도는 누르는 자리로만 씀
-    const art = clay.current;
-    // 색이 그대로면 다시 칠하지 않음 (메뉴를 누를 때마다 온 지도를 칠하느라 멈칫했음)
-    const mine = (c: string) => visits.has(unit(c)) && !picked.includes(c);
-    const look = art ? css("--clay-base") + art.codes.map((c) => (shade(c) || css("--map-land")) + +mine(c)).join() : "";
-    if (art && !(m.getLayer("clay") && art.look === look)) {
-      if (art.look !== look) tint(art, (c) => shade(c) || css("--map-land"), css("--clay-base"), mine, unit);
-      art.look = look;
-      if (m.getLayer("clay")) { m.removeLayer("clay"); m.removeSource("clay"); }
-      if (m.getLayer("edge")) { m.removeLayer("edge"); m.removeSource("edge"); }
-      if (art.key !== "KR") { m.addSource("edge", { type: "canvas", canvas: edgeOf(art, css("--map-edge"), css("--map-edge-shade")), animate: false, coordinates: art.at }); m.addLayer({ id: "edge", type: "raster", source: "edge", paint: { "raster-fade-duration": 0 } }, "ofm-water"); }
-      m.addSource("clay", { type: "canvas", canvas: art.canvas, animate: false, coordinates: art.at });
-      m.addLayer({ id: "clay", type: "raster", source: "clay", paint: { "raster-fade-duration": 0 } }, "ofm-water");
-    }
-    // 입체 그림에 못 넣은 먼 섬(백령도 등)은 평면으로
-    if (m.getSource("far")) { m.removeLayer("far-rim"); m.removeLayer("far"); m.removeSource("far"); }
-    if (art?.far) {
-      m.addSource("far", { type: "geojson", data: art.far });
-      m.addLayer({ id: "far-rim", type: "line", source: "far", layout: { "line-join": "round" }, paint: { "line-width": 8, "line-color": lineC } }, "ofm-water");
-      const col = new Map(art.far.features.map((f) => [f.properties!.code as string, shade(f.properties!.code) || css("--map-land")]));
-      m.addLayer({ id: "far", type: "fill", source: "far", paint: { "fill-color": ["match", ["get", "code"], ...[...col].flat(), css("--map-land")] as unknown as ExpressionSpecification } }, "ofm-water");
-    }
 
     if (near.current && m.getLayer("fill-near")) {
       const been = near.current.features.map((f) => f.properties!.code as string).filter((c) => visits.has(c) || visits.has(nearUnit(c)));
@@ -534,7 +494,7 @@ export default function MapView(p: Props) {
       const parts = (c: string) => (isWhole(l.key) ? [c] : isWhole(c) ? [c, ...partsOf(c)] : cityOf(c) === c ? [c] : []); // 시를 다녀왔으면 구를 모두
       for (const [code, v] of [...visits].flatMap(([c, v]) => parts(c).map((x) => [x, v] as const))) {
         const s = shadeStep(v.visits);
-        if (!s || (art && code === l.hide) || (isDeep && picked.includes(code))) continue;
+        if (!s || (isDeepSmooth && code === l.hide) || (isDeep && picked.includes(code))) continue;
         if (l.key === "world" && isDeep) {
           // 세계 단계: 나라 모양 국기 (국기가 없으면 단계색). 아래엔 대표색을 깔아 본토 밖 섬도 칠해지게
           const c = code.length === 2 && flagColors?.[code] ? countryColor(code) : null;
@@ -553,21 +513,22 @@ export default function MapView(p: Props) {
       const color = colorPairs.length ? (["match", ["get", "code"], ...colorPairs, land] as unknown as ExpressionSpecification) : land;
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!", ["in", ["get", "code"], lit([l.hide, ...partsOf(l.hide)])]] : null;
-      for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `line-${l.key}`]) m.setFilter(id, hideFilter);
-      if (art && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 입체 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
-      const thick = isDeep && l.key !== "world" && !art ? 1 : 0;
+      for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `soft-${l.key}`, `line-${l.key}`]) if (m.getLayer(id)) m.setFilter(id, hideFilter);
+      if (isDeepSmooth && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
+      const thick = isDeep && l.key !== "world" ? 1 : 0;
       const ring = /^(KR|JP)-/.test(l.key); // 우리나라 안에서는 지금 보는 곳에 테두리를 둘러 둘레와 구분
       m.setPaintProperty(`shade-${l.key}`, "line-color", css(ring ? "--map-edge" : "--map-shade"));
-      if (ring) { m.setPaintProperty(`shade-${l.key}`, "line-width", 11); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, 1.5]); }
+      if (isSmooth(l.key)) { m.setPaintProperty(`rim-${l.key}`, "line-width", ["case", ["has", "isle"], 5, 11]); m.setPaintProperty(`shade-${l.key}`, "line-width", ["case", ["has", "isle"], ring ? 7 : 6, ring ? 14 : 12]); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, ring ? 1.5 : 4]); }
+      else if (ring) { m.setPaintProperty(`shade-${l.key}`, "line-width", 11); m.setPaintProperty(`shade-${l.key}`, "line-translate", [0, 1.5]); }
       m.setPaintProperty(`rim-${l.key}`, "line-color", l.key === "JP" ? ["match", ["get", "code"], "JP-47", shade("JP-47") || lineC, lineC] : lineC); // 오키나와는 작아서 테두리까지 칠해야 보임
       for (const k of ["shade", "rim"]) m.setPaintProperty(`${k}-${l.key}`, "line-opacity", thick);
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
       m.setPaintProperty(`fill-${l.key}`, "fill-opacity", opacity);
       m.setPaintProperty(`line-${l.key}`, "line-color", lineC);
-      m.setPaintProperty(`line-${l.key}`, "line-width", isDeep ? 1.8 : 0.7);
+      m.setPaintProperty(`line-${l.key}`, "line-width", !isDeep ? 0.7 : isSmooth(l.key) ? ["case", ["has", "isle"], 0.6, l.key === "KR" ? 2.4 : 1.8] : 1.8);
       // 바로 위 단계만 경계선을 보여 줌 (더 위 단계는 단순화가 거칠어서 확대하면 지저분함)
-      m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 && !(isDeep && art) ? 1 : 0);
-      if (isDeep && art) m.setPaintProperty(`fill-${l.key}`, "fill-opacity", 0);
+      m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
+      if (m.getLayer(`soft-${l.key}`)) { m.setPaintProperty(`soft-${l.key}`, "line-color", css("--map-soft")); m.setPaintProperty(`soft-${l.key}`, "line-opacity", ["case", ["has", "isle"], 0, thick]); }
 
       if (l.key === "world") {
         const want = new Map<string, number>();
@@ -597,9 +558,10 @@ export default function MapView(p: Props) {
     const deep = datas[datas.length - 1];
     const unit = unitOf(want[want.length - 1].key), spots = new Map<string, [number, number][]>(), name = new Map<string, string>();
     for (const { properties: f } of want.length === 1 ? mainland(deep.features) : deep.features) {
+      if (f!.isle && f!.lx == null) continue; // 딸린 섬: 이름은 본토에 한 번
       const c = unit(f!.code);
       name.set(c, f!.name);
-      spots.set(c, [...(spots.get(c) ?? []), clay.current?.names?.[f!.code] ?? [f!.lx, f!.ly]]);
+      spots.set(c, [...(spots.get(c) ?? []), [f!.lx, f!.ly]]);
     }
     labelData.current = [...spots].filter(([code]) => code !== want[want.length - 1].hide).map(([code, at]) => ({
       code, name: isWhole(code) ? getRegion(code)!.name : cityOf(code) !== code ? guName(code) : name.get(code)!,
@@ -646,7 +608,7 @@ export default function MapView(p: Props) {
   /** 둘레 이름: 화면에 보이는 부분의 가운데쯤에. 지금 보는 곳과 다른 이름을 안 가리는 자리를 찾고, 좁으면 작은 글씨로 */
   const named = useRef("");
   function nameNear() {
-    const m = map.current!, G = 3, art = clay.current, view = [props.current.region, m.getCenter(), m.getZoom(), props.current.bottomInset, props.current.pick].join();
+    const m = map.current!, G = 3, view = [props.current.region, m.getCenter(), m.getZoom(), props.current.bottomInset, props.current.pick].join();
     if (view === named.current) return; // 지도가 그대로면 다시 찾지 않음
     named.current = view;
     nearNames.current.forEach((mk) => mk.remove());
@@ -663,15 +625,9 @@ export default function MapView(p: Props) {
     };
     const codes = [...new Set(near.current.features.map((f) => nearUnit(f.properties!.code)))];
     for (const f of near.current.features) fill(f, `rgb(${codes.indexOf(nearUnit(f.properties!.code)) + 1},0,0)`);
-    if (!art) for (const f of inner.current) fill(f, "rgb(255,0,0)");
+    for (const f of inner.current) fill(f, "rgb(255,0,0)");
     const px = x.getImageData(0, 0, W, H).data, id = new Uint8Array(W * H);
     for (let i = 0; i < id.length; i++) id[i] = px[i * 4 + 3] <= 250 ? 0 : px[i * 4] > codes.length ? 255 : px[i * 4]; // 경계에서 섞인 색은 지금 보는 곳으로
-    if (art) { // 입체 그림은 둥글게 펴져 있어서 보이는 그대로 뺌
-      const [l, t] = at(art.at[0]), [r, b] = at(art.at[2]);
-      x.clearRect(0, 0, W, H); x.drawImage(art.canvas, l, t, r - l, b - t);
-      const o = x.getImageData(0, 0, W, H).data;
-      for (let i = 0; i < id.length; i++) if (o[i * 4 + 3] > 150) id[i] = 255;
-    }
     const spots = new Map<number, number[]>();
     for (let j = top; j < H; j += 2) for (let i = 1; i < W; i += 2) { const c = id[j * W + i]; if (c && c < 255) (spots.get(c) ?? spots.set(c, []).get(c)!).push(j * W + i); }
     const boxes = labels.current.map((mk) => mk.getElement()).filter((e) => !e.classList.contains("is-hidden")).map((e) => e.getBoundingClientRect()).map((r) => [r.left / G, r.top / G, r.right / G, r.bottom / G]);
