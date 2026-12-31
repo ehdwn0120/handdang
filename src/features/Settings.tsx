@@ -3,7 +3,7 @@ import { ask, toast } from "../lib/Dialog";
 import { useSession } from "../sync/auth";
 import { goKakao, KAKAO_LOGIN } from "../sync/kakao";
 import { hasSupabase } from "../sync/supabase";
-import { deleteAccount, familyNames, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
+import { deleteAccount, familyNames, giveOwner, leave, leaveTeam, newFamilyInvite, migratePhotos, photoUsage, removeMember, saveMyName, setTeamName, teamLabel, syncNow, unsentAll, useMe, useTeams, useSync, verifyPhotos, type Usage } from "../sync/sync";
 import { installMode, promptInstall, useInstall } from "../lib/install";
 import { InstallGuide } from "./InstallPrompt";
 import { exportJSON, importJSON, KEEP_MS, restoreTrip, useTrash } from "../data/repo";
@@ -60,6 +60,11 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
   }
 
   const label = teamLabel(me?.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name);
+
+  async function hand(n: { id: string; name: string }) {
+    if (!(await ask({ title: `'${n.name}' 님에게 팀장을 넘길까요?`, message: "나는 팀원이 돼요. 초대, 내보내기, 이 팀 기록 모두 지우기는 새 팀장이 해요. 되돌리려면 새 팀장이 다시 넘겨줘야 해요.", ok: "넘기기" }))) return;
+    try { await giveOwner(n.id); toast(`이제 '${n.name}' 님이 팀장이에요`); setNames(await familyNames()); back(); } catch (x) { toast(why(x)); }
+  }
 
   const people = (edit: boolean) => names.map((n) => (
     <div className="set-row" key={n.id}>
@@ -170,6 +175,10 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {pop === "set-who" && <Pane title={`팀원 ${names.length}명`}>{people(false)}</Pane>}
 
+        {pop === "set-boss" && me?.role === "owner" && (
+          <Pane title="누구에게 팀장을 넘길까요?">{names.filter((n) => !n.owner).map((n) => <Row key={n.id} label={n.name} onClick={() => void hand(n)} />)}</Pane>
+        )}
+
         {pop === "set-team" && me?.family_id && (
           <Pane title="팀 관리">
             <Row label="팀 이름" value={label} open={editTeam} onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
@@ -189,6 +198,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             {hidden.map((n) => <div className="set-row" key={n}><span className="set-l">{n}</span><button className="set-act" onClick={() => { unhide(n); toast(`'${n}' 님 글이 다시 보여요`); }}>다시 보기</button></div>)}
             {(many || me.admin || me.open_signup) && <>{many ? <h3 className="set-line">내 팀</h3> : <hr />}<TeamList onSame={back} /></>}
             {((many && names.length > 1) || me.role === "owner") && <hr />}
+            {me.role === "owner" && names.length > 1 && <Row label="팀장 넘기기" onClick={() => go({ pop: "set-boss" })} />}
             {many && names.length > 1 && <Row label="이 팀에서 나가기" onClick={() => void quit()} />}
             {me.role === "owner" && <Row label="이 팀 기록 모두 지우기" danger onClick={() => void remove("delete_family")} />}
           </Pane>

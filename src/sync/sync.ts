@@ -301,6 +301,12 @@ export async function familyNames(): Promise<{ id: string; name: string; owner: 
 /** 가족장: 구성원 내보내기 (그 사람이 쓴 기록은 가족에 남음) */
 export const removeMember = (id: string) => rpc<void>("remove_member", { p_user: id });
 
+/** 팀장: 다른 팀원에게 팀장을 넘기고 나는 팀원이 됨 (owner.sql) */
+export async function giveOwner(id: string) {
+  await rpc<void>("give_owner", { p_user: id });
+  useMe.setState(({ me }) => ({ me: me && { ...me, role: "member" } }));
+}
+
 /** 계정 지우기 / 가족 전체 지우기 → 이 기기 기록도 지우고 로그아웃 */
 export async function deleteAccount(action: "delete_me" | "delete_family") {
   const more = action === "delete_family" && useTeams.getState().teams.length > 1; // 다른 팀이 있으면 로그아웃하지 않고 그리로
