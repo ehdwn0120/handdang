@@ -678,11 +678,10 @@ export default function MapView(p: Props) {
     const path = props.current.cat ? mapPath(props.current.cat) : [];
     const at = labelData.current.find((d) => path.includes(d.code));
     if (!at || active.current.length === 1) return;
-    const d = document.createElement("div"), pic = d.appendChild(document.createElement("i")); // 바깥 상자는 지도가 옮기므로 움직임은 안쪽 그림에
+    const d = document.createElement("div"), pic = d.appendChild(document.createElement("i")); // 바깥 상자는 지도가 옮기므로 커지고 작아지는 것은 안쪽 그림에
     d.className = catWas.current === props.current.cat ? "map-cat" : "map-cat hop";
     const small = props.current.region === "JP"; // 이름이 촘촘한 일본 전체 지도: 작게, 옆 이름에 안 닿게 왼쪽으로
-    d.classList.toggle("small", small || aside.current.small);
-    pic.style.translate = `${aside.current.x}px ${aside.current.y}px`; // 이름을 다시 놓을 때 서 있던 자리에서 이어 감
+    d.classList.toggle("small", small || tight.current);
     catWas.current = props.current.cat ?? null;
     pic.style.backgroundImage = `url(${catSrc(catNow(usePrefs.getState().cat))})`;
     d.setAttribute("aria-hidden", "true");
@@ -764,27 +763,18 @@ export default function MapView(p: Props) {
       if (!fits) el.classList.add("one");
       placed.push(fits ? r : one);
     }
-    stepAside();
+    shrinkCat();
   }
-  /** 냥이가 이름을 가리면 가까운 빈자리로 비켜 섬. 좁은 곳에서는 작아져서 제 이름 바로 옆에. 지도가 움직이는 동안에도 계속 */
-  const aside = useRef({ x: 0, y: 0, small: false, at: 0 });
-  function stepAside() {
-    const cat = catMarker.current;
-    if (!cat) return;
-    const el = cat.getElement(), pic = el.firstElementChild as HTMLElement, c = el.getBoundingClientRect(), tiny = props.current.region === "JP", was = aside.current;
-    const x0 = (c.left + c.right) / 2, y0 = c.bottom; // 제 이름에 바로 선 자리
-    const words = labels.current.filter((mk) => !mk.getElement().classList.contains("is-hidden")).map((mk) => mk.getElement().getBoundingClientRect());
-    if (homeMarker.current) words.push(homeMarker.current.getElement().getBoundingClientRect());
-    let best = { x: 0, y: 0, small: tiny, cost: Infinity };
-    for (const size of tiny ? [44] : [62, 44]) for (const [x, y] of [[0, 0], [-12, 0], [12, 0], [-24, 0], [24, 0], [size / 2 + 18, size / 2 + 7], [-size / 2 - 18, size / 2 + 7], [0, size + 16]]) {
-      const l = x0 + x - size / 2 + 6, r = l + size - 12, b = y0 + y - 4, t = b - size + 8, small = size < 62;
-      const over = words.reduce((sum, q) => sum + Math.max(0, Math.min(r, q.right) - Math.max(l, q.left)) * Math.max(0, Math.min(b, q.bottom) - Math.max(t, q.top)), 0);
-      const cost = over * .3 + Math.hypot(x, y) + (small ? 12 : 0) - (over < 20 && was.x === x && was.y === y && was.small === small ? 14 : 0); // 이름을 안 가리면 서 있던 자리를 지킴 → 왔다 갔다 하지 않게
-      if (cost < best.cost) best = { x, y, small, cost };
-    }
-    el.classList.toggle("small", best.small);
-    pic.style.translate = `${best.x}px ${best.y}px`;
-    aside.current = { ...best, at: performance.now() };
+  /** 냥이는 늘 제 땅 이름 바로 위에 섬. 다른 이름을 많이 가리면 작아지기만 하고, 여유가 넉넉해져야 다시 커짐 (왔다 갔다 하지 않게) */
+  const tight = useRef(false);
+  function shrinkCat() {
+    const el = catMarker.current?.getElement();
+    if (!el || props.current.region === "JP") return;
+    const c = el.getBoundingClientRect();
+    const over = labels.current.filter((mk) => !mk.getElement().classList.contains("is-hidden")).map((mk) => mk.getElement().getBoundingClientRect())
+      .reduce((sum, q) => sum + Math.max(0, Math.min(c.right - 6, q.right) - Math.max(c.left + 6, q.left)) * Math.max(0, Math.min(c.bottom - 4, q.bottom) - Math.max(c.top + 4, q.top)), 0);
+    tight.current = over > (tight.current ? 5 : 40);
+    el.classList.toggle("small", tight.current);
   }
   useEffect(() => {
     const m = map.current!;
@@ -792,7 +782,6 @@ export default function MapView(p: Props) {
     let pause = 0;
     const moving = () => {
       spreadBadges();
-      if (performance.now() - aside.current.at > 80) stepAside();
       clearTimeout(pause); pause = window.setTimeout(f, 90); // 손가락이 잠깐 멈추면 떼기 전이라도 이름까지 다시 놓음
     };
     m.on("move", moving);
