@@ -87,6 +87,14 @@ async function send(devices: Device[], msg: { title: string; body: string; tag: 
   return ok.filter(Boolean).length;
 }
 
+const teamName = (n: unknown) => { const name = String(n ?? "").trim(); return name ? (name.endsWith("팀") ? name : `${name} 팀`) : "한땅한땅"; };
+/** 이 사람들의 폰. 스토어 앱으로 받는 사람은 크롬으로는 안 보냄. 예전 앱이 남은 폰에 두 번 울리지 않게 (그 사람의 컴퓨터 크롬에도 안 감) */
+async function devicesOf(users: string[]) {
+  const all = (users.length ? await must(db.from("push_devices").select("user_id, endpoint, p256dh, auth").in("user_id", users)) : []) ?? [];
+  const inApp = new Set(all.filter((d) => d.endpoint.startsWith(FCM)).map((d) => d.user_id));
+  return all.filter((d) => !(inApp.has(d.user_id) && d.endpoint.startsWith("https://fcm.googleapis.com/")));
+}
+
 async function run(me: string, q: Record<string, unknown>): Promise<Response> {
   if (q.op === "state") {
     const off = await must(db.from("push_off").select("family_id").eq("user_id", me));
@@ -132,18 +140,29 @@ async function run(me: string, q: Record<string, unknown>): Promise<Response> {
     if (recent!.length) return json({ sent: 0 });
     const off = new Set((await must(db.from("push_off").select("user_id").eq("family_id", trip.family_id)))!.map((x) => x.user_id));
     const to = team!.map((m) => m.user_id).filter((u) => u !== me && !off.has(u));
-    const all = (to.length ? await must(db.from("push_devices").select("user_id, endpoint, p256dh, auth").in("user_id", to)) : []) ?? [];
-    // 스토어 앱으로 받는 사람은 크롬으로는 안 보냄. 예전 앱이 남은 폰에 두 번 울리지 않게 (그 사람의 컴퓨터 크롬에도 안 감)
-    const inApp = new Set(all.filter((d) => d.endpoint.startsWith(FCM)).map((d) => d.user_id));
-    const devices = all.filter((d) => !(inApp.has(d.user_id) && d.endpoint.startsWith("https://fcm.googleapis.com/")));
+    const devices = await devicesOf(to);
     if (!devices.length) return json({ sent: 0 });
     await must(db.from("push_log").update({ sent: true }).eq("trip_id", trip.id));
     const fam = await must(db.from("families").select("name").eq("id", trip.family_id).maybeSingle());
-    const name = String(fam?.name ?? "").trim(), place = String(q.place ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+    const place = String(q.place ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
     return json({ sent: await send(devices, {
-      title: name ? (name.endsWith("팀") ? name : `${name} 팀`) : "한땅한땅",
+      title: teamName(fam?.name),
       body: `${mine.display_name || "팀원"} 님이 ${place ? `${place} ` : "새 "}여행을 남겼어요 🐾`,
       tag: trip.id, url: `?team=${trip.family_id}&open=${trip.id}`,
+    }) });
+  }
+
+  // 팀장을 넘긴 사람이 바로 부름. 표는 give_owner(owner.sql)가 넘길 때마다 하나 남김 → 지우면서 한 번만 보냄
+  if (q.op === "boss") {
+    const note = await must(db.from("push_log").delete().eq("trip_id", String(q.note)).eq("user_id", me).not("boss", "is", null).select("family_id, boss").maybeSingle());
+    if (!note) return json({ sent: 0 });
+    const { family_id, boss } = note;
+    const team = await must(db.from("members").select("user_id, display_name, role").eq("family_id", family_id));
+    if (!team!.some((m) => m.user_id === boss && m.role === "owner") || (await must(db.from("push_off").select("user_id").eq("family_id", family_id).eq("user_id", boss).maybeSingle()))) return json({ sent: 0 });
+    const fam = await must(db.from("families").select("name").eq("id", family_id).maybeSingle());
+    return json({ sent: await send(await devicesOf([boss]), {
+      title: teamName(fam?.name), body: `${team!.find((m) => m.user_id === me)?.display_name || "팀원"} 님이 팀장을 넘겨줬어요. 이제 팀장이에요!`,
+      tag: String(q.note), url: `?team=${family_id}`,
     }) });
   }
   return json({ error: "bad op" }, 400);
