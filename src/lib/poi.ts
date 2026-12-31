@@ -36,6 +36,14 @@ export function preloadKakao() {
   if (KAKAO_KEY) loadKakao().catch(() => {});
 }
 
+const kakaoHit = (d: KakaoPlace, caption: string): PoiHit => ({
+  name: d.place_name, lat: Number(d.y), lng: Number(d.x), country: "KR", caption,
+  poi: {
+    source: "kakao", id: d.id, address: d.road_address_name || d.address_name,
+    category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
+  },
+});
+
 /** near가 있으면 그 근처 radius(기본 3km) 안을 가까운 순으로 (byAccuracy면 정확도순) */
 export async function searchKakao(q: string, near?: { lat: number; lng: number } | null, radius = 3000, byAccuracy = false): Promise<PoiHit[]> {
   await loadKakao();
@@ -43,17 +51,7 @@ export async function searchKakao(q: string, near?: { lat: number; lng: number }
   return new Promise((res) => {
     places.keywordSearch(q, (data: KakaoPlace[], status: string) => {
       if (status !== window.kakao.maps.services.Status.OK) return res([]);
-      res(data.map((d) => ({
-        name: d.place_name,
-        lat: Number(d.y),
-        lng: Number(d.x),
-        country: "KR",
-        caption: `${d.category_group_name || d.category_name.split(" > ").at(-1) || ""} · ${d.road_address_name || d.address_name}`,
-        poi: {
-          source: "kakao", id: d.id, address: d.road_address_name || d.address_name,
-          category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
-        },
-      })));
+      res(data.map((d) => kakaoHit(d, `${d.category_group_name || d.category_name.split(" > ").at(-1) || ""} · ${d.road_address_name || d.address_name}`)));
     }, near
       ? { size: 15, x: near.lng, y: near.lat, radius: Math.min(20000, Math.round(radius)), sort: window.kakao.maps.services.SortBy[byAccuracy ? "ACCURACY" : "DISTANCE"] }
       : { size: 15 });
@@ -89,14 +87,7 @@ export async function searchKakaoCategory(code: "FD6" | "CE7" | "AT4" | "PK6", a
   return new Promise((res) => {
     new k.services.Places().categorySearch(code, (data: KakaoPlace[], status: string) => {
       if (status !== k.services.Status.OK) return res([]);
-      res(data.map((d) => ({
-        name: d.place_name, lat: Number(d.y), lng: Number(d.x), country: "KR",
-        caption: d.category_name.split(" > ").at(-1) || d.category_group_name,
-        poi: {
-          source: "kakao", id: d.id, address: d.road_address_name || d.address_name,
-          category: d.category_name.split(" > ").slice(-2).join(" > "), phone: d.phone, url: d.place_url,
-        },
-      })));
+      res(data.map((d) => kakaoHit(d, d.category_name.split(" > ").at(-1) || d.category_group_name)));
     }, { location: new k.LatLng(at.lat, at.lng), radius: Math.round(radius), sort: code === "PK6" ? k.services.SortBy.DISTANCE : k.services.SortBy.ACCURACY, size: 15 });
   });
 }

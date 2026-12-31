@@ -5,7 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // 워커를 한 파일로 번들해서 명시적으로 지정 (Vite 사전 번들링/빌드에서도 깨지지 않게)
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 maplibregl.setWorkerUrl(workerUrl);
-import { childLayerUrl, cityOf, getRegion, guName, isPref, isWhole, loadGeo, mapPath, partsOf, townSpots, WORLD_URL, shortSido, type Spot } from "../geo/regions";
+import { childLayerUrl, cityOf, getRegion, guName, isPref, isWhole, loadGeo, mapPath, partsOf, townSpots, WORLD_URL, shortSido, smoothUrl, type Spot } from "../geo/regions";
 import { shadeStep, type Visit } from "../data/repo";
 import { usePrefs } from "../lib/store";
 import { catNow, catSrc } from "../lib/cats";
@@ -103,16 +103,13 @@ async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection 
   return features.length ? { type: "FeatureCollection", features } : null; // 제주는 둘레가 바다
 }
 
-/** 경계를 매끈하게 편 땅으로 그리는 단계: 우리나라 전국과 시·도 안쪽 (scripts/build-smooth.py) */
-const isSmooth = (key: string) => /^KR(-\d{2})?$/.test(key);
-
 /** 현재 지역까지의 경로에서 보여 줄 경계 레이어 목록 */
 function layersFor(region: string | null): LayerSpec[] {
   const out: LayerSpec[] = [{ key: "world", url: WORLD_URL, depth: 0, hide: null }];
   if (!region) return out;
   const path = mapPath(region);
   for (const c of path) {
-    const url = isSmooth(c) ? `geo/clay/${c === "KR" ? "kr" : c.slice(3)}-v.json` : childLayerUrl(c);
+    const url = smoothUrl(c) ?? childLayerUrl(c);
     if (!url) break;
     out[out.length - 1].hide = c; // 상위 레이어에서 이 지역은 하위 레이어가 덮으므로 숨김
     out.push({ key: c, url, depth: out.length, hide: null });
@@ -328,7 +325,7 @@ export default function MapView(p: Props) {
         m.addLayer({ id: `rim-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: { "line-width": 4 } }, "ofm-water");
         m.addLayer({ id: `fill-${l.key}`, type: "fill", source: `src-${l.key}`, paint: {} }, "ofm-water");
         // 땅 안쪽 가장자리의 옅은 그늘
-        if (isSmooth(l.key)) m.addLayer({ id: `soft-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: l.key === "KR" ? { "line-width": 9, "line-blur": 7, "line-offset": 1.5 } : { "line-width": 6, "line-blur": 5, "line-offset": 1 } }, "ofm-water");
+        if (smoothUrl(l.key)) m.addLayer({ id: `soft-${l.key}`, type: "line", source: `src-${l.key}`, layout: round, paint: l.key === "KR" ? { "line-width": 9, "line-blur": 7, "line-offset": 1.5 } : { "line-width": 6, "line-blur": 5, "line-offset": 1 } }, "ofm-water");
         if (l.key === "JP") m.addSource("edge-JP", { type: "geojson", data: { type: "FeatureCollection", features: [] } }), void loadGeo(EDGE).then((d) => m.getSource<maplibregl.GeoJSONSource>("edge-JP")?.setData(d)).catch(() => {});
         m.addLayer({ id: `line-${l.key}`, type: "line", source: l.key === "JP" ? "edge-JP" : `src-${l.key}`, layout: round, paint: {} }, "ofm-water");
         m.addLayer({ id: `plan-${l.key}`, type: "line", source: `src-${l.key}`, paint: { "line-dasharray": [2, 1.5] } });
@@ -473,7 +470,7 @@ export default function MapView(p: Props) {
     const fallback = ["", css("--v1"), css("--v2"), css("--v3"), css("--v4")];
     const lineC = css("--map-line");
     // 고른 곳과 계획한 곳은 빨간 선 대신 땅 색으로 (선은 둥근 땅과 어긋나고 눈에 거슬림)
-    const n = active.current.length, isDeepSmooth = isSmooth(active.current[n - 1]?.key ?? ""), unit = unitOf(active.current[n - 1]?.key ?? ""), all = (l: string[]) => [...new Set(l.flatMap((c) => [unit(c), ...partsOf(unit(c))]))];
+    const n = active.current.length, isDeepSmooth = !!smoothUrl(active.current[n - 1]?.key ?? ""), unit = unitOf(active.current[n - 1]?.key ?? ""), all = (l: string[]) => [...new Set(l.flatMap((c) => [unit(c), ...partsOf(unit(c))]))];
     const picked = pick ? all(selected) : [];
     const planned = pick ? [] : all(props.current.plans ?? []);
     const shade = (c: string) => picked.includes(c) ? css("--pick") : fallback[shadeStep(visits.get(unit(c))?.visits ?? 0)] || (planned.includes(c) ? css("--plan") : "");
@@ -524,7 +521,7 @@ export default function MapView(p: Props) {
       m.setPaintProperty(`fill-${l.key}`, "fill-color", color);
       m.setPaintProperty(`fill-${l.key}`, "fill-opacity", opacity);
       m.setPaintProperty(`line-${l.key}`, "line-color", lineC);
-      m.setPaintProperty(`line-${l.key}`, "line-width", !isDeep ? 0.7 : isSmooth(l.key) ? ["case", ["has", "isle"], 0.6, l.key === "KR" ? 2.4 : 1.8] : 1.8);
+      m.setPaintProperty(`line-${l.key}`, "line-width", !isDeep ? 0.7 : smoothUrl(l.key) ? ["case", ["has", "isle"], 0.6, l.key === "KR" ? 2.4 : 1.8] : 1.8);
       // 바로 위 단계만 경계선을 보여 줌 (더 위 단계는 단순화가 거칠어서 확대하면 지저분함)
       m.setPaintProperty(`line-${l.key}`, "line-opacity", i >= n - 2 ? 1 : 0);
       if (m.getLayer(`soft-${l.key}`)) { m.setPaintProperty(`soft-${l.key}`, "line-color", css("--map-soft")); m.setPaintProperty(`soft-${l.key}`, "line-opacity", ["case", ["has", "isle"], 0, thick]); }

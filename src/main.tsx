@@ -24,3 +24,4 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 if (noApp) setTimeout(() => toast("앱이 없어서 웹으로 열었어요"), 600);
+void globalThis.caches?.delete("hd-clay"); // 폰에 남은 옛 지도 그림 치우기 (2027년 여름쯤 지워도 됨)

@@ -103,6 +103,9 @@ export function placePath(code: string): string[] {
   return p;
 }
 
+/** 경계를 매끈하게 편 땅으로 그리는 단계: 우리나라 전국과 시·도 안쪽 (scripts/build-smooth.py) */
+export const smoothUrl = (code: string) => (code === "KR" ? `${base}geo/clay/kr-v.json` : /^KR-\d{2}$/.test(code) ? `${base}geo/clay/${code.slice(3)}-v.json` : null);
+
 /** 하위 행정구역 파일 (한국: 시도·시군구·동, 해외: 1차 행정구역) */
 export function childLayerUrl(code: string): string | null {
   if (code === "KR") return `${base}geo/kr/sido.json`;

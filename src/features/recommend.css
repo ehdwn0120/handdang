@@ -33,8 +33,6 @@
 .route-opts button { display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line); background: none; color: var(--ink); font-size: 15px; }
 .route-opts button span { flex: none; font-size: 13px; color: var(--ink-2); }
 .route-opts button[aria-checked="true"] { border-color: var(--fact); background: var(--fact-soft); }
-.route-sum { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
-.route-sum b { color: var(--ink); }
 .route-note.flat { margin-left: 0; margin-top: 10px; line-height: 1.5; }
 .route-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
 .route-list li { display: flex; align-items: center; gap: 10px; min-height: 44px; }

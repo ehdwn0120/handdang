@@ -277,7 +277,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     if (!draft) return;
     setSaving(true);
     const before = computeVisits(trips);
-    const id = await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), author: author || "" });
+    await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), author: author || "" });
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
     const fresh = [...new Set(allCodes)].filter((c) => !before.has(c));
     if (fresh.length && !isPlan) pushStamp(fresh);
@@ -289,23 +289,24 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     // 장소가 하나면 그 지역의 상위로, 여러 곳이면 공통 상위로 이동해서 칠해진 모습 보여 주기
     const common = commonAncestor([...new Set(allCodes)]);
     go({ edit: null, pick: false, trip: null, tab: "map", region: common }, { replace: true });
-    void id;
   }
 
   const filled = !!(draft.youtube.length || draft.blogs?.length || draft.tags.length || (draft.title && draft.title !== autoTitle(placeNames)));
   const suggestRegions = photoRegions.filter((c) => !allCodes.includes(c));
   const daysDiffer = photoDays && (photoDays[0] !== draft.startDate || (photoDays[1] !== photoDays[0] ? photoDays[1] : null) !== draft.endDate);
 
+  const poiRow = (key: string, h: PoiHit, src?: string, caption = h.caption, ours = false) => (
+    <li key={key}>
+      <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
+        <Pin size={16} />
+        <span style={{ minWidth: 0 }}><b>{h.name}</b><span className="muted poi-cap">{caption}</span></span>
+        {src != null && <span className={ours ? "poi-src poi-ours" : "poi-src"}>{src}</span>}
+      </button>
+    </li>
+  );
   const jpList = jpHits.length > 0 && <>
     <li className="results-head">일본 식당·명소</li>
-    {jpHits.map((h) => (
-      <li key={keyOf(h)}>
-        <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
-          <Pin size={16} />
-          <span style={{ minWidth: 0 }}><b>{h.name}</b><span className="muted poi-cap">{h.caption}</span></span>
-        </button>
-      </li>
-    ))}
+    {jpHits.map((h) => poiRow(keyOf(h), h))}
   </>;
   // 사진에 날짜와 장소가 들어 있어서 다녀온 기록은 사진부터. 계획은 아직 사진이 없으니 아래에
   const photos = (
@@ -378,31 +379,9 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
           {(ourHits.length > 0 || nearShown.length > 0 || results.length > 0 || cityHits.length > 0 || jpHits.length > 0 || restHits.length > 0 || hitsBusy) && (
             <ul className="results" role="listbox">
               {ourHits.length > 0 && <li className="results-head">우리가 간 곳</li>}
-              {ourHits.map((o) => (
-                <li key={"our" + keyOf(o.hit)}>
-                  <button role="option" aria-selected={false} onClick={() => addPoi(o.hit)} className="poi-hit">
-                    <Pin size={16} />
-                    <span style={{ minWidth: 0 }}>
-                      <b>{o.hit.name}</b>
-                      <span className="muted poi-cap">{regionCaption(o.regionCode) || o.hit.caption}</span>
-                    </span>
-                    <span className="poi-src poi-ours">{o.n}번</span>
-                  </button>
-                </li>
-              ))}
+              {ourHits.map((o) => poiRow("our" + keyOf(o.hit), o.hit, `${o.n}번`, regionCaption(o.regionCode) || o.hit.caption, true))}
               {nearShown.length > 0 && <li className="results-head">내 근처</li>}
-              {nearShown.map((h) => (
-                <li key={"near" + keyOf(h)}>
-                  <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
-                    <Pin size={16} />
-                    <span style={{ minWidth: 0 }}>
-                      <b>{h.name}</b>
-                      <span className="muted poi-cap">{h.caption}</span>
-                    </span>
-                    <span className="poi-src">{fmtDist(h.dist)}</span>
-                  </button>
-                </li>
-              ))}
+              {nearShown.map((h) => poiRow("near" + keyOf(h), h, fmtDist(h.dist)))}
               {inJapan && jpList}
               {results.length > 0 && <li className="results-head">동네·지역</li>}
               {results.map((r) => {
@@ -431,18 +410,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
                   {!hitsBusy && romaji.length > 0 && hits.some((h) => h.country !== "KR") && <span className="muted"> · 해외는 '{romaji[0]}'로도 찾았어요</span>}
                 </li>
               )}
-              {restHits.map((h) => (
-                <li key={h.poi.source + h.poi.id}>
-                  <button role="option" aria-selected={false} onClick={() => addPoi(h)} className="poi-hit">
-                    <Pin size={16} />
-                    <span style={{ minWidth: 0 }}>
-                      <b>{h.name}</b>
-                      <span className="muted poi-cap">{h.caption}</span>
-                    </span>
-                    <span className="poi-src">{h.poi.source === "kakao" ? "카카오" : getRegion(h.country)?.name ?? "해외"}</span>
-                  </button>
-                </li>
-              ))}
+              {restHits.map((h) => poiRow(h.poi.source + h.poi.id, h, h.poi.source === "kakao" ? "카카오" : getRegion(h.country)?.name ?? "해외"))}
             </ul>
           )}
           {jpNames && (

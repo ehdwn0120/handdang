@@ -92,23 +92,22 @@ export const useStamps = create<StampState>((set) => ({
   done: (id) => set((s) => ({ stamps: s.stamps.filter((x) => x.id !== id) })),
 }));
 
+/** YYYY-MM-DD (기기 시간대) */
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 /** 다가오는 주말 [토, 일] (오늘이 주말이면 이번 주말) */
 export function nextWeekend(): [string, string] {
   const d = new Date();
   d.setDate(d.getDate() + (d.getDay() === 0 ? -1 : 6 - d.getDay()));
-  const f = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-  const sat = f(d);
+  const sat = ymd(d);
   d.setDate(d.getDate() + 1);
-  return [sat, f(d)];
+  return [sat, ymd(d)];
 }
 
 /** 어디 갈까에서 고른 날짜. 추천받기에서 고른 날이 동네 추천과 계획까지 이어짐 (처음 값만 다가오는 주말) */
 export const useDates = create<{ dates: [string, string]; setDates: (dates: [string, string]) => void }>((set) => ({ dates: nextWeekend(), setDates: (dates) => set({ dates }) }));
 
-export function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export const today = () => ymd(new Date());
 
 export function fmtDate(s: string | null) {
   return s ? s.replaceAll("-", ".") : "";

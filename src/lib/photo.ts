@@ -1,6 +1,7 @@
 // 사진 준비: HEIC → JPEG, 긴 변 1600px로 줄여 WebP(안 되는 폰은 JPEG)로, 썸네일 480px, EXIF(촬영 시각·위치) 읽기
 import heicUrl from "heic2any/dist/heic2any.min.js?url";
 import exifr from "exifr";
+import { ymd } from "./store";
 
 export type Prepared = {
   full: Blob;
@@ -75,7 +76,4 @@ async function resize(bmp: ImageBitmap, max: number, quality: number): Promise<B
 }
 
 /** 촬영 시각 → YYYY-MM-DD (기기 시간대) */
-export function dayOf(ms: number) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+export const dayOf = (ms: number) => ymd(new Date(ms));

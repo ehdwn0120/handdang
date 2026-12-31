@@ -1,11 +1,10 @@
 // 예전에 다녀온 곳을 한꺼번에 칠하기: 시·도를 고르고, 다녀온 시·군·구를 톡톡. 날짜 없는 기록 하나에 모음
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { computeVisits, oldTrip, paintOld, type TripFull } from "../data/repo";
-import { childrenOf, cityOf, getRegion, partsOf, shortSido, sidos } from "../geo/regions";
+import { childrenOf, cityOf, getRegion, loadGeo, partsOf, shortSido, sidos, smoothUrl } from "../geo/regions";
 import { toast } from "../lib/Dialog";
 import { back, go, useRoute } from "../lib/router";
 import { usePrefs, useStamps } from "../lib/store";
-import { drawClay, loadClay, tint, type ClayHit } from "../map/clay";
 import { Check, PageBar } from "../ui/bits";
 import "./game.css";
 
@@ -13,7 +12,8 @@ const SGG = /^KR-\d{5}$/;
 /** 제주 그림은 여행 구역 넷이라, 누르면 그 구역이 속한 시로 */
 const ZONE: Record<string, string> = { "KR-50N": "KR-50110", "KR-50W": "KR-50110", "KR-50E": "KR-50130", "KR-50S": "KR-50130" };
 const own = (c: string) => ZONE[c] ?? cityOf(c);
-const css = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/** 우리나라에서 쓰는 화면 자리 (위도 36도쯤에서 가로를 줄임) */
+const xy = ([x, y]: GeoJSON.Position) => [Math.round(x * 809), Math.round(-y * 1000)];
 const landsOf = (sido: string) => [...new Set(childrenOf(sido).filter((r) => SGG.test(r.code)).map((r) => cityOf(r.code)))].map((c) => getRegion(c)!).sort((a, b) => a.name.localeCompare(b.name, "ko"));
 
 let kept: Set<string> | null = null; // 저장 전에 뒤로 갔다 와도 고른 것이 남게
@@ -35,18 +35,20 @@ export default function Old({ trips }: { trips: TripFull[] }) {
   };
   const open = (s: string) => { const l = landsOf(s); if (l.length === 1) toggle(l[0].code); else go({ pop: `old:${s}` }); };
 
-  const canvas = useRef<HTMLCanvasElement>(null), at = useRef<ClayHit | null>(null);
+  const [lands, setLands] = useState<{ code: string; d: string }[]>([]), [box, setBox] = useState("0 0 1 1");
   useEffect(() => {
     let live = true;
-    void loadClay(sido ?? "KR").then((c) => {
-      if (!c || !live || !canvas.current) return;
-      const color = sido ? (z: string) => (locked.has(own(z)) ? "--v3" : has(own(z)) ? "--v1" : "")
-        : (s: string) => (locked.has(s) || [...on].some((x) => x.startsWith(s)) ? "--v1" : "");
-      tint(c, (z) => css(color(z) || "--map-land"), css("--clay-base"), cityOf);
-      at.current = drawClay(c, canvas.current);
-    });
+    void loadGeo(smoothUrl(sido ?? "KR")!).then((g) => {
+      if (!live) return;
+      const shapes = g.features.map((f) => ({ code: f.properties!.code as string, rings: (f.geometry as GeoJSON.MultiPolygon).coordinates.flat().map((r) => r.map(xy)) }));
+      const at = shapes.flatMap((s) => s.rings.flat()), x = at.map((p) => p[0]), y = at.map((p) => p[1]);
+      const l = Math.min(...x), t = Math.min(...y), w = Math.max(...x) - l, h = Math.max(...y) - t, m = Math.max(w, h) * .03;
+      setBox([l - m, t - m, w + m * 2, h + m * 2].join(" "));
+      setLands(shapes.map((s) => ({ code: s.code, d: s.rings.map((r) => `M${r.join("L")}Z`).join("") })));
+    }).catch(() => {}); // 못 불러오면 아래 이름 단추로
     return () => { live = false; };
-  }, [sido, on, locked]);
+  }, [sido]);
+  const color = (z: string) => (sido ? (locked.has(own(z)) ? "--v3" : has(own(z)) ? "--v1" : "") : locked.has(z) || [...on].some((x) => x.startsWith(z)) ? "--v1" : "") || "--map-land";
 
   const add = [...on].filter((c) => !saved.has(c)), cut = [...saved].filter((c) => !on.has(c)), dirty = add.length + cut.length > 0;
   const save = async () => {
@@ -57,13 +59,16 @@ export default function Old({ trips }: { trips: TripFull[] }) {
     if (add.length) useStamps.getState().push(add); else toast("고쳤어요");
   };
   const list = sido ? landsOf(sido) : sidos();
-  const lands = (l: string[]) => new Set(l.map(cityOf)).size;
-  const n = (s: string) => lands([...on].filter((c) => c.startsWith(s)));
+  const count = (l: string[]) => new Set(l.map(cityOf)).size;
+  const n = (s: string) => count([...on].filter((c) => c.startsWith(s)));
   return (
     <main className="spin old" aria-label="예전에 다녀온 곳 칠하기">
       <PageBar title={sido ? shortSido(getRegion(sido)?.name ?? "") : "예전에 다녀온 곳"} />
       <p className="old-tip">{sido ? "다녀온 곳을 모두 눌러 주세요" : "시·도를 누르면 안으로 들어가요"}</p>
-      <div className="spin-map"><canvas ref={canvas} aria-hidden="true" onClick={(e) => { const z = at.current?.(e.clientX, e.clientY); if (z) (sido ? toggle(own(z)) : open(z)); }} /></div>
+      <div className="spin-map"><svg viewBox={box} aria-hidden="true">
+        <path className="rim" d={lands.map((l) => l.d).join("")} />
+        {lands.map((l) => <path key={l.d} d={l.d} fill={`var(${color(l.code)})`} onClick={() => (sido ? toggle(own(l.code)) : open(l.code))} />)}
+      </svg></div>
       <div className={sido ? "old-names" : "old-names four"}>
         {list.map((r) => {
           const lock = !!sido && locked.has(r.code), yes = sido ? lock || has(r.code) : n(r.code) > 0;
@@ -76,7 +81,7 @@ export default function Old({ trips }: { trips: TripFull[] }) {
       </div>
       <div className="spin-foot">
         {sido ? <button className="btn btn-primary" onClick={back}>{shortSido(getRegion(sido)?.name ?? "")} 다 골랐어요</button>
-          : <button className="btn btn-primary" disabled={!dirty || busy} onClick={() => void save()}>{add.length ? `${lands(add)}곳 한꺼번에 칠하기` : cut.length ? "고친 대로 저장하기" : "다녀온 곳을 골라 주세요"}</button>}
+          : <button className="btn btn-primary" disabled={!dirty || busy} onClick={() => void save()}>{add.length ? `${count(add)}곳 한꺼번에 칠하기` : cut.length ? "고친 대로 저장하기" : "다녀온 곳을 골라 주세요"}</button>}
       </div>
     </main>
   );
