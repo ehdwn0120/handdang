@@ -9,8 +9,8 @@ import { appPush, isApp, pushDrop, pushToken } from "../lib/native";
 import { useDraft } from "../lib/store";
 import { callFn } from "../lib/tour";
 
-/** ready: 서버가 준비됨, on: 이 폰에서 켬, off: 알림을 끈 팀, asked: 첫 화면에서 이미 물어봄 */
-type S = { ready: boolean; on: boolean; asked: boolean; off: string[] };
+/** ready: 서버가 준비됨, on: 이 폰에서 켬, off: 알림을 끈 팀, memory: 작년 오늘 알림(서버가 아직 모르면 없음), asked: 첫 화면에서 이미 물어봄 */
+type S = { ready: boolean; on: boolean; asked: boolean; off: string[]; memory?: boolean };
 const KEY = "handdang-push"; // "on" 켬, "no" 끄거나 거절
 const said = localStorage.getItem(KEY);
 export const usePush = create<S>(() => ({ ready: false, on: said === "on" && canPush() && (isApp || Notification.permission === "granted"), asked: !!said, off: [] }));
@@ -42,10 +42,10 @@ async function registerApp(ask: boolean) {
 /** 앱을 열 때 한 번: 서버가 준비됐는지 보고, 켜 둔 폰이면 알림 주소가 바뀌었을 수 있어서 다시 알려 줌 */
 export async function loadPush() {
   try {
-    const s = await call({ op: "state" }) as { key?: string; app?: boolean; off?: string[] };
+    const s = await call({ op: "state" }) as { key?: string; app?: boolean; off?: string[]; memory?: boolean };
     if (!s.key || (isApp && !s.app)) return;
     key = s.key;
-    usePush.setState({ ready: true, off: s.off ?? [] });
+    usePush.setState({ ready: true, off: s.off ?? [], memory: s.memory });
     if (!usePush.getState().on) return;
     if (!isApp) await register(false);
     else if (!(await registerApp(false))) remember("no"); // 폰 설정에서 알림을 막음
@@ -80,6 +80,11 @@ export async function pushForget() {
 export async function pushTeam(family: string, on: boolean) {
   await call({ op: "team", family, off: !on });
   usePush.setState((s) => ({ off: on ? s.off.filter((x) => x !== family) : [...s.off, family] }));
+}
+/** 작년 오늘 알림: 이 사람의 모든 폰에 */
+export async function pushMemory(on: boolean) {
+  await call({ op: "memory", on });
+  usePush.setState({ memory: on });
 }
 
 const DAY = 864e5;

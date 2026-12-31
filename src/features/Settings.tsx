@@ -162,7 +162,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
         <section className="card set-card">
           <Row label="내 이름" value={author || "정하기"} onClick={() => { setName(author); go({ pop: "set-me" }); }} />
           <Row label="길 안내" value={[home && "집", nav && NAV[nav]].filter(Boolean).join(" · ") || "정하기"} onClick={() => go({ pop: "set-nav" })} />
-          {push.ready && (canPush() || mode) && <Row label="새 기록 알림" value={push.on ? "켜짐" : canPush() ? "꺼짐" : "설치하면 돼요"} onClick={() => (canPush() ? go({ pop: "set-push" }) : guide.open())} />}
+          {push.ready && (canPush() || mode) && <Row label="알림" value={push.on ? "켜짐" : canPush() ? "꺼짐" : "설치하면 돼요"} onClick={() => (canPush() ? go({ pop: "set-push" }) : guide.open())} />}
           <Row label="화면 색" value={`${COLOR[color]}, ${THEME[theme]}`} onClick={() => go({ pop: "set-view" })} />
           <Row label="기록 보관" value={<>{hasSupabase && <i className={`sync-dot sync-${sync.phase}`} />}{saved}</>} onClick={() => go({ pop: "set-data" })} />
           {trash.length > 0 && <Row label="지운 기록" value={`${trash.length}개`} onClick={() => go({ pop: "set-trash" })} />}

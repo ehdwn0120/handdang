@@ -1,4 +1,4 @@
-// 팀원 알림: 새 여행 기록을 올리면 같은 팀 다른 사람 폰으로 보냄 (표는 supabase/push.sql)
+// 팀원 알림: 새 여행 기록을 올리면 같은 팀 다른 사람 폰으로 보냄 (표는 supabase/push.sql). 날마다 '작년 오늘'도 (memory.sql)
 // 브라우저용 열쇠는 처음 불릴 때 스스로 만들어 push_keys 에 넣음. 스토어 앱용은 비밀값 FCM_KEY (Firebase 서비스 계정 파일 내용 그대로)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
@@ -98,7 +98,14 @@ async function devicesOf(users: string[]) {
 async function run(me: string, q: Record<string, unknown>): Promise<Response> {
   if (q.op === "state") {
     const off = await must(db.from("push_off").select("family_id").eq("user_id", me));
-    return json({ key: (await keys()).pub, app: !!account, off: off!.map((x) => x.family_id) });
+    const mem = await db.from("push_memory").select("user_id").eq("user_id", me).maybeSingle(); // 표가 아직 없으면(memory.sql) memory 를 빼고 보냄 → 앱이 그 줄을 숨김
+    return json({ key: (await keys()).pub, app: !!account, off: off!.map((x) => x.family_id), memory: mem.error ? undefined : !!mem.data });
+  }
+
+  if (q.op === "memory") {
+    if (q.on) await must(db.from("push_memory").upsert({ user_id: me }, { onConflict: "user_id", ignoreDuplicates: true }));
+    else await must(db.from("push_memory").delete().eq("user_id", me));
+    return json({ ok: true });
   }
 
   if (q.op === "on") {
@@ -168,9 +175,27 @@ async function run(me: string, q: Record<string, unknown>): Promise<Response> {
   return json({ error: "bad op" }, 400);
 }
 
+type Memory = { user_id: string; trip_id: string; family_id: string; years: number; photos: number; places: string[] };
+/** 날마다 데이터베이스가 부름: 여러 해 전 오늘 떠난 여행 (고르는 일과 하루 한 번은 take_memories 가 맡음) */
+async function memories() {
+  let sent = 0;
+  for (const m of (await must(db.rpc("take_memories")) as Memory[] | null) ?? []) {
+    const where = m.places[0] ? `${m.places[0]}${m.places.length > 1 ? ` 외 ${m.places.length - 1}곳` : ""} ` : "";
+    try {
+      sent += await send(await devicesOf([m.user_id]), { title: `${m.years}년 전 오늘`, body: `${where}여행을 떠났어요. 사진 ${m.photos}장을 다시 볼까요?`, tag: "memory", url: `?team=${m.family_id}&open=${m.trip_id}` });
+    } catch (e) { console.error("memory", e); } // 한 사람이 안 돼도 나머지는 보냄
+  }
+  return sent;
+}
+
 export async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
+    const pass = req.headers.get("x-backup"); // 데이터베이스가 부를 때만 (backup.sql 의 값)
+    if (pass) {
+      const state = await must(db.from("backup_state").select("key").eq("id", 1).maybeSingle());
+      return state?.key === pass ? json({ sent: await memories() }) : json({ error: "값이 맞지 않아요" }, 403);
+    }
     const { data: { user } } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
     if (!user) return json({ error: "로그인이 필요해요" }, 401);
     return await run(user.id, await req.json().catch(() => ({})));
