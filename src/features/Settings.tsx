@@ -61,6 +61,13 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
   const label = teamLabel(me?.team, names.find((n) => n.owner && n.name !== "이름 없음")?.name);
 
+  const people = (edit: boolean) => names.map((n) => (
+    <div className="set-row" key={n.id}>
+      <span className="set-l">{n.name}{n.id === session?.user.id && <em>나</em>}</span>
+      {n.owner ? <span className="set-v">팀장</span> : edit && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
+    </div>
+  ));
+
   async function quit() {
     if (!(await ask({ title: `${label}에서 나갈까요?`, message: "이 팀 기록을 더 볼 수 없어요. 내가 쓴 기록은 팀에 남아요.", ok: "나가기", danger: true }))) return;
     try { await leaveTeam(); } catch (x) { toast(why(x)); }
@@ -118,7 +125,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             <div className="team-head">
               {/* pic이 없으면 서버가 아직 준비 안 된 것(team-pic.sql) → 고르는 버튼 숨김 */}
               {pic == null ? <TeamFace size={72} /> : <button className="team-pic" aria-label="팀 사진 바꾸기" onClick={() => go({ pop: "set-pic" })}><TeamFace pic={pic} size={72} /><i><Edit size={14} /></i></button>}
-              <div><h2>{label}</h2><p className="muted">{names.length ? `${names.map((n) => n.name).join(", ")} · ${names.length}명` : "불러오는 중…"}</p></div>
+              <div><h2>{label}</h2>{names.length ? <button className="team-who" onClick={() => go({ pop: "set-who" })}>팀원 {names.length}명 보기<Chevron /></button> : <p className="muted">불러오는 중…</p>}</div>
             </div>
             <div className="set-btns">
               {me.role === "owner" && <button className="btn btn-soft" onClick={() => go({ pop: "team" })}>이 팀에 초대</button>}
@@ -161,6 +168,8 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
 
         {pop === "set-pic" && pic != null && <TeamPicPane />}
 
+        {pop === "set-who" && <Pane title={`팀원 ${names.length}명`}>{people(false)}</Pane>}
+
         {pop === "set-team" && me?.family_id && (
           <Pane title="팀 관리">
             <Row label="팀 이름" value={label} open={editTeam} onClick={me.role === "owner" ? () => { setEditTeam(!editTeam); setTeam(me.team ?? ""); } : undefined} />
@@ -175,12 +184,7 @@ export default function Settings({ geoVersion }: { geoVersion: string }) {
             )}
             <h3>함께하는 사람</h3>
             {!names.length && <div className="set-row"><span className="muted">불러오는 중…</span></div>}
-            {names.map((n) => (
-              <div className="set-row" key={n.id}>
-                <span className="set-l">{n.name}{n.id === session?.user.id && <em>나</em>}</span>
-                {n.owner ? <span className="set-v">팀장</span> : me.role === "owner" && <button className="set-act" onClick={() => void kick(n)}>내보내기</button>}
-              </div>
-            ))}
+            {people(me.role === "owner")}
             {hidden.length > 0 && <h3>글을 숨긴 사람</h3>}
             {hidden.map((n) => <div className="set-row" key={n}><span className="set-l">{n}</span><button className="set-act" onClick={() => { unhide(n); toast(`'${n}' 님 글이 다시 보여요`); }}>다시 보기</button></div>)}
             {(many || me.admin || me.open_signup) && <>{many ? <h3 className="set-line">내 팀</h3> : <hr />}<TeamList onSame={back} /></>}

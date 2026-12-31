@@ -150,6 +150,7 @@
 .set-team h2 { font: var(--serif-w) 18px var(--serif); }
 .set-team .team-head { padding-right: 0; }
 .set-team .team-head { gap: 16px; }
+.team-who { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -6px 0 -10px; padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 15px; }
 .set-team .team-head img { width: 76px; height: 76px; }
 .set-btns { display: flex; gap: 8px; margin-top: 18px; }
 .set-btns .btn { flex: 1; min-height: 54px; padding: 0 10px; white-space: nowrap; }
