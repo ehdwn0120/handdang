@@ -20,9 +20,9 @@ export function useSession(): Session | null | undefined {
   return s;
 }
 
-/** 이메일로 8자리 코드 (자릿수는 Supabase의 Email OTP length와 같아야 함) 보내기. 초대 링크로 들어온 사람만 새 계정을 만듦 */
+/** 이메일로 8자리 코드 (자릿수는 Supabase의 Email OTP length와 같아야 함) 보내기. 처음 쓰는 이메일이면 새 계정이 생기고, 팀은 다음 화면(Start)에서 고름 */
 export async function sendCode(email: string) {
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: !!localStorage.getItem("handdang-invite") } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
   if (error) throw new Error(authMessage(error.message, error.status));
 }
 
@@ -41,7 +41,7 @@ export async function passwordLogin(email: string, password: string) {
 function authMessage(msg: string, status?: number): string {
   const m = msg.toLowerCase();
   if (m.includes("signups not allowed") || m.includes("user not found") || m.includes("not allowed for otp"))
-    return "등록된 이메일이 아니에요. 처음이면 팀원에게 받은 초대 링크로 열어 주세요.";
+    return "지금은 새로 가입할 수 없어요. 쓰던 이메일이 맞는지 확인해 주세요.";
   if (status === 429 || m.includes("rate limit") || m.includes("security purposes"))
     return "코드를 너무 자주 요청했어요. 잠시 뒤(1분쯤) 다시 해 주세요.";
   if (m.includes("login credentials")) return "비밀번호가 맞지 않아요. (Wrong password)";
