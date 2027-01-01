@@ -166,7 +166,7 @@
 .rec-title-btn span { color: var(--fact); }
 .sido-all { width: 100%; min-height: 56px; margin-bottom: 8px; font-size: 15px; }
 .sido-other { width: 100%; margin-top: 16px; }
-.sido-grid .btn { overflow: hidden; line-height: 1.25; overflow-wrap: anywhere; }
+.sido-grid .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dp-wheel-hint { margin-top: 10px; text-align: center; font-size: 13px; color: var(--ink-2); }
 
 /* 옆 동네 줄 */

@@ -6,7 +6,7 @@
 .trip-card:active { background: color-mix(in srgb, var(--well) 50%, transparent); }
 .trip-card-body { min-width: 0; flex: 1; }
 .trip-card h3 { font-size: 15px; font-weight: 700; line-height: 1.35; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.trip-card p { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
+.trip-card p { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trip-card-media { color: var(--fact); font-weight: 600; font-size: 13px !important; margin-top: 2px; }
 
 /* 전체 화면 페이지 (여행 상세, 기록 폼, 우리 땅, 기록, 설정) */
@@ -19,7 +19,7 @@
 .page.under-tabs { z-index: 15; padding-bottom: calc(var(--tabbar-h) + 24px); animation: none; }
 @keyframes page-in { from { transform: translateY(24px); opacity: 0; } }
 .page-inner { max-width: 640px; margin: 0 auto; background: inherit; }
-.page-bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; margin: 0 -8px; position: sticky; top: -8px; z-index: 2; background: inherit; }
+.page-bar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; position: sticky; top: -8px; z-index: 2; background: inherit; }
 .page-bar::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--safe-top)) -10px 0; background: inherit; } /* 내용이 제목 뒤로 비치지 않게 (노치 자리까지) */
 .page-title { font-size: 24px; line-height: 1.25; }
 .page-bar b { font: var(--serif-w) 18px var(--serif); }

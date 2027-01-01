@@ -38,7 +38,6 @@
   display: flex; justify-content: space-around;
 }
 .tabs button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--ink-2); min-height: 56px; }
-.tabs svg, .fab svg { flex: none; }
 .tabs button.on { color: var(--fact); font-weight: 700; }
 
 .empty {
@@ -54,9 +53,8 @@
   padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 15px;
 }
 
-.rs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.rs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .rs-cap { font-size: 13px; }
-.rs-head > div { flex: 1 1 0; min-width: min-content; word-break: keep-all; } /* 글씨를 키우면 도장이 아래로 */
 .rs-title { font-size: 24px; line-height: 1.2; }
 .rs-meta { font-size: 13px; margin-top: 2px; }
 .rs-stamp { margin-top: 20px; }
@@ -106,7 +104,7 @@
 .set-l { flex: 1 1 auto; min-width: 0; word-break: keep-all; font-weight: 500; }
 .set-l small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .set-l em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--fact); background: var(--fact-soft); border-radius: 99px; padding: 2px 6px; margin-left: 6px; }
-.set-v { flex: 0 1 auto; min-width: 0; max-width: 72%; margin-left: auto; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; text-align: right; color: var(--ink-2); font-size: 15px; } /* 글씨를 키우면 두 줄까지 */
+.set-v { flex: 0 1 auto; min-width: 0; max-width: 72%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 15px; }
 .set-l .sync-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .set-act { flex: none; border: 0; background: var(--well); color: var(--ink-2); border-radius: 12px; min-height: 36px; padding: 0 12px; font-size: 15px; font-weight: 600; position: relative; }
 .set-act::after { content: ""; position: absolute; inset: -6px 0; } /* 누르는 자리는 48px */
