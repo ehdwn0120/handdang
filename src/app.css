@@ -26,11 +26,12 @@
 .legend span { display: flex; align-items: center; gap: 4px; }
 .legend i { width: 14px; height: 10px; border-radius: 99px; display: inline-block; }
 
-.fab {
+.fab { /* 높이는 늘 옆 카드와 같게 */
   margin-left: auto;
-  flex: none; align-self: end; width: 62px; height: 62px; min-height: 0; padding: 0; border-radius: 20px;
+  flex: none; width: 62px; min-height: 62px; padding: 0; border-radius: 20px;
   flex-direction: column; gap: 0; font-size: 15px;
 }
+.dock:has(.nudge-btns) .fab { align-self: end; } /* 단추 달린 큰 카드 옆에서는 작게 */
 
 .tabs {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 25; height: var(--tabbar-h);
