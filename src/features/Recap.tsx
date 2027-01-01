@@ -57,14 +57,15 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
       </div>
       {sheet}
       {home.on && <BeenPane title="국내에서 다녀온 곳" list={r.home} />}
-      {abroad.on && <BeenPane title="해외에서 다녀온 곳" list={r.countries} />}
+      {abroad.on && <BeenPane title="해외에서 다녀온 곳" list={r.countries} pass />}
     </main>
   );
 }
 
 /** 국내·해외 칸을 누르면 어디를 언제 다녀왔는지. 기록을 누르면 그 기록으로 */
-const BeenPane = ({ title, list }: { title: string; list: Been[] }) => (
+const BeenPane = ({ title, list, pass }: { title: string; list: Been[]; pass?: boolean }) => (
   <Pane title={title}>
+    {pass && <button className="btn been-pass" onClick={() => go({ recap: "pass", pop: null })}>여권에서 도장 보기</button>}
     {list.map((b) => (
       <section key={b.name} className="been">
         <h3>{b.name}{b.subs.length > 0 && <small>{b.subs.join(" · ")}</small>}</h3>

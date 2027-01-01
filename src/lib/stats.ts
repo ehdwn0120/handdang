@@ -103,6 +103,22 @@ function beenTo(trips: TripFull[], keyOf: (path: string[]) => string | null): Be
   return [...m].map(([k, b]) => ({ name: spotName(k), subs: [...b.subs], trips: [...b.trips] }));
 }
 
+export type Stamp = { key: string; no: number; code: string; name: string; subs: string[]; trips: TripFull[]; from: string | null; to: string | null };
+/** 여권 도장: 해외여행마다 간 나라에 하나씩, 새로 간 곳부터. 날짜를 모르는 기록은 나라마다 하나로 모아 맨 뒤에 */
+export function passOf(all: TripFull[]): Stamp[] {
+  const out = all.filter((t) => t.status === "confirmed" && isAbroad(t));
+  const dated = out.filter((t) => t.startDate).sort((a, b) => a.startDate!.localeCompare(b.startDate!)), rest = out.filter((t) => !t.startDate);
+  const list = [rest, ...outingsOf(dated)].flatMap((g) => {
+    const codes = new Set(g.flatMap((t) => t.places.map((p) => p.regionPath[0])).filter((c) => c !== "KR"));
+    return [...codes].map((code) => {
+      const [b] = beenTo(g, (path) => (path[0] === code ? code : null)), from = b.trips[0].startDate || null;
+      return { ...b, code, from, to: from && b.trips.map(endOf).sort().at(-1)!, key: `${code}-${from ?? "x"}` };
+    });
+  });
+  const dates = list.map((s, no) => ({ ...s, no })); // 오래된 도장부터 번호: 새 도장이 생겨도 옛 도장 모양은 그대로
+  return [...dates.filter((s) => s.from).reverse(), ...dates.filter((s) => !s.from)];
+}
+
 /** 줄마다 하나씩 번갈아 꺼냄 */
 const deal = <T,>(rows: T[][]) => Array.from({ length: Math.max(0, ...rows.map((r) => r.length)) }, (_, i) => rows.flatMap((r) => r.slice(i, i + 1))).flat();
 /** 고르게 n개 (앞 달에만 몰리지 않게) */

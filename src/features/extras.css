@@ -13,6 +13,7 @@
 .recap-line b { color: var(--fact); }
 button.recap-tile, button.recap-sec { position: relative; width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 button.recap-tile > svg, .recap-h > svg { position: absolute; top: 16px; right: 14px; color: var(--ink-2); }
+.been-pass { width: 100%; margin: 4px 0 16px; }
 .been + .been { margin-top: 20px; }
 .set-pane .been h3 { margin: 0; padding: 0; border: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
 .set-pane .been > h3 { padding-bottom: 8px; }

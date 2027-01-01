@@ -2,6 +2,7 @@ import type { TripFull } from "../data/repo";
 import TripCard from "./trips/TripCard";
 import { go } from "../lib/router";
 import { CatSay } from "./Hud";
+import { PassCover } from "./Passport";
 
 export default function Timeline({ trips }: { trips: TripFull[] }) {
   const plans = trips.filter((t) => t.status === "draft").sort((a, b) => (a.startDate ?? "9").localeCompare(b.startDate ?? "9"));
@@ -22,6 +23,7 @@ export default function Timeline({ trips }: { trips: TripFull[] }) {
         {recapYear && years.has(recapYear) && (
           <button className="recap-banner" onClick={() => go({ recap: recapYear })}>{recapYear}년 결산 보기 <span>›</span></button>
         )}
+        <PassCover trips={trips} />
         {plans.length > 0 && (
           <section className="year">
             <h2 className="serif year-title">다가오는 여행<small>{plans.length}번</small></h2>

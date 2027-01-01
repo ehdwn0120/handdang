@@ -17,6 +17,7 @@ import Recommend from "./features/Recommend";
 import RecLand from "./features/RecLand";
 import Timeline from "./features/Timeline";
 import RecapPage from "./features/Recap";
+import Passport from "./features/Passport";
 import Old from "./features/Old";
 import Conquest from "./features/Conquest";
 import { abroadOf, firstVisits } from "./lib/stats";
@@ -335,7 +336,7 @@ function Main() {
       {route.tab === "timeline" && <Timeline trips={seen} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
 
-      {route.recap && !route.trip && <RecapPage year={Number(route.recap)} trips={seen} />}
+      {route.recap && !route.trip && (route.recap === "pass" ? <Passport trips={seen} /> : <RecapPage year={Number(route.recap)} trips={seen} />)}
       {route.rec && region && !formOpen && (landOf(region) ? <RecLand code={region} trips={all} /> : <Recommend code={region} trips={all} />)}
       {route.trip && <TripDetail trip={seen.find((t) => t.id === route.trip)} all={all} />}
       {formOpen && trips && <TripForm editId={route.edit!} trips={all} hidden={picking} initialRegion={region} />}

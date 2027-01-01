@@ -10,7 +10,7 @@ export type Route = {
   tab: "map" | "land" | "timeline" | "settings"; // land = 우리 땅 (주소는 예전 그대로 conq=1)
   pick: boolean; // 지도에서 여러 곳 선택 모드
   rec: boolean; // 이 지역 추천 화면
-  recap: string | null; // 연말 결산 (연도)
+  recap: string | null; // 연말 결산 (연도), 여권은 "pass"
   home: boolean; // 집 주소 찾기
   pop: string | null; // 화면 위에 뜬 창 (날짜 고르기, 가게 정보, 사진 크게 보기 …)
 };
