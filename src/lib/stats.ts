@@ -1,6 +1,6 @@
 // 정복률·결산·추억 카드용 계산. 시군구는 일반구를 시 하나로 합쳐 센다 (수원 장안구·팔달구 → 수원시)
 import { computeVisits, type TripFull, type Visit } from "../data/repo";
-import { childLayerUrl, childrenOf, cityOf, getRegion, isPref, shortSido } from "../geo/regions";
+import { guName, childLayerUrl, childrenOf, cityOf, getRegion, isPref, shortSido } from "../geo/regions";
 import { today } from "./store";
 
 const SGG = /^KR-\d{5}$/;
@@ -53,51 +53,74 @@ export function conquest(trips: TripFull[], code: string): { got: number; total:
   return { got: [...set].filter((k) => fv.has(k)).length, total: set.size };
 }
 
-const days = (a: string, b: string | null) => Math.round((new Date((b ?? a) + "T00:00").getTime() - new Date(a + "T00:00").getTime()) / 864e5) + 1;
-
 /** 다녀온 해외 나라, 최근에 간 순서 */
 export const abroadOf = (visits: Map<string, Visit>) =>
   [...visits].filter(([c]) => c !== "KR" && getRegion(c)?.level === 0).sort((a, b) => (b[1].last ?? "").localeCompare(a[1].last ?? "")).map(([code, v]) => ({ code, n: v.visits }));
 
 export type Recap = {
   year: number;
-  trips: TripFull[];
-  days: number;
-  newPlaces: string[]; // 그 해 처음 간 시군구 이름
-  top: { name: string; n: number } | null;
+  trips: TripFull[]; // 기록
+  outings: number; // 날짜가 이어진 기록을 묶은 여행 수
+  days: number; // 겹치는 날은 한 번만
+  newPlaces: string[]; // 그 해 처음 간 곳 (국내는 시군구, 해외는 주·현)
+  top: { name: string; n: number } | null; // 여행 두 번 이상 간 곳
   countries: string[]; // 해외만
-  months: number[]; // 12칸, 여행 수
-  photos: string[]; // media id
+  months: number[]; // 12칸, 여행한 날 수
+  photos: string[]; // media id, 여행마다 골고루
 };
 
-export function recapOf(all: TripFull[], year: number): Recap {
-  const y = String(year);
-  const trips = all.filter((t) => t.status === "confirmed" && t.startDate?.startsWith(y)).sort((a, b) => a.startDate!.localeCompare(b.startDate!));
-  const fv = firstVisits(all);
-  const newPlaces = [...fv].filter(([, d]) => d?.startsWith(y)).sort((a, b) => a[1]!.localeCompare(b[1]!)).map(([k]) => sggName(k));
-  const count = new Map<string, number>();
-  const countries = new Set<string>();
-  const months = Array(12).fill(0);
+const isAbroad = (t: TripFull) => t.places.some((p) => p.regionPath[0] !== "KR");
+const endOf = (t: TripFull) => (t.endDate && t.endDate > t.startDate! ? t.endDate : t.startDate!);
+const nextDay = (d: string) => new Date(Date.parse(d + "T00:00Z") + 864e5).toISOString().slice(0, 10);
+/** 결산에서 세는 곳: 국내는 시군구, 해외는 주·현 (모르면 나라) */
+const spotOf = (path: string[]) => { const c = path.find((x) => SGG.test(x)); return c ? sggKey(c) : path[1] ?? path[0]; };
+const spotName = (k: string) => (k.startsWith("KR-") ? sggName(k) : guName(k));
+
+/** 하루도 안 비고 이어진 기록을 한 여행으로. 국내와 해외는 따로 */
+function outingsOf(trips: TripFull[]): TripFull[][] {
+  const out: TripFull[][] = [], open = new Map<boolean, { g: TripFull[]; end: string }>();
   for (const t of trips) {
-    months[Number(t.startDate!.slice(5, 7)) - 1]++;
-    const keys = new Set<string>();
-    for (const p of t.places) {
-      if (p.regionPath[0] !== "KR") countries.add(p.regionPath[0]);
-      const c = p.regionPath.find((x) => SGG.test(x));
-      keys.add(c ? sggName(sggKey(c)) : getRegion(p.regionPath[p.regionPath.length > 1 ? 1 : 0])?.name ?? p.name);
-    }
-    for (const k of keys) count.set(k, (count.get(k) ?? 0) + 1);
+    const k = isAbroad(t), o = open.get(k), end = endOf(t);
+    if (o && t.startDate! <= nextDay(o.end)) { o.g.push(t); if (end > o.end) o.end = end; continue; }
+    const g = [t];
+    out.push(g); open.set(k, { g, end });
   }
-  const best = [...count].sort((a, b) => b[1] - a[1])[0];
+  return out;
+}
+
+/** 줄마다 하나씩 번갈아 꺼냄 */
+const deal = <T,>(rows: T[][]) => Array.from({ length: Math.max(0, ...rows.map((r) => r.length)) }, (_, i) => rows.flatMap((r) => r.slice(i, i + 1))).flat();
+/** 고르게 n개 (앞 달에만 몰리지 않게) */
+const spread = <T,>(xs: T[], n: number) => (xs.length <= n ? xs : Array.from({ length: n }, (_, i) => xs[Math.round((i * (xs.length - 1)) / (n - 1))]));
+
+export function recapOf(all: TripFull[], year: number): Recap {
+  const y = String(year), done = all.filter((t) => t.status === "confirmed");
+  const trips = done.filter((t) => t.startDate?.startsWith(y)).sort((a, b) => a.startDate!.localeCompare(b.startDate!));
+  const groups = outingsOf(trips);
+
+  const first = new Map<string, string | null>();
+  for (const t of done) for (const p of t.places) {
+    const k = spotOf(p.regionPath), d = tripDate(t, p.visitedOn), was = first.get(k);
+    if (k && k !== "KR" && !(k.startsWith("KR") && !p.regionPath.some((x) => SGG.test(x))) && (was === undefined || (d && (!was || d < was)))) first.set(k, d ?? null);
+  }
+  const count = new Map<string, number>();
+  for (const g of groups) for (const k of new Set(g.flatMap((t) => t.places.map((p) => spotOf(p.regionPath))))) count.set(k, (count.get(k) ?? 0) + 1);
+  const best = [...count].filter(([k, n]) => n > 1 && k !== "KR").sort((a, b) => b[1] - a[1])[0];
+
+  const dates = new Set<string>(); // 지난해부터 이어진 여행도 그 해에 든 날만큼
+  for (const t of done) if (t.startDate && t.startDate <= `${y}-12-31`) for (let d = t.startDate < `${y}-01-01` ? `${y}-01-01` : t.startDate; d <= endOf(t) && d.startsWith(y); d = nextDay(d)) dates.add(d);
+  const months: number[] = Array(12).fill(0);
+  for (const d of dates) months[Number(d.slice(5, 7)) - 1]++;
+
+  const shots = groups.map((g) => deal(g.map((t) => t.media.filter((m) => m.kind === "photo").map((m) => m.id)))).filter((x) => x.length);
+  const picked = new Set(deal(spread(shots, 6)).slice(0, 6));
   return {
-    year,
-    trips,
-    days: trips.reduce((n, t) => n + days(t.startDate!, t.endDate), 0),
-    newPlaces,
-    top: best ? { name: best[0], n: best[1] } : null,
-    countries: [...countries].map((c) => getRegion(c)?.name ?? c),
+    year, trips, outings: groups.length, days: dates.size,
+    newPlaces: [...first].filter(([, d]) => d?.startsWith(y)).sort((a, b) => a[1]!.localeCompare(b[1]!)).map(([k]) => spotName(k)),
+    top: best ? { name: spotName(best[0]), n: best[1] } : null,
+    countries: [...new Set(trips.flatMap((t) => t.places.map((p) => p.regionPath[0])))].filter((c) => c !== "KR").map((c) => getRegion(c)?.name ?? c),
     months,
-    photos: trips.flatMap((t) => t.media.filter((m) => m.kind === "photo").map((m) => m.id)).slice(0, 6),
+    photos: shots.flat().filter((id) => picked.has(id)), // 다녀온 순서대로
   };
 }
 

@@ -30,28 +30,21 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
         ) : (
           <>
             <div className="recap-tiles">
-              <Tile n={r.trips.length} unit="번" label="여행" />
-              <Tile n={r.days} unit="일" label="길 위에서 보낸 날" />
-              <Tile n={r.newPlaces.length} unit="곳" label="처음 가 본 시군구" />
-              <Tile n={r.countries.length} unit="곳" label="해외 나라" />
+              {tilesOf(r).map(([n, unit, label]) => <Tile key={label} n={n} unit={unit} label={label} />)}
             </div>
-            {r.top && r.top.n > 1 && <p className="card recap-line">가장 많이 간 곳 <b>{r.top.name}</b> · {r.top.n}번</p>}
-            {r.newPlaces.length > 0 && (
-              <section className="card recap-sec">
-                <h3>처음 가 본 곳</h3>
-                <div className="recap-chips">{r.newPlaces.map((n) => <span key={n} className="chip">{n}</span>)}</div>
-              </section>
-            )}
+            {r.top && <p className="card recap-line">가장 많이 간 곳 <b>{r.top.name}</b> · {r.top.n}번</p>}
+            {r.countries.length > 0 && <Names title="다녀온 나라" names={r.countries} />}
+            {r.newPlaces.length > 0 && <Names title="처음 가 본 곳" names={r.newPlaces} />}
             <section className="card recap-sec">
               <h3>언제 많이 다녔을까</h3>
               <div className="recap-bars">
                 {r.months.map((n, i) => (
-                  <div key={i}><i style={{ height: `${(n / max) * 100}%` }} className={n ? "" : "zero"} /><span>{i + 1}</span></div>
+                  <div key={i}>{n > 0 && <b>{n}일</b>}<i style={{ height: (n / max) * 72 }} className={n ? "" : "zero"} /><span>{i + 1}</span></div>
                 ))}
               </div>
             </section>
             {r.photos.length > 0 && (
-              <div className="recap-photos">{r.photos.map((id) => <div key={id}><PhotoThumb id={id} /></div>)}</div>
+              <div className={`recap-photos n${r.photos.length}`}>{r.photos.map((id) => <div key={id}><PhotoThumb id={id} /></div>)}</div>
             )}
             <button className="btn btn-primary recap-make" disabled={busy} onClick={() => void make(() => drawRecap(r), `handdang-${year}`, "결산 이미지")}>{busy ? "만드는 중…" : "이미지로 만들어 공유하기"}</button>
             <section className="card recap-sec" style={{ padding: "6px 14px" }}>
@@ -64,6 +57,19 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
     </main>
   );
 }
+
+/** 화면과 공유 이미지가 같이 씀. 0인 칸은 뺌 */
+const tilesOf = (r: Recap) => ([
+  [r.outings, "번", r.trips.length > r.outings ? `여행 · 기록 ${r.trips.length}개` : "여행"], [r.days, "일", "길 위에서 보낸 날"],
+  [r.newPlaces.length, "곳", "처음 가 본 곳"], [r.countries.length, "곳", "해외 나라"],
+] as [number, string, string][]).filter(([n]) => n > 0);
+
+const Names = ({ title, names }: { title: string; names: string[] }) => (
+  <section className="card recap-sec">
+    <h3>{title}</h3>
+    <div className="recap-chips">{names.map((n) => <span key={n} className="chip">{n}</span>)}</div>
+  </section>
+);
 
 function Tile({ n, unit, label }: { n: number; unit: string; label: string }) {
   return <div className="card recap-tile"><b>{n}<small>{unit}</small></b><span>{label}</span></div>;
@@ -82,9 +88,10 @@ function wrapNames(x: CanvasRenderingContext2D, names: string[], width: number, 
   const out: string[] = [];
   let cur = "";
   for (let i = 0; i < names.length; i++) {
-    const next = cur ? `${cur} · ${names[i]}` : names[i];
-    if (x.measureText(next).width <= width) { cur = next; continue; }
-    if (out.length === lines - 1) { out.push(`${cur} 외 ${names.length - i}곳`); return out; }
+    const next = cur ? `${cur} · ${names[i]}` : names[i], left = names.length - i - 1;
+    const more = out.length === lines - 1 && left ? ` 외 ${left}곳` : ""; // 마지막 줄은 "외 N곳" 자리까지
+    if (!cur || x.measureText(next + more).width <= width) { cur = next; continue; }
+    if (out.length === lines - 1) { out.push(`${cur} 외 ${left + 1}곳`); return out; }
     out.push(cur);
     cur = names[i];
   }
@@ -106,44 +113,39 @@ async function drawRecap(r: Recap): Promise<Blob> {
   x.fillStyle = C.ink; x.font = F(800, 116); x.fillText(`${r.year}년`, P - 4, 250);
   x.fillStyle = C.ink2; x.font = F(600, 44); x.fillText("우리 팀 여행 결산", P, 318);
   // 숫자 네 칸
-  const tiles: [number, string, string][] = [
-    [r.trips.length, "번", "여행"], [r.days, "일", "길 위에서 보낸 날"],
-    [r.newPlaces.length, "곳", "처음 가 본 시군구"], [r.countries.length, "곳", "해외 나라"],
-  ];
-  const tw = (W - P * 2 - 24) / 2, th = 150;
+  const tiles = tilesOf(r), tw = (W - P * 2 - 24) / 2, th = 132;
   tiles.forEach(([n, u, l], i) => {
-    const tx = P + (i % 2) * (tw + 24), ty = 370 + Math.floor(i / 2) * (th + 24);
-    x.fillStyle = C.soft; rr(x, tx, ty, tw, th, 28); x.fill();
-    x.fillStyle = C.blue; x.font = F(800, 72); x.fillText(String(n), tx + 36, ty + 86);
+    const tx = P + (i % 2) * (tw + 24), wide = i === tiles.length - 1 && i % 2 === 0, ty = 360 + Math.floor(i / 2) * (th + 24);
+    x.fillStyle = C.soft; rr(x, tx, ty, wide ? tw * 2 + 24 : tw, th, 28); x.fill();
+    x.fillStyle = C.blue; x.font = F(800, 72); x.fillText(String(n), tx + 36, ty + 74);
     const nw = x.measureText(String(n)).width;
-    x.font = F(700, 34); x.fillText(u, tx + 44 + nw, ty + 86);
-    x.fillStyle = C.ink2; x.font = F(500, 28); x.fillText(l, tx + 36, ty + 126);
+    x.font = F(700, 34); x.fillText(u, tx + 44 + nw, ty + 74);
+    x.fillStyle = C.ink2; x.font = F(500, 28); x.fillText(l, tx + 36, ty + 114);
   });
 
-  // 처음 가 본 곳 / 가장 많이 간 곳
-  let y = 370 + th * 2 + 24 + 70;
-  x.font = F(700, 30); x.fillStyle = C.ink;
-  if (r.top && r.top.n > 1) {
-    x.fillText("가장 많이 간 곳", P, y);
-    x.fillStyle = C.blue; x.fillText(`${r.top.name} · ${r.top.n}번`, P + 250, y);
-    y += 58;
-  }
-  if (r.newPlaces.length) {
-    x.fillStyle = C.ink; x.fillText("처음 가 본 곳", P, y);
+  // 가장 많이 간 곳 · 다녀온 나라 · 처음 가 본 곳 (모두 세 줄까지)
+  let y = 360 + Math.ceil(tiles.length / 2) * (th + 24) + 38;
+  const row = (title: string, names: string[], lines: number) => {
+    x.font = F(700, 30); x.fillStyle = C.ink; x.fillText(title, P, y);
     x.font = F(500, 30); x.fillStyle = C.ink2;
-    for (const line of wrapNames(x, r.newPlaces, W - P * 2 - 250, 2)) { x.fillText(line, P + 250, y); y += 44; }
+    for (const line of wrapNames(x, names, W - P * 2 - 250, lines)) { x.fillText(line, P + 250, y); y += 44; }
     y += 14;
-  }
+  };
+  if (r.top) row("가장 많이 간 곳", [`${r.top.name} ${r.top.n}번`], 1);
+  if (r.countries.length) row("다녀온 나라", r.countries, 1);
+  if (r.newPlaces.length) row("처음 가 본 곳", r.newPlaces, 3 - +!!r.top - +!!r.countries.length);
 
   // 월별 막대
   const n = photos.length, gap = 14, s = n ? Math.min(240, (W - P * 2 - gap * (n - 1)) / n) : 0;
-  const barTop = y + 10, barH = Math.min(260, Math.max(100, H - 100 - (n ? s + 62 : 20) - 34 - barTop)), bw = (W - P * 2) / 12;
+  const barTop = y + 24, barH = Math.min(260, Math.max(100, H - 100 - (n ? s + 62 : 20) - 34 - barTop)), bw = (W - P * 2) / 12;
   const max = Math.max(1, ...r.months);
   r.months.forEach((n, i) => {
     const h = n ? Math.max(14, (n / max) * barH) : 6;
     x.fillStyle = n ? C.blue : C.soft;
     rr(x, P + i * bw + bw * 0.2, barTop + barH - h, bw * 0.6, h, 8); x.fill();
-    x.fillStyle = C.ink2; x.font = F(500, 22); x.textAlign = "center";
+    x.textAlign = "center";
+    if (n) { x.font = F(700, 22); x.fillText(`${n}일`, P + i * bw + bw / 2, barTop + barH - h - 10); }
+    x.fillStyle = C.ink2; x.font = F(500, 22);
     x.fillText(`${i + 1}월`, P + i * bw + bw / 2, barTop + barH + 34);
     x.textAlign = "left";
   });
