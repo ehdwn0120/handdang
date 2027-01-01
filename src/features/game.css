@@ -195,6 +195,7 @@ button.cat-say:active img { transform: scale(.92) rotate(-4deg); }
 .spin-ok:disabled { opacity: 1; background: var(--well); color: var(--ink-2); }
 .spin-opts button { min-height: 48px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; }
 .spin-opts button[aria-pressed="true"] { background: var(--fact); color: var(--card); }
+@media (max-width: 350px) { .spin-opts button { padding: 0 8px; font-size: 13px; } } /* 좁은 폰에서도 한 줄: 두 줄이면 게임기와 돌리기 단추가 작아짐 */
 .spin-map { min-height: 0; display: grid; place-items: center; margin: 0 -8px; padding: 14px 0; }
 .spin-foot { width: 100%; max-width: 440px; justify-self: center; display: grid; gap: 12px; }
 .spin-foot .cat-say { margin: 0; }
