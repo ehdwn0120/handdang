@@ -11,9 +11,15 @@
 .recap-tile span { font-size: 13px; color: var(--ink-2); }
 .recap-line { margin-top: 10px; padding: 14px 16px; font-size: 15px; }
 .recap-line b { color: var(--fact); }
+button.recap-tile, button.recap-sec { position: relative; width: 100%; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.recap-tile > svg, .recap-h > svg { position: absolute; top: 16px; right: 14px; color: var(--ink-2); }
+.been + .been { margin-top: 20px; }
+.set-pane .been h3 { margin: 0; padding: 0; border: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.set-pane .been > h3 { padding-bottom: 8px; }
+.set-pane .been > h3 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
 .recap-sec { margin-top: 10px; padding: 14px 16px; }
-.recap-sec h3 { font-size: 15px; margin: 0 0 10px; }
-.recap-sec h3 small { font-size: 13px; color: var(--fact); margin-left: 2px; }
+.recap-sec h3, .recap-h { display: block; font-weight: 700; font-size: 15px; margin: 0 0 10px; }
+.recap-sec h3 small, .recap-h small { font-size: 13px; color: var(--fact); margin-left: 2px; }
 .recap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .recap-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; min-height: 116px; }
 .recap-bars > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }

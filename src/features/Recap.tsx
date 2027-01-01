@@ -3,9 +3,10 @@ import { useMemo } from "react";
 import type { TripFull } from "../data/repo";
 import { db } from "../data/db";
 import { fetchThumb } from "../sync/sync";
-import { recapOf, type Recap } from "../lib/stats";
-import { go } from "../lib/router";
+import { recapOf, type Been, type Recap } from "../lib/stats";
+import { go, usePop } from "../lib/router";
 import { Back, Chevron, PageBar } from "../ui/bits";
+import { Pane } from "../ui/Pane";
 import { PhotoThumb } from "./photos/Photos";
 import TripCard from "./trips/TripCard";
 import { F, H, P, paper, rr, toPng, useShare, W } from "./Share";
@@ -13,6 +14,7 @@ import "./extras.css";
 
 export default function RecapPage({ year, trips }: { year: number; trips: TripFull[] }) {
   const r = useMemo(() => recapOf(trips, year), [trips, year]);
+  const home = usePop("been-home"), abroad = usePop("been-abroad"), open = { home: home.open, abroad: abroad.open };
   const { make, busy, sheet } = useShare();
   const max = Math.max(1, ...r.months);
   return (
@@ -30,10 +32,10 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
         ) : (
           <>
             <div className="recap-tiles">
-              {tilesOf(r).map(([n, unit, label]) => <Tile key={label} n={n} unit={unit} label={label} />)}
+              {tilesOf(r).map(([n, unit, label, to]) => <Tile key={label} n={n} unit={unit} label={label} onClick={to && open[to]} />)}
             </div>
             {r.top && <p className="card recap-line">가장 많이 간 곳 <b>{r.top.name}</b> · {r.top.n}번</p>}
-            {namesOf(r).map(([title, xs]) => <Names key={title} title={title} names={xs} />)}
+            {namesOf(r).map(([title, xs, to]) => <Names key={title} title={title} names={xs} onClick={to && open[to]} />)}
             <section className="card recap-sec">
               <h3>언제 많이 다녔을까</h3>
               <div className="recap-bars">
@@ -54,27 +56,46 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
         )}
       </div>
       {sheet}
+      {home.on && <BeenPane title="국내에서 다녀온 곳" list={r.home} />}
+      {abroad.on && <BeenPane title="해외에서 다녀온 곳" list={r.countries} />}
     </main>
   );
 }
 
+/** 국내·해외 칸을 누르면 어디를 언제 다녀왔는지. 기록을 누르면 그 기록으로 */
+const BeenPane = ({ title, list }: { title: string; list: Been[] }) => (
+  <Pane title={title}>
+    {list.map((b) => (
+      <section key={b.name} className="been">
+        <h3>{b.name}{b.subs.length > 0 && <small>{b.subs.join(" · ")}</small>}</h3>
+        {b.trips.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
+      </section>
+    ))}
+  </Pane>
+);
+
+type To = "home" | "abroad";
 /** 화면과 공유 이미지가 같이 씀. 0인 칸은 뺌 */
 const tilesOf = (r: Recap) => ([
   [r.outings, "번", r.away && r.away < r.outings ? `여행 · 국내 ${r.outings - r.away}, 해외 ${r.away}` : "여행"], [r.days, "일", "길 위에서 보낸 날"],
-  [r.home.length, "곳", "국내 시군구"], [r.countries.length, "곳", "해외 나라"],
-] as [number, string, string][]).filter(([n]) => n > 0);
+  [r.home.length, "곳", "국내 시군구", "home"], [r.countries.length, "곳", "해외 나라", "abroad"],
+] as [number, string, string, To?][]).filter(([n]) => n > 0);
 /** 이름을 늘어놓는 줄도 같이 씀 */
-const namesOf = (r: Recap) => ([["국내에서 간 곳", r.home], ["해외에서 간 나라", r.countries], ["처음 가 본 곳", r.newPlaces]] as [string, string[]][]).filter(([, xs]) => xs.length);
+const namesOf = (r: Recap) => ([["국내에서 간 곳", r.home.map((b) => b.name), "home"], ["해외에서 간 나라", r.countries.map((b) => b.name), "abroad"], ["처음 가 본 곳", r.newPlaces]] as [string, string[], To?][]).filter(([, xs]) => xs.length);
 
-const Names = ({ title, names }: { title: string; names: string[] }) => (
-  <section className="card recap-sec">
-    <h3>{title} <small>{names.length}</small></h3>
-    <div className="recap-chips">{names.map((n) => <span key={n} className="chip">{n}</span>)}</div>
-  </section>
-);
+function Names({ title, names, onClick }: { title: string; names: string[]; onClick?: () => void }) {
+  const Box = onClick ? "button" : "section";
+  return (
+    <Box className="card recap-sec" onClick={onClick}>
+      <span className="recap-h">{title} <small>{names.length}</small>{onClick && <Chevron size={18} />}</span>
+      <span className="recap-chips">{names.map((n) => <span key={n} className="chip">{n}</span>)}</span>
+    </Box>
+  );
+}
 
-function Tile({ n, unit, label }: { n: number; unit: string; label: string }) {
-  return <div className="card recap-tile"><b>{n}<small>{unit}</small></b><span>{label}</span></div>;
+function Tile({ n, unit, label, onClick }: { n: number; unit: string; label: string; onClick?: () => void }) {
+  const Box = onClick ? "button" : "div";
+  return <Box className="card recap-tile" onClick={onClick}><b>{n}<small>{unit}</small></b><span>{label}</span>{onClick && <Chevron size={18} />}</Box>;
 }
 
 // ───────── 공유 이미지 (1080×1350, 인스타·카톡 세로 비율) ─────────

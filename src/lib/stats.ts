@@ -57,6 +57,8 @@ export function conquest(trips: TripFull[], code: string): { got: number; total:
 export const abroadOf = (visits: Map<string, Visit>) =>
   [...visits].filter(([c]) => c !== "KR" && getRegion(c)?.level === 0).sort((a, b) => (b[1].last ?? "").localeCompare(a[1].last ?? "")).map(([code, v]) => ({ code, n: v.visits }));
 
+/** 다녀온 곳 하나와 그곳 기록. subs는 나라 안에서 간 지역 */
+export type Been = { name: string; subs: string[]; trips: TripFull[] };
 export type Recap = {
   year: number;
   trips: TripFull[]; // 기록
@@ -65,8 +67,8 @@ export type Recap = {
   days: number; // 겹치는 날은 한 번만
   newPlaces: string[]; // 그 해 처음 간 곳 (국내는 시군구, 해외는 주·현)
   top: { name: string; n: number } | null; // 여행 두 번 이상 간 곳
-  home: string[]; // 국내에서 다녀온 시군구
-  countries: string[]; // 해외만
+  home: Been[]; // 국내에서 다녀온 시군구
+  countries: Been[]; // 해외 나라
   months: number[]; // 12칸, 여행한 날 수
   photos: string[]; // media id, 여행마다 골고루
 };
@@ -88,6 +90,17 @@ function outingsOf(trips: TripFull[]): TripFull[][] {
     out.push(g); open.set(k, { g, end });
   }
   return out;
+}
+
+function beenTo(trips: TripFull[], keyOf: (path: string[]) => string | null): Been[] {
+  const m = new Map<string, { subs: Set<string>; trips: Set<TripFull> }>();
+  for (const t of trips) for (const p of t.places) {
+    const k = keyOf(p.regionPath), b = k && (m.get(k) ?? m.set(k, { subs: new Set(), trips: new Set() }).get(k)!);
+    if (!b) continue;
+    b.trips.add(t);
+    if (spotOf(p.regionPath) !== k) b.subs.add(spotName(spotOf(p.regionPath)));
+  }
+  return [...m].map(([k, b]) => ({ name: spotName(k), subs: [...b.subs], trips: [...b.trips] }));
 }
 
 /** 줄마다 하나씩 번갈아 꺼냄 */
@@ -120,8 +133,8 @@ export function recapOf(all: TripFull[], year: number): Recap {
     year, trips, outings: groups.length, away: groups.filter((g) => isAbroad(g[0])).length, days: dates.size,
     newPlaces: [...first].filter(([, d]) => d?.startsWith(y)).sort((a, b) => a[1]!.localeCompare(b[1]!)).map(([k]) => spotName(k)),
     top: best ? { name: spotName(best[0]), n: best[1] } : null,
-    home: [...new Set(trips.flatMap((t) => t.places.map((p) => spotOf(p.regionPath))))].filter((k) => /^KR-\d{5}$|^KR-.*:/.test(k)).map(spotName),
-    countries: [...new Set(trips.flatMap((t) => t.places.map((p) => p.regionPath[0])))].filter((c) => c !== "KR").map((c) => getRegion(c)?.name ?? c),
+    home: beenTo(trips, (path) => { const k = spotOf(path); return /^KR-\d{5}$|^KR-.*:/.test(k) ? k : null; }),
+    countries: beenTo(trips, (path) => (path[0] === "KR" ? null : path[0])),
     months,
     photos: shots.flat().filter((id) => picked.has(id)), // 다녀온 순서대로
   };
