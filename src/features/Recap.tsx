@@ -33,8 +33,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
               {tilesOf(r).map(([n, unit, label]) => <Tile key={label} n={n} unit={unit} label={label} />)}
             </div>
             {r.top && <p className="card recap-line">가장 많이 간 곳 <b>{r.top.name}</b> · {r.top.n}번</p>}
-            {r.countries.length > 0 && <Names title="다녀온 나라" names={r.countries} />}
-            {r.newPlaces.length > 0 && <Names title="처음 가 본 곳" names={r.newPlaces} />}
+            {namesOf(r).map(([title, xs]) => <Names key={title} title={title} names={xs} />)}
             <section className="card recap-sec">
               <h3>언제 많이 다녔을까</h3>
               <div className="recap-bars">
@@ -47,7 +46,8 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
               <div className={`recap-photos n${r.photos.length}`}>{r.photos.map((id) => <div key={id}><PhotoThumb id={id} /></div>)}</div>
             )}
             <button className="btn btn-primary recap-make" disabled={busy} onClick={() => void make(() => drawRecap(r), `handdang-${year}`, "결산 이미지")}>{busy ? "만드는 중…" : "이미지로 만들어 공유하기"}</button>
-            <section className="card recap-sec" style={{ padding: "6px 14px" }}>
+            <section className="card recap-sec" style={{ padding: "14px 14px 6px" }}>
+              <h3>기록 <small>{r.trips.length}</small></h3>
               {r.trips.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
             </section>
           </>
@@ -60,13 +60,15 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
 
 /** 화면과 공유 이미지가 같이 씀. 0인 칸은 뺌 */
 const tilesOf = (r: Recap) => ([
-  [r.outings, "번", r.trips.length > r.outings ? `여행 · 기록 ${r.trips.length}개` : "여행"], [r.days, "일", "길 위에서 보낸 날"],
-  [r.newPlaces.length, "곳", "처음 가 본 곳"], [r.countries.length, "곳", "해외 나라"],
+  [r.outings, "번", r.away && r.away < r.outings ? `여행 · 국내 ${r.outings - r.away}, 해외 ${r.away}` : "여행"], [r.days, "일", "길 위에서 보낸 날"],
+  [r.home.length, "곳", "국내 시군구"], [r.countries.length, "곳", "해외 나라"],
 ] as [number, string, string][]).filter(([n]) => n > 0);
+/** 이름을 늘어놓는 줄도 같이 씀 */
+const namesOf = (r: Recap) => ([["국내에서 간 곳", r.home], ["해외에서 간 나라", r.countries], ["처음 가 본 곳", r.newPlaces]] as [string, string[]][]).filter(([, xs]) => xs.length);
 
 const Names = ({ title, names }: { title: string; names: string[] }) => (
   <section className="card recap-sec">
-    <h3>{title}</h3>
+    <h3>{title} <small>{names.length}</small></h3>
     <div className="recap-chips">{names.map((n) => <span key={n} className="chip">{n}</span>)}</div>
   </section>
 );
@@ -110,12 +112,12 @@ async function drawRecap(r: Recap): Promise<Blob> {
 
   // 머리
   x.fillStyle = C.blue; x.font = F(700, 30); x.fillText("한땅한땅", P, 112);
-  x.fillStyle = C.ink; x.font = F(800, 116); x.fillText(`${r.year}년`, P - 4, 250);
-  x.fillStyle = C.ink2; x.font = F(600, 44); x.fillText("우리 팀 여행 결산", P, 318);
+  x.fillStyle = C.ink; x.font = F(800, 100); x.fillText(`${r.year}년`, P - 4, 220);
+  x.fillStyle = C.ink2; x.font = F(600, 44); x.fillText("우리 팀 여행 결산", P, 284);
   // 숫자 네 칸
   const tiles = tilesOf(r), tw = (W - P * 2 - 24) / 2, th = 132;
   tiles.forEach(([n, u, l], i) => {
-    const tx = P + (i % 2) * (tw + 24), wide = i === tiles.length - 1 && i % 2 === 0, ty = 360 + Math.floor(i / 2) * (th + 24);
+    const tx = P + (i % 2) * (tw + 24), wide = i === tiles.length - 1 && i % 2 === 0, ty = 320 + Math.floor(i / 2) * (th + 24);
     x.fillStyle = C.soft; rr(x, tx, ty, wide ? tw * 2 + 24 : tw, th, 28); x.fill();
     x.fillStyle = C.blue; x.font = F(800, 72); x.fillText(String(n), tx + 36, ty + 74);
     const nw = x.measureText(String(n)).width;
@@ -123,17 +125,17 @@ async function drawRecap(r: Recap): Promise<Blob> {
     x.fillStyle = C.ink2; x.font = F(500, 28); x.fillText(l, tx + 36, ty + 114);
   });
 
-  // 가장 많이 간 곳 · 다녀온 나라 · 처음 가 본 곳 (모두 세 줄까지)
-  let y = 360 + Math.ceil(tiles.length / 2) * (th + 24) + 38;
+  // 가장 많이 간 곳과 이름들 (모두 네 줄까지)
+  let y = 320 + Math.ceil(tiles.length / 2) * (th + 24) + 38;
   const row = (title: string, names: string[], lines: number) => {
     x.font = F(700, 30); x.fillStyle = C.ink; x.fillText(title, P, y);
     x.font = F(500, 30); x.fillStyle = C.ink2;
-    for (const line of wrapNames(x, names, W - P * 2 - 250, lines)) { x.fillText(line, P + 250, y); y += 44; }
-    y += 14;
+    for (const line of wrapNames(x, names, W - P * 2 - 250, lines)) { x.fillText(line, P + 250, y); y += 42; }
+    y += 10;
   };
   if (r.top) row("가장 많이 간 곳", [`${r.top.name} ${r.top.n}번`], 1);
-  if (r.countries.length) row("다녀온 나라", r.countries, 1);
-  if (r.newPlaces.length) row("처음 가 본 곳", r.newPlaces, 3 - +!!r.top - +!!r.countries.length);
+  const names = namesOf(r);
+  names.forEach(([title, xs], i) => row(title, xs, i === names.length - 1 && names.length + +!!r.top < 4 ? 2 : 1));
 
   // 월별 막대
   const n = photos.length, gap = 14, s = n ? Math.min(240, (W - P * 2 - gap * (n - 1)) / n) : 0;

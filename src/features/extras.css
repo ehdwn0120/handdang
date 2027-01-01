@@ -13,6 +13,7 @@
 .recap-line b { color: var(--fact); }
 .recap-sec { margin-top: 10px; padding: 14px 16px; }
 .recap-sec h3 { font-size: 15px; margin: 0 0 10px; }
+.recap-sec h3 small { font-size: 13px; color: var(--fact); margin-left: 2px; }
 .recap-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .recap-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; min-height: 116px; }
 .recap-bars > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }

@@ -61,9 +61,11 @@ export type Recap = {
   year: number;
   trips: TripFull[]; // 기록
   outings: number; // 날짜가 이어진 기록을 묶은 여행 수
+  away: number; // 그중 해외
   days: number; // 겹치는 날은 한 번만
   newPlaces: string[]; // 그 해 처음 간 곳 (국내는 시군구, 해외는 주·현)
   top: { name: string; n: number } | null; // 여행 두 번 이상 간 곳
+  home: string[]; // 국내에서 다녀온 시군구
   countries: string[]; // 해외만
   months: number[]; // 12칸, 여행한 날 수
   photos: string[]; // media id, 여행마다 골고루
@@ -115,9 +117,10 @@ export function recapOf(all: TripFull[], year: number): Recap {
   const shots = groups.map((g) => deal(g.map((t) => t.media.filter((m) => m.kind === "photo").map((m) => m.id)))).filter((x) => x.length);
   const picked = new Set(deal(spread(shots, 6)).slice(0, 6));
   return {
-    year, trips, outings: groups.length, days: dates.size,
+    year, trips, outings: groups.length, away: groups.filter((g) => isAbroad(g[0])).length, days: dates.size,
     newPlaces: [...first].filter(([, d]) => d?.startsWith(y)).sort((a, b) => a[1]!.localeCompare(b[1]!)).map(([k]) => spotName(k)),
     top: best ? { name: spotName(best[0]), n: best[1] } : null,
+    home: [...new Set(trips.flatMap((t) => t.places.map((p) => spotOf(p.regionPath))))].filter((k) => /^KR-\d{5}$|^KR-.*:/.test(k)).map(spotName),
     countries: [...new Set(trips.flatMap((t) => t.places.map((p) => p.regionPath[0])))].filter((c) => c !== "KR").map((c) => getRegion(c)?.name ?? c),
     months,
     photos: shots.flat().filter((id) => picked.has(id)), // 다녀온 순서대로
