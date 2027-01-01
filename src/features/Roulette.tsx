@@ -2,15 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TripFull } from "../data/repo";
 import { landOf, LANDS, shortPref, spinOf, zoneOf } from "../geo/lands";
-import { childLayerUrl, childrenOf, cityOf, getRegion, placePath, shortSido } from "../geo/regions";
+import { childLayerUrl, childrenOf, cityOf, getRegion, placePath, shortSido, sidos } from "../geo/regions";
 import { distM } from "../lib/here";
-import { currentRoute, go } from "../lib/router";
+import { back, currentRoute, go, usePop } from "../lib/router";
 import { firstVisits } from "../lib/stats";
 import { usePrefs } from "../lib/store";
 import { callName } from "../lib/course";
 import { useShape } from "../ui/RegionShape";
 import { PageBar } from "../ui/bits";
-import { Seg } from "../ui/Pane";
+import { Pane, Seg } from "../ui/Pane";
 import { CatSay } from "./Hud";
 import "./game.css";
 
@@ -29,6 +29,14 @@ export function deal(pool: string[]): string[] {
 const farName = (c: string) => { const [code, city] = c.split("/"), pref = shortPref(getRegion(code)?.name ?? ""); return pref === city ? zoneOf(code)!.name : pref; };
 // 칸 하나 = 지역 코드. 해외는 도시까지 "JP-28/고베"
 const codeOf = (c: string) => c.split("/")[0];
+/** 돌릴 곳의 묶음: 우리나라는 시·도, 해외는 지방 */
+const areasOf = (land: string): { code: string; name: string; all: string[] }[] => {
+  const far = LANDS[land];
+  if (far) return far.zones.map((z) => ({ code: z.code, name: z.name, all: spinOf(far).filter((c) => z.prefs.includes(codeOf(c))) })).filter((a) => a.all.length);
+  return sidos().map((s) => ({ code: s.code, name: shortSido(s.name), all: [...new Set(childrenOf(s.code).filter((r) => childLayerUrl(r.code)).map((r) => cityOf(r.code)))] }));
+};
+const placeName = (c: string) => c.split("/")[1] ?? getRegion(c)!.name;
+const flip = (s: Set<string>, c: string) => { const n = new Set(s); if (!n.delete(c)) n.add(c); return n; };
 const sidoName = (c: string) => (landOf(c) ? farName(c) : shortSido(getRegion(c.slice(0, 5))?.name ?? ""));
 
 export default function Roulette({ trips }: { trips: TripFull[] }) {
@@ -36,6 +44,9 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
   const [land, setLand] = useState(() => landOf(currentRoute().region)?.code ?? "KR"), far = LANDS[land];
   const [fresh, setFresh] = useState(true);
   const [close, setClose] = useState(false);
+  const [areas, setAreas] = useState(new Set<string>()); // 고른 지역. 비었으면 전국
+  const [picks, setPicks] = useState(new Set<string>()); // 그 안에서 콕 집은 곳
+  const choose = usePop("spin:pick");
   const [state, setState] = useState<"idle" | "spin" | "done">("idle");
   const [hit, setHit] = useState<string | null>(null);
   const alive = useRef(true);
@@ -50,10 +61,18 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
       base: home ?? (last ? { lng: last.center[0], lat: last.center[1] } : null),
     };
   }, [trips, home]);
-  const pool = useMemo(() => far ? spinOf(far).filter((c) => !(fresh && been.has(codeOf(c)))) : [...new Set(childrenOf("KR").flatMap((s) => childrenOf(s.code)).filter((r) => childLayerUrl(r.code)).map((r) => cityOf(r.code)))].filter((c) => {
-    const [lng, lat] = getRegion(c)!.center;
-    return !(fresh && been.has(c)) && !(close && base && distM(base, { lng, lat }) > NEAR);
-  }), [far, fresh, close, been, base]);
+  const every = useMemo(() => areasOf(land), [land]), chosen = every.filter((a) => areas.has(a.code));
+  const exact = chosen.length > 0 && chosen.every((a) => a.all.some((c) => picks.has(c))); // 모두 직접 집었으면 다른 조건은 안 봄
+  const pool = useMemo(() => every.filter((a) => !areas.size || areas.has(a.code)).flatMap((a) => {
+    const mine = a.all.filter((c) => picks.has(c));
+    return mine.length ? mine : a.all.filter((c) => {
+      const [lng, lat] = getRegion(codeOf(c))!.center;
+      return !(fresh && been.has(codeOf(c))) && !(!far && close && base && distM(base, { lng, lat }) > NEAR);
+    });
+  }), [every, areas, picks, far, fresh, close, been, base]);
+  const few = areas.size > 0 && pool.length === 1;
+  const mine = pool.filter((c) => picks.has(c)), where = exact ? `${placeName(mine[0])}${mine.length > 1 ? ` 외 ${mine.length - 1}곳` : ""}` : chosen.length > 2 ? `${chosen[0].name} 외 ${chosen.length - 1}곳` : chosen.map((a) => a.name).join(" · ");
+  const pickArea = (a: (typeof every)[number]) => { setAreas(flip(areas, a.code)); setPicks(new Set([...picks].filter((c) => !a.all.includes(c)))); };
 
   const [slots, setSlots] = useState(() => deal(pool));
   const [turn, setTurn] = useState(0); // 돌림판이 돌아간 각도
@@ -67,7 +86,7 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
   }, [key, state]);
 
   const spin = async () => {
-    if (state === "spin" || !pool.length) return;
+    if (state === "spin" || !pool.length || few) return;
     const on = state === "done" ? deal(pool) : slots, at = Math.floor(Math.random() * on.length), step = 360 / on.length;
     setSlots(on); setHit(null); setState("spin");
     // 다섯 바퀴 넘게 돌고, 뽑힌 칸이 바늘 아래에 오게 (칸 가운데에서 조금씩 비껴 멈춤)
@@ -82,12 +101,13 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
   return (
     <main className="spin" aria-label="나비 룰렛">
       <PageBar title="나비 룰렛" />
-      <Seg value={land} onPick={(v) => { if (state !== "spin") setLand(v); }} items={[["KR", "한국"], ...Object.values(LANDS).map((l): [string, string] => [l.code, l.name])]} />
+      <Seg value={land} onPick={(v) => { if (state !== "spin") { setLand(v); setAreas(new Set()); setPicks(new Set()); } }} items={[["KR", "한국"], ...Object.values(LANDS).map((l): [string, string] => [l.code, l.name])]} />
       <div className="spin-opts">
-        <button aria-pressed={fresh} disabled={state === "spin"} onClick={() => setFresh(!fresh)}>안 가 본 곳만</button>
-        {base && !far && <button aria-pressed={close} disabled={state === "spin"} onClick={() => setClose(!close)}>{home ? "집에서 가까운 곳" : "지난번 간 곳 근처"}</button>}
+        <button aria-pressed={areas.size > 0} aria-haspopup="dialog" disabled={state === "spin"} onClick={choose.open}>{where || "돌릴 곳 고르기"}</button>
+        {!exact && <button aria-pressed={fresh} disabled={state === "spin"} onClick={() => setFresh(!fresh)}>안 가 본 곳만</button>}
+        {base && !far && !exact && <button aria-pressed={close} disabled={state === "spin"} onClick={() => setClose(!close)}>{home ? "집 근처만" : "지난번 근처만"}</button>}
       </div>
-      <Arcade slots={slots} turn={turn} hit={state === "done" ? hit : null} busy={state === "spin"} off={!pool.length} onSpin={() => void spin()} />
+      <Arcade slots={slots} turn={turn} hit={state === "done" ? hit : null} busy={state === "spin"} off={!pool.length || few} onSpin={() => void spin()} />
       <div className="spin-foot" aria-live={state === "spin" ? "off" : "polite"}>
         {r ? (
           <div className="spin-hit">
@@ -95,8 +115,22 @@ export default function Roulette({ trips }: { trips: TripFull[] }) {
             <h2><small>{sidoName(hit!)}</small>{hit!.split("/")[1] ?? r.name}</h2>
             <button className="btn btn-primary" onClick={() => go({ region: r.code, pop: null, rec: true }, { replace: true })}>여기 볼래!</button>
           </div>
-        ) : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : pool.length ? "어디 갈지는 운에 맡겨 봐." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
+        ) : <CatSay who="nabi" say={state === "spin" ? "어디가 걸리려나…" : few ? "한 곳으로 뭘 돌려. 하나 더 골라." : pool.length ? "어디 갈지는 운에 맡겨 봐." : close && !far ? "가까운 데는 없네. 다른 걸로 골라." : "여긴 벌써 다 가 봤잖아. 다른 걸로 골라."} />}
       </div>
+      {choose.on && (
+        <Pane title="돌릴 곳 고르기">
+          <div className="gu-pick">{every.map((a) => <button key={a.code} aria-pressed={areas.has(a.code)} onClick={() => pickArea(a)}>{a.name}</button>)}</div>
+          {chosen.map((a) => (
+            <section key={a.code} className="spin-area" aria-label={a.name}>
+              <h3>{a.name}<small>{a.all.some((c) => picks.has(c)) ? "고른 곳만 돌려요" : "몇 곳만 원하면 눌러 주세요"}</small></h3>
+              <div className="gu-pick">{a.all.map((c) => <button key={c} aria-pressed={picks.has(c)} onClick={() => setPicks(flip(picks, c))}>{placeName(c)}</button>)}</div>
+            </section>
+          ))}
+          <button className="btn btn-primary team-go spin-ok" disabled={!pool.length || few} onClick={back}>
+            {few ? "한 곳 더 골라 주세요" : pool.length ? `${areas.size ? "" : far ? `${far.name} 전체 ` : "전국 "}${pool.length}곳으로 정하기` : close && !far ? "가까운 곳이 없어요" : "다 가 본 곳이에요"}
+          </button>
+        </Pane>
+      )}
     </main>
   );
 }

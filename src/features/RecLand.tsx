@@ -25,7 +25,7 @@ import { PickTip } from "./Tips";
 const at = (c: string) => { const [lng, lat] = getRegion(c)!.center; return { lng, lat }; };
 
 export default function RecLand({ code, trips }: { code: string; trips: TripFull[] }) {
-  if (useRoute().pop === "spin") return <Roulette trips={trips} />;
+  if (useRoute().pop?.startsWith("spin")) return <Roulette trips={trips} />;
   return code[2] === "-" ? <Pref key={prefOf(code)} code={prefOf(code)} trips={trips} /> : <PickPref code={code} />;
 }
 

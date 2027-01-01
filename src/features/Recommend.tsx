@@ -413,7 +413,7 @@ function PickSido({ from, over, trips }: { from?: string | null; over?: boolean;
   const pop = useRoute().pop;
   const sido = pop?.startsWith("area:") ? pop.slice(5) || null : over ? from ?? null : null;
   const { picks } = useCart();
-  if (pop === "spin") return <Roulette trips={trips} />;
+  if (pop?.startsWith("spin")) return <Roulette trips={trips} />;
   if (/^(weekend|dates|who|sky|want)$/.test(pop ?? "")) return <Weekend trips={trips} />; // 나머지는 그 화면의 네 칸에서 연 것
   const list = sidos();
   const sub = sido ? [...new Set(childrenOf(sido).filter((x) => childLayerUrl(x.code)).map((x) => x.code).sort().map(cityOf))].map((c) => getRegion(c)!) : []; // 구로 나뉜 시는 단추 하나로

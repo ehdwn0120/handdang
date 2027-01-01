@@ -188,8 +188,12 @@ button.cat-say:active img { transform: scale(.92) rotate(-4deg); }
 /* 나비의 룰렛 */
 .spin { position: fixed; inset: 0; z-index: 60; background: var(--map-water); display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; padding: calc(var(--safe-top) + 6px) 16px calc(var(--safe-bottom) + 18px); }
 .spin .page-bar { margin: 0; }
-.spin-opts { display: flex; justify-content: center; gap: 8px; }
-.spin-opts button { min-height: 48px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; }
+.spin-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.set-pane .spin-area h3 { margin: 18px 0 10px; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 700; color: var(--ink); }
+.spin-area small { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.spin-ok { min-height: 56px; }
+.spin-ok:disabled { opacity: 1; background: var(--well); color: var(--ink-2); }
+.spin-opts button { min-height: 48px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 600; }
 .spin-opts button[aria-pressed="true"] { background: var(--fact); color: var(--card); }
 .spin-map { min-height: 0; display: grid; place-items: center; margin: 0 -8px; padding: 14px 0; }
 .spin-foot { width: 100%; max-width: 440px; justify-self: center; display: grid; gap: 12px; }
