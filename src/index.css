@@ -138,10 +138,10 @@ p { margin: 0; text-wrap: pretty; } /* 마지막 줄에 한 낱말만 남지 않
 }
 .btn:active { transform: scale(.97); }
 .btn-primary { background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: var(--serif-w); min-height: 56px; }
-.btn-sm { min-height: 44px; padding: 0 12px; font-size: 15px; border-radius: 12px; }
+.btn-sm { min-height: 48px; padding: 0 12px; font-size: 15px; border-radius: 12px; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
 .btn-soft { background: var(--fact-soft); color: var(--fact); }
-.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 0; background: transparent; }
+.icon-btn { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; border: 0; background: transparent; }
 
 .card {
   background: var(--card); border: 0; border-radius: 20px; box-shadow: var(--shadow);
@@ -189,8 +189,8 @@ textarea.input { min-height: 84px; resize: none; field-sizing: content; } /* 쓰
 
 .maplibregl-ctrl-attrib { font-size: 11px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--ink-2); }
 .maplibregl-ctrl-attrib a { color: var(--ink-2) !important; }
-.link-btn { border: 0; background: none; color: var(--fact); font: inherit; font-size: 15px; font-weight: 600; padding: 10px 4px; min-height: 44px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.link-btn { border: 0; background: none; color: var(--fact); font: inherit; font-size: 15px; font-weight: 600; padding: 10px 4px; min-height: 48px; cursor: pointer; text-transform: none; letter-spacing: 0; }
 .hint { font-size: 13px; color: var(--fact); }
 
-.place-chips .chip { min-height: 44px; }
+.place-chips .chip { min-height: 48px; }
 .field > span small { font-size: 13px; }

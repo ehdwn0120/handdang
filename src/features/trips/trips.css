@@ -6,7 +6,7 @@
 .trip-card:active { background: color-mix(in srgb, var(--well) 50%, transparent); }
 .trip-card-body { min-width: 0; flex: 1; }
 .trip-card h3 { font-size: 15px; font-weight: 700; line-height: 1.35; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.trip-card p { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-card p { font-size: 13px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; }
 .trip-card-media { color: var(--fact); font-weight: 600; font-size: 13px !important; margin-top: 2px; }
 
 /* 전체 화면 페이지 (여행 상세, 기록 폼, 우리 땅, 기록, 설정) */
@@ -19,7 +19,7 @@
 .page.under-tabs { z-index: 15; padding-bottom: calc(var(--tabbar-h) + 24px); animation: none; }
 @keyframes page-in { from { transform: translateY(24px); opacity: 0; } }
 .page-inner { max-width: 640px; margin: 0 auto; background: inherit; }
-.page-bar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; position: sticky; top: -8px; z-index: 2; background: inherit; }
+.page-bar { display: flex; align-items: center; justify-content: space-between; min-height: 52px; margin: 0 -8px; position: sticky; top: -8px; z-index: 2; background: inherit; }
 .page-bar::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--safe-top)) -10px 0; background: inherit; } /* 내용이 제목 뒤로 비치지 않게 (노치 자리까지) */
 .page-title { font-size: 24px; line-height: 1.25; }
 .page-bar b { font: var(--serif-w) 18px var(--serif); }
@@ -44,7 +44,7 @@
 .poi-card b { font-size: 15px; }
 .poi-card-top p, .poi-card-top a { font-size: 13px; display: block; }
 .poi-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.poi-links .btn { flex: 1; min-height: 44px; padding: 0 4px; white-space: nowrap; text-decoration: none; color: var(--ink); }
+.poi-links .btn { flex: 1; min-height: 48px; padding: 0 4px; white-space: nowrap; text-decoration: none; color: var(--ink); }
 .minimap-btn { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; }
 .map-pick { padding: 12px 0; }
 .map-pick + .map-pick { border-top: 1px solid var(--line); }
@@ -55,14 +55,14 @@
 .blog-body .muted { font-size: 13px; }
 .blog-go { font-size: 18px; color: var(--ink-2); }
 .blog-ico { flex: none; width: 32px; height: 32px; border-radius: 12px; background: #03c75a; color: #fff; font-weight: 900; font-size: 16px; display: grid; place-items: center; }
-.blog-row { display: grid; grid-template-columns: 32px 1fr 44px; gap: 8px; align-items: center; }
+.blog-row { display: grid; grid-template-columns: 32px 1fr 48px; gap: 8px; align-items: center; }
 .plan-chip { background: var(--fact-soft); color: var(--fact); }
 
 /* 발도장과 한 줄 댓글 */
 .talk { margin-top: 18px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); display: grid; gap: 10px; }
 .talk-paw { display: flex; align-items: center; gap: 12px; }
 .talk-paw > span { min-width: 0; font-size: 15px; color: var(--ink-2); line-height: 1.4; word-break: keep-all; }
-.paw-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 99px; background: var(--fact-soft); color: var(--fact); font: var(--serif-w) 16px var(--serif); }
+.paw-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px 0 12px; border: 0; border-radius: 99px; background: var(--fact-soft); color: var(--fact); font: var(--serif-w) 16px var(--serif); }
 .paw-btn[aria-pressed="true"] { background: var(--deep); color: #fff; }
 .paw-btn:active svg { transform: scale(1.25) rotate(-12deg); }
 .talk ul { list-style: none; margin: 0; padding: 0; }
@@ -74,4 +74,4 @@
 .talk form .input { flex: 1; min-width: 0; }
 .talk form .btn { flex: none; }
 .talk form .input, .talk form .btn { min-height: 48px; padding-block: 8px; }
-.talk-report { flex: none; min-width: 44px; min-height: 44px; margin-right: -10px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; }
+.talk-report { flex: none; min-width: 48px; min-height: 48px; margin-right: -10px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 13px; }

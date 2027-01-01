@@ -14,7 +14,7 @@
 }
 .crumb::-webkit-scrollbar { display: none; }
 .crumb > span { display: flex; align-items: center; color: var(--ink-2); }
-.crumb button { border: 0; background: none; min-height: 44px; min-width: 44px; padding: 0 7px; font-size: 15px; color: var(--ink-2); white-space: nowrap; }
+.crumb button { border: 0; background: none; min-height: 48px; min-width: 48px; padding: 0 7px; font-size: 15px; color: var(--ink-2); white-space: nowrap; }
 .crumb button.here { color: var(--ink); font-weight: 700; }
 
 .dock {
@@ -38,6 +38,7 @@
   display: flex; justify-content: space-around;
 }
 .tabs button { flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--ink-2); min-height: 56px; }
+.tabs svg, .fab svg { flex: none; }
 .tabs button.on { color: var(--fact); font-weight: 700; }
 
 .empty {
@@ -53,8 +54,9 @@
   padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 15px;
 }
 
-.rs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.rs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .rs-cap { font-size: 13px; }
+.rs-head > div { flex: 1 1 0; min-width: min-content; word-break: keep-all; } /* 글씨를 키우면 도장이 아래로 */
 .rs-title { font-size: 24px; line-height: 1.2; }
 .rs-meta { font-size: 13px; margin-top: 2px; }
 .rs-stamp { margin-top: 20px; }
@@ -67,14 +69,14 @@
 .pick-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-height: 34px; align-items: center; font-size: 15px; }
 .pick-chips .chip { flex: none; min-height: 34px; padding: 0 12px; }
 .pick-actions { display: flex; gap: 8px; justify-content: flex-end; }
-.pick-actions .btn { min-height: 44px; }
+.pick-actions .btn { min-height: 48px; }
 
 .year { margin-top: 18px; }
 .year-title { font-size: 24px; font-weight: 800; display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--fact); font-variant-numeric: proportional-nums; }
 .year-title small { font-family: var(--sans); font-size: 13px; color: var(--ink-2); font-weight: 500; }
 
 .seg { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.seg button { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--well); color: var(--ink); font-weight: 600; font-size: 15px; }
+.seg button { min-height: 48px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--well); color: var(--ink); font-weight: 600; font-size: 15px; }
 .seg button[aria-pressed="true"] { background: var(--deep); color: #fff; }
 .about { display: grid; justify-items: center; gap: 4px; text-align: center; margin-top: 30px; font-size: 13px; }
 
@@ -104,17 +106,17 @@
 .set-l { flex: 1 1 auto; min-width: 0; word-break: keep-all; font-weight: 500; }
 .set-l small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 .set-l em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--fact); background: var(--fact-soft); border-radius: 99px; padding: 2px 6px; margin-left: 6px; }
-.set-v { flex: 0 1 auto; min-width: 0; max-width: 72%; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 15px; }
+.set-v { flex: 0 1 auto; min-width: 0; max-width: 72%; margin-left: auto; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: keep-all; overflow-wrap: anywhere; text-align: right; color: var(--ink-2); font-size: 15px; } /* 글씨를 키우면 두 줄까지 */
 .set-l .sync-dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .set-act { flex: none; border: 0; background: var(--well); color: var(--ink-2); border-radius: 12px; min-height: 36px; padding: 0 12px; font-size: 15px; font-weight: 600; position: relative; }
-.set-act::after { content: ""; position: absolute; inset: -5px 0; } /* 누르는 자리는 46px */
+.set-act::after { content: ""; position: absolute; inset: -6px 0; } /* 누르는 자리는 48px */
 .set-row.danger .set-l { color: var(--seal); }
 .set-row.danger .set-l small { color: var(--ink-2); }
 .set-form { display: grid; gap: 8px; padding: 2px 0 12px; font-size: 15px; }
 .set-form .btn { min-height: 56px; }
 .set-seg .set-l { flex: none; }
 .set-pick { flex: 1; max-width: 212px; margin-left: auto; display: flex; padding: 3px; border-radius: 12px; background: var(--well); }
-.set-pick button { flex: 1; min-height: 44px; padding: 0 4px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.set-pick button { flex: 1; min-height: 48px; padding: 0 4px; border: 0; border-radius: 12px; background: none; color: var(--ink-2); font-size: 15px; font-weight: 600; white-space: nowrap; }
 .set-pick.many { position: relative; overflow-x: auto; scrollbar-width: none; }
 .set-pick.many button { flex: 1 0 auto; padding: 0 12px; }
 .push-team .set-pick { flex: 0 0 132px; }

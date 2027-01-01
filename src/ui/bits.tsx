@@ -15,7 +15,7 @@ export function PageBar({ title, right }: { title?: ReactNode; right?: ReactNode
     <div className="page-bar">
       <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
       {typeof title === "string" ? <b>{title}</b> : title}
-      {right ?? <span style={{ width: 44 }} />}
+      {right ?? <span style={{ width: 48 }} />}
     </div>
   );
 }

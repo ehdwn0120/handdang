@@ -40,7 +40,7 @@ export default function RegionSheet({ code, trips, seen, visit, snap, onSnap, on
       onClose={() => go({ region: mapPath(code).at(-2) ?? null })}
       header={
         <div className="rs-head">
-          <div style={{ minWidth: 0 }}>
+          <div>
             <p className="muted rs-cap">{cap}</p>
             <h2 className="serif rs-title">{title}</h2>
             <p className="muted rs-meta">

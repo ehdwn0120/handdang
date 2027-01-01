@@ -8,8 +8,8 @@
 .results .muted { font-size: 13px; }
 .chip-sel { background: var(--fact-soft); padding-right: 4px; }
 .chip-sel small.muted, .chip-sel small { color: var(--fact); font-size: 13px; }
-.chip-sel button { width: 44px; height: 44px; margin: -6px -4px -6px -8px; display: grid; place-items: center; border: 0; background: none; border-radius: 50%; color: var(--ink-2); }
-.yt-row { display: grid; grid-template-columns: 88px 1fr 44px; gap: 8px; align-items: center; }
+.chip-sel button { width: 48px; height: 48px; margin: -8px -6px -8px -10px; display: grid; place-items: center; border: 0; background: none; border-radius: 50%; color: var(--ink-2); }
+.yt-row { display: grid; grid-template-columns: 88px 1fr 48px; gap: 8px; align-items: center; }
 .yt-row img { width: 88px; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; }
 .form-save {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; padding: 12px 18px calc(var(--safe-bottom) + 12px);
@@ -24,7 +24,7 @@
 .poi-src { margin-left: auto; flex: none; font-size: 13px; color: var(--ink-2); background: var(--well); border-radius: 99px; padding: 1px 6px; }
 .poi-ours { background: var(--fact-soft); color: var(--fact); font-weight: 700; }
 .gu-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.gu-pick button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 15px; border: 0; border-radius: 20px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
+.gu-pick button { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 15px; border: 0; border-radius: 20px; background: var(--well); color: var(--ink); font-size: 15px; font-weight: 700; }
 .gu-pick small { font-size: 13px; font-weight: 500; opacity: .75; }
 .gu-pick button[aria-pressed="true"] { background: var(--fact); color: var(--paper-2); }
 
