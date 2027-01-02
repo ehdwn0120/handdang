@@ -142,9 +142,11 @@ button { transition: scale .15s ease-out; }
 :is(.recap-banner, .pass-cover, .goal, .dp-bar, .minimap-btn, .recap-sec, .ph-none .ph-add):active { scale: .985; }
 :is(.nudge, .rec-card, .hud-main) { transition: scale .15s ease-out; }
 :is(.nudge:has(> .nudge-open:active), .rec-card:has(> .rec-body:active, > .rec-img:active), .hud-main:has(> .hud-land:active)) { scale: .985; transition-duration: .06s; }
-:is(.nudge-open, .rec-body, .hud-land, .cat-say, .map-pin):active { scale: none; }
+:is(.nudge-open, .rec-body, .hud-land, .cat-say, button.map-pin):active { scale: none; }
 :is(.set-row, .trip-card, .conq-row, .results button, .find-hits button, .help-menu a):active { --on: color-mix(in srgb, var(--ink) 7%, transparent); scale: none; border-color: transparent; border-radius: 12px; background: var(--on); box-shadow: 0 0 0 6px var(--on); }
 .tabs button:active { scale: none; }
+.map-pin svg { transform-origin: 50% 100%; transition: scale .15s ease-out; }
+.map-pin:active svg { scale: .86; transition-duration: .06s; }
 .tabs button svg { transition: scale .15s ease-out; }
 .tabs button:active svg { scale: .86; transition-duration: .06s; }
 a:not(.btn, .help-menu a):active { opacity: .6; }
@@ -197,7 +199,7 @@ textarea.input { min-height: 84px; resize: none; field-sizing: content; } /* 쓰
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  :is(button, a.btn, .nudge, .rec-card, .hud-main, .tabs button svg) { scale: none !important; }
+  :is(button, a.btn, .nudge, .rec-card, .hud-main, :is(.tabs button, .map-pin) svg) { scale: none !important; }
   :is(button, a.btn):active { opacity: .7; }
 }
 

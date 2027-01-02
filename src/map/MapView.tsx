@@ -119,6 +119,7 @@ function layersFor(region: string | null): LayerSpec[] {
 
 const baseStyle = (): StyleSpecification => ({
   version: 8,
+  transition: { duration: 0, delay: 0 }, // 새 땅의 선이 기본색(검정)에서 물들며 나오지 않게
   sources: {},
   layers: [{ id: "bg", type: "background", paint: { "background-color": css("--map-water") } }],
 });
@@ -152,8 +153,7 @@ const melt = (m: MlMap) => new Promise<void>((done) => {
     const follow = () => { const p = m.project(c); g.style.transform = `translate(${p.x - box.clientWidth / 2}px, ${p.y - box.clientHeight / 2}px) scale(${2 ** (m.getZoom() - z)})`; };
     src.after(g);
     m.on("render", follow);
-    box.classList.add("melting");
-    setTimeout(() => { m.off("render", follow); g.remove(); if (!box.querySelector(".map-melt")) box.classList.remove("melting"); }, 360);
+    setTimeout(() => { m.off("render", follow); g.remove(); }, 360);
     done();
   });
   m.triggerRepaint();
@@ -316,7 +316,7 @@ export default function MapView(p: Props) {
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       m.getCanvas().style.cursor = m.queryRenderedFeatures(e.point, { layers: ids }).length ? "pointer" : "";
     });
-    return () => { clearTimeout(wait); unpress(); m.remove(); };
+    return () => { clearTimeout(wait); settling.current(); unpress(); m.remove(); };
   }, []);
 
   // ---------- 지역이 바뀌면: 레이어 교체 + 카메라 이동 ----------
@@ -334,6 +334,8 @@ export default function MapView(p: Props) {
       }))]);
       if (cancelled) return;
       if (glide.current?.to !== p.region) glide.current = null;
+      // 이름은 지도보다 먼저 나오지 않게: 숨겼다가 새 땅이 그려지고 지도가 거의 멈추면 나타남
+      if (shown.current !== p.region) m.getContainer().classList.add("settling");
       if (shown.current !== undefined && shown.current !== p.region) await melt(m);
       if (cancelled) return;
       shown.current = p.region;
@@ -387,9 +389,13 @@ export default function MapView(p: Props) {
       const own = deep.startsWith("JP-") ? new Set([callPref(deep), ...inner.current.map((f) => (f.properties!.name as string).replace(/[시정촌]$/, ""))]) : null;
       if (own) towns.splice(0, towns.length, ...towns.filter((t) => !own.has(t.name))); // 땅에 이미 이름이 있는 도시는 점을 안 찍음
       dots.current = p.spot && p.spot.name !== "독도" && !towns.some((t) => t.name === p.spot!.name) ? [p.spot, ...towns] : towns;
+      nearNames.current.forEach((mk) => mk.remove()); // 앞 지도의 둘레 이름
+      nearNames.current = [];
+      named.current = "";
       placeLabels(want, datas);
       fly();
-    })().catch((e) => console.error("map layers", e));
+      settle(`src-${deep}`);
+    })().catch((e) => { console.error("map layers", e); map.current?.getContainer().classList.remove("settling"); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.region, p.spot]);
@@ -636,10 +642,25 @@ export default function MapView(p: Props) {
     declutter();
   }
 
+  const settling = useRef(() => {});
+  function settle(source: string) {
+    const m = map.current!;
+    settling.current();
+    const end = () => { m.off("render", look); clearTimeout(late); };
+    const show = () => { end(); declutter(); m.getContainer().classList.remove("settling"); };
+    const look = () => { if (m.getSource(source) && m.isSourceLoaded(source) && (!m.isMoving() || hand.current || glide.current?.stay || Math.abs(m.getZoom() - fit.current) < .3)) show(); };
+    const late = window.setTimeout(show, 1500); // 무엇이 늦어져도 이름은 나옴
+    settling.current = end;
+    m.on("render", look);
+    m.triggerRepaint();
+  }
+
   /** 둘레 이름: 화면에 보이는 부분의 가운데쯤에. 지금 보는 곳과 다른 이름을 안 가리는 자리를 찾고, 좁으면 작은 글씨로 */
-  const named = useRef("");
+  const named = useRef(""), namedZoom = useRef(0);
   function nameNear() {
     const m = map.current!, G = 3, view = [props.current.region, m.getCenter(), m.getZoom(), props.current.bottomInset, props.current.pick].join();
+    namedZoom.current = m.getZoom();
+    m.getContainer().classList.remove("zoomed");
     if (view === named.current) return; // 지도가 그대로면 다시 찾지 않음
     named.current = view;
     nearNames.current.forEach((mk) => mk.remove());
@@ -814,9 +835,12 @@ export default function MapView(p: Props) {
   useEffect(() => {
     const m = map.current!;
     const f = () => declutter();
-    let pause = 0;
+    let pause = 0, sorted = m.getZoom();
     const moving = () => {
-      spreadBadges();
+      // 줄이거나 늘리는 동안 이름이 뭉치지 않게: 둘레 이름은 쉬고, 땅 이름은 그때그때 다시 놓음
+      const z = m.getZoom();
+      if (Math.abs(z - namedZoom.current) > .2) m.getContainer().classList.add("zoomed");
+      if (Math.abs(z - sorted) > .12 && !m.getContainer().classList.contains("settling")) { sorted = z; declutter(); } else spreadBadges();
       clearTimeout(pause); pause = window.setTimeout(f, 90); // 손가락이 잠깐 멈추면 떼기 전이라도 이름까지 다시 놓음
     };
     m.on("move", moving);
