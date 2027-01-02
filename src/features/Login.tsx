@@ -70,7 +70,10 @@ export default function Login() {
 
   return (
     <main className="gate">
-      {info ? <Invited info={info} /> : <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅. 우리 가족이 한 땅 한 땅 칠하는 여행 지도" /></h1>}
+      {info ? <Invited info={info} /> : <div className="gate-home">
+        <h1><img className="gate-art" src="./art/cover.webp" alt="한땅한땅" width={1086} height={1225} /></h1>
+        <p><b>다녀온 곳이 <br />지도에 칠해져요</b>사진을 넣으면 날짜와 장소를 찾아 줘요</p>
+      </div>}
       <div className="gate-foot">
         {!info && invited && <p className="gate-sub">한땅한땅에 초대받았어요!</p>}
         {toApp && <a className="btn btn-primary" href={appLink(localStorage.getItem("handdang-invite"))}>앱으로 열기</a>}
