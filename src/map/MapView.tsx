@@ -90,17 +90,44 @@ const unitOf = (layer: string) => (isWhole(layer) ? (c: string) => c : cityOf);
 const NEAR = "near"; // 지금 보는 곳 둘레의 시·군·구
 /** 둘레에서 한 덩어리로 볼 땅: 시, 해외는 현·성 */
 const nearUnit = (c: string) => (landOf(c) ? c : cityOf(c));
-/** 우리나라 시·도나 시·군·구를 볼 때: 둘레에 걸친 시·도들의 시·군·구 경계 (지금 보는 곳은 뺌). 해외 지방을 볼 때는 둘레의 현 */
-async function nearOf(region: string | null): Promise<GeoJSON.FeatureCollection | null> {
+/** 지금 보는 곳 둘레. 우리나라는 전국 시·군·구를 늘 이 한 벌로만 그려 경계가 두 줄이 되지 않게 함. 해외 지방은 둘레의 현.
+ *  others = 둘레 땅, data = 거기에 지금 보는 곳의 바탕(own, 틈으로 바다색이 비치지 않게)과 경계선(edge)을 더한 것 */
+async function nearOf(region: string | null): Promise<{ others: GeoJSON.FeatureCollection; data: GeoJSON.FeatureCollection } | null> {
   const r = getRegion(region);
   const path = r ? mapPath(r.code) : [], zone = path.find(isZone);
   if (!r || !(zone || /^KR-/.test(r.code))) return null;
-  const own = new Set(!zone ? path : path.length < 3 ? partsOf(zone) : [path[2]]), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
+  const mine = new Set(!zone ? path : path.length < 3 ? partsOf(zone) : [path[2]]), [w, s, e, n] = r.bbox, x = (e - w) * .6, y = (n - s) * .6;
   const over = (b: number[]) => b[0] < e + x && b[2] > w - x && b[1] < n + y && b[3] > s - y;
-  const sido = zone ? [] : (await loadGeo(childLayerUrl("KR")!)).features.map((f) => f.properties!.code as string).filter((c) => over(getRegion(c)!.bbox) && !(path.length === 2 && own.has(c)));
-  const all = zone ? (await loadGeo(childLayerUrl(path[0])!)).features : (await Promise.all(sido.map((c) => loadGeo(childLayerUrl(c)!)))).flatMap((g) => g.features);
-  const features = all.filter((f) => !own.has(f.properties!.code) && !own.has(cityOf(f.properties!.code)) && over(getRegion(f.properties!.code)?.bbox ?? [0, 0, 0, 0]));
-  return features.length ? { type: "FeatureCollection", features } : null; // 제주는 둘레가 바다
+  const all = zone ? (await loadGeo(childLayerUrl(path[0])!)).features.filter((f) => over(getRegion(f.properties!.code)?.bbox ?? [0, 0, 0, 0]))
+    : (await Promise.all((await loadGeo(childLayerUrl("KR")!)).features.map((f) => loadGeo(`${import.meta.env.BASE_URL}geo/kr/sgg/${f.properties!.code}.json`)))).flatMap((g) => g.features);
+  const whole = !zone && (path.length === 2 || path[1] === "KR-50") ? path[1] : " "; // 시·도를 볼 때, 그리고 제주는 시·도 통째로가 지금 보는 곳
+  const own = all.filter((f) => mine.has(f.properties!.code) || mine.has(cityOf(f.properties!.code)) || f.properties!.code.startsWith(whole)), others = all.filter((f) => !own.includes(f));
+  if (!others.length) return null;
+  // 이웃과 맞닿은 선은 한 번만, 지금 보는 곳의 테두리와 겹치는 선은 빼고
+  const key = (a: GeoJSON.Position, b: GeoJSON.Position) => (`${a}` < `${b}` ? `${a};${b}` : `${b};${a}`);
+  const polys = (f: GeoJSON.Feature) => { const g = f.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon; return g.type === "Polygon" ? [g.coordinates] : g.coordinates; };
+  const rings = (f: GeoJSON.Feature) => polys(f).flat();
+  const seen = new Set<string>(), lines: GeoJSON.Position[][] = [];
+  const walk = (f: GeoJSON.Feature, draw: boolean) => {
+    for (const ring of rings(f)) {
+      let line: GeoJSON.Position[] = [];
+      ring.slice(1).forEach((b, i) => {
+        const a = ring[i], k = key(a, b);
+        if (seen.has(k)) { line = []; return; }
+        seen.add(k);
+        if (!draw) return;
+        if (!line.length) lines.push(line = [a]);
+        line.push(b);
+      });
+    }
+  };
+  if (!zone) own.forEach((f) => walk(f, false));
+  const before = new Set(seen), touch = new Set<string>(); // 이웃과 맞닿은 곳 (섬과 바닷가 땅에는 바탕을 안 깖: 만 안쪽에 회색이 비침)
+  others.forEach((f) => { for (const ring of rings(f)) ring.slice(1).forEach((b, i) => { const k = key(ring[i], b); if (before.has(k)) touch.add(k); }); });
+  others.forEach((f) => walk(f, true));
+  const edge: GeoJSON.Feature = { type: "Feature", properties: { code: "edge" }, geometry: { type: "MultiLineString", coordinates: lines } };
+  const base = zone || whole === "KR-50" ? [] : own.flatMap(polys).filter((p) => p[0].slice(1).some((b, i) => touch.has(key(p[0][i], b)))).map((coordinates): GeoJSON.Feature => ({ type: "Feature", properties: { code: "own" }, geometry: { type: "Polygon", coordinates } }));
+  return { others: { type: "FeatureCollection", features: others }, data: { type: "FeatureCollection", features: [...others, ...base, edge] } };
 }
 
 /** 현재 지역까지의 경로에서 보여 줄 경계 레이어 목록 */
@@ -374,12 +401,12 @@ export default function MapView(p: Props) {
       for (const l of want) { m.moveLayer(`plan-${l.key}`); m.moveLayer(`sel-${l.key}`); }
       for (const id of ["line-near", "fill-near"]) if (m.getLayer(id)) m.removeLayer(id);
       if (m.getSource(NEAR)) m.removeSource(NEAR);
-      near.current = around;
+      near.current = around?.others ?? null;
       inner.current = datas.at(-1)!.features;
       if (around) {
-        m.addSource(NEAR, { type: "geojson", data: around });
-        m.addLayer({ id: "fill-near", type: "fill", source: NEAR, paint: {} }, `shade-${deep}`);
-        m.addLayer({ id: "line-near", type: "line", source: NEAR, layout: { "line-join": "round" }, paint: { "line-width": 1.2 } }, `shade-${deep}`);
+        m.addSource(NEAR, { type: "geojson", data: around.data });
+        m.addLayer({ id: "fill-near", type: "fill", source: NEAR, filter: ["!=", ["get", "code"], "edge"], paint: {} }, `shade-${deep}`);
+        m.addLayer({ id: "line-near", type: "line", source: NEAR, filter: ["==", ["get", "code"], "edge"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-width": 1.2 } }, `shade-${deep}`);
       }
       active.current = want;
       worldGeo.current = new Map(mainland(datas[0].features).map((f) => [f.properties!.code as string, {
@@ -438,7 +465,8 @@ export default function MapView(p: Props) {
     const r = getRegion(region);
     const h = m.getContainer().clientHeight;
     fitted.current = { w: m.getContainer().clientWidth, h };
-    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: near.current || props.current.spot ? 44 : 20, right: near.current || props.current.spot ? 44 : 20 };
+    const beside = (near.current && region !== "KR-50") || props.current.spot; // 제주는 둘레가 바다
+    const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: beside ? 44 : 20, right: beside ? 44 : 20 };
     // padding을 카메라에 누적시키지 않도록 매번 0으로 되돌린 뒤 이동
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     if (!r) {
@@ -552,6 +580,8 @@ export default function MapView(p: Props) {
       const opacity = opPairs.length ? (["match", ["get", "code"], ...opPairs, 1] as unknown as ExpressionSpecification) : 1;
       const hideFilter: ExpressionSpecification | null = l.hide ? ["!", ["in", ["get", "code"], lit([l.hide, ...partsOf(l.hide)])]] : null;
       for (const id of [`shade-${l.key}`, `rim-${l.key}`, `fill-${l.key}`, `soft-${l.key}`, `line-${l.key}`]) if (m.getLayer(id)) m.setFilter(id, hideFilter);
+      const covered = !isDeep && !!near.current && /^KR(-(?!50)\d{2})?$/.test(l.key); // 전국 시·군·구를 한 벌로 그리니 둥글린 윗단계는 안 그림
+      for (const id of [`fill-${l.key}`, `line-${l.key}`]) m.setLayoutProperty(id, "visibility", covered ? "none" : "visible");
       if (isDeepSmooth && i === n - 2 && l.key !== "world") m.setFilter(`fill-${l.key}`, null); // 둥글게 편 땅 가장자리로 바다색이 비치지 않게 바탕을 깔아 둠
       const thick = isDeep && l.key !== "world" ? 1 : 0;
       const ring = /^(KR|JP)-/.test(l.key); // 우리나라 안에서는 지금 보는 곳에 테두리를 둘러 둘레와 구분
