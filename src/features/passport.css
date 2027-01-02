@@ -3,7 +3,7 @@
 .pass-cover { width: 100%; margin-top: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; border: 0; border-radius: 16px; text-align: left; color: #fff; background: linear-gradient(135deg, color-mix(in srgb, var(--deep) 86%, #fff), var(--deep) 55%, color-mix(in srgb, var(--deep) 82%, #000)); }
 .pass-cover > span:nth-child(2) { flex: 1; display: grid; gap: 2px; }
 .pass-cover b { font-size: 16px; }
-.pass-cover small { font-size: 13px; opacity: .9; }
+.pass-cover small { font-size: 13px; }
 .pass-cover i { font-style: normal; font-size: 18px; }
 .pass-seal { width: 48px; height: 48px; flex: none; border-radius: 99px; overflow: hidden; background: #fff; box-shadow: 0 0 0 2px var(--deep), 0 0 0 3.5px #e9cf8f; }
 .pass-seal img { width: 100%; height: 100%; object-fit: cover; display: block; }

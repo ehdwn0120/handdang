@@ -276,7 +276,7 @@ export default function Recommend({ code, trips }: { code: string; trips: TripFu
     return (
       <section className="rec-sec">
         <div className="rec-head">
-          <h3>{title}</h3>
+          <h3 aria-level={2}>{title}</h3>
           {canSort && <button className="rec-sort" onClick={() => setByNear(!isNear)} aria-label={`${isNear ? "추천순" : "가까운 순"}으로 바꾸기`}>{isNear ? "가까운 순" : "추천순"} ⇅</button>}
           {moreTerm && <a href={more(moreTerm)} target="_blank" rel="noopener noreferrer">더 보기 ›</a>}
         </div>

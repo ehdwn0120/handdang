@@ -373,6 +373,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="가게, 동네, 나라 이름"
+              aria-label="다녀온 곳 찾기"
               enterKeyHint="search"
             />
           </div>

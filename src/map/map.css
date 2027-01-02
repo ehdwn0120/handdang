@@ -1,13 +1,13 @@
 .map-root { position: absolute; inset: 0; background: var(--map-water); }
 .map-label {
-  text-shadow: 0 0 2px var(--card), 0 0 3px var(--card), 0 0 6px var(--card);
+  text-shadow: 0 0 1px var(--card), 0 0 2px var(--card), 0 0 3px var(--card), 0 0 3px var(--card), 0 0 6px var(--card); /* 가장 진한 땅 위에서도 읽히게 */
   pointer-events: none;
   font: var(--label) var(--serif);
   color: var(--ink);
   white-space: nowrap;
 }
 .map-label, .map-pin { z-index: 1; } /* 냥이보다 앞: 이름이 가려지지 않게 */
-.map-near { font-weight: 500; color: var(--ink-2); text-shadow: 0 0 2px var(--map-far), 0 0 4px var(--map-far); }
+.map-near { font-weight: 500; color: color-mix(in srgb, var(--ink-2) 80%, var(--ink)); text-shadow: 0 0 2px var(--map-far), 0 0 4px var(--map-far); }
 .map-near.small { font-size: 11px; }
 .map-label { text-align: center; }
 .map-label small { display: block; font-size: 11px; font-weight: 500; line-height: 1.2; }

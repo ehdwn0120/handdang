@@ -274,6 +274,15 @@ export default function MapView(p: Props) {
     m.on("touchmove", (e) => { if (e.points.length > 1) mid = e.point; });
     m.on("touchend", lift);
     m.on("touchcancel", lift);
+    // 접는 폰을 펴거나 화면을 나눠 창 크기가 바뀌면 다시 맞춤. 글자판이 올라온 것은 빼고
+    let wait = 0;
+    m.on("resize", () => {
+      clearTimeout(wait);
+      wait = window.setTimeout(() => {
+        const { clientWidth: w, clientHeight: h } = m.getContainer(), f = fitted.current;
+        if (f && Math.abs(w - f.w) + Math.abs(h - f.h) > 40 && !document.activeElement?.matches("input, textarea")) fly();
+      }, 200);
+    });
     m.on("wheel", (e) => {
       const r = m.getContainer().getBoundingClientRect();
       mid = new maplibregl.Point(e.originalEvent.clientX - r.left, e.originalEvent.clientY - r.top);
@@ -285,7 +294,7 @@ export default function MapView(p: Props) {
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       m.getCanvas().style.cursor = m.queryRenderedFeatures(e.point, { layers: ids }).length ? "pointer" : "";
     });
-    return () => m.remove();
+    return () => { clearTimeout(wait); m.remove(); };
   }, []);
 
   // ---------- 지역이 바뀌면: 레이어 교체 + 카메라 이동 ----------
@@ -383,6 +392,7 @@ export default function MapView(p: Props) {
   }, [p.theme]);
 
   // 시트 높이가 바뀌면 카메라 여백 다시
+  const fitted = useRef<{ w: number; h: number } | null>(null); // 마지막으로 맞췄을 때의 창 크기
   const lastInset = useRef(p.bottomInset);
   useEffect(() => {
     if (Math.abs(lastInset.current - p.bottomInset) < 20) return;
@@ -397,6 +407,7 @@ export default function MapView(p: Props) {
     const { region, bottomInset, topInset } = props.current;
     const r = getRegion(region);
     const h = m.getContainer().clientHeight;
+    fitted.current = { w: m.getContainer().clientWidth, h };
     const pad = { top: topInset + 16, bottom: Math.min(bottomInset + 16, h * 0.6), left: near.current || props.current.spot ? 44 : 20, right: near.current || props.current.spot ? 44 : 20 };
     // padding을 카메라에 누적시키지 않도록 매번 0으로 되돌린 뒤 이동
     m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });

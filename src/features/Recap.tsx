@@ -37,7 +37,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
             {r.top && <p className="card recap-line">가장 많이 간 곳 <b>{r.top.name}</b> · {r.top.n}번</p>}
             {namesOf(r).map(([title, xs, to]) => <Names key={title} title={title} names={xs} onClick={to && open[to]} />)}
             <section className="card recap-sec">
-              <h3>언제 많이 다녔을까</h3>
+              <h3 aria-level={2}>언제 많이 다녔을까</h3>
               <div className="recap-bars">
                 {r.months.map((n, i) => (
                   <div key={i}>{n > 0 && <b>{n}일</b>}<i style={{ height: (n / max) * 72 }} className={n ? "" : "zero"} /><span>{i + 1}</span></div>
@@ -49,7 +49,7 @@ export default function RecapPage({ year, trips }: { year: number; trips: TripFu
             )}
             <button className="btn btn-primary recap-make" disabled={busy} onClick={() => void make(() => drawRecap(r), `handdang-${year}`, "결산 이미지")}>{busy ? "만드는 중…" : "이미지로 만들어 공유하기"}</button>
             <section className="card recap-sec" style={{ padding: "14px 14px 6px" }}>
-              <h3>기록 <small>{r.trips.length}</small></h3>
+              <h3 aria-level={2}>기록 <small>{r.trips.length}</small></h3>
               {r.trips.map((t, i) => <TripCard key={t.id} trip={t} i={i} />)}
             </section>
           </>

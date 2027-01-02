@@ -14,7 +14,7 @@ export function PageBar({ title, right }: { title?: ReactNode; right?: ReactNode
   return (
     <div className="page-bar">
       <button className="icon-btn" onClick={back} aria-label="뒤로"><Back /></button>
-      {typeof title === "string" ? <b>{title}</b> : title}
+      {typeof title === "string" ? <b role="heading" aria-level={1}>{title}</b> : title && <div role="heading" aria-level={1} style={{ display: "contents" }}>{title}</div>}
       {right ?? <span style={{ width: 48 }} />}
     </div>
   );

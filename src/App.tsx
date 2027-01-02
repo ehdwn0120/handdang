@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import MapView from "./map/MapView";
 import { computeVisits, dropDraftBlobs, relocateOverseas, useAllTrips } from "./data/repo";
 import { childLayerUrl, geoVersion, getRegion, loadIndex, partsOf, pathOf } from "./geo/regions";
@@ -162,6 +162,9 @@ function Main() {
   const showSheet = route.tab === "map" && !atHome && !picking && !route.trip && !formOpen && !route.rec;
   const showTabs = !formOpen && !route.trip && !route.rec && !route.recap && !route.home;
 
+  // 다른 화면이 덮은 동안, 뒤에 남은 화면의 단추가 키보드나 화면 읽기에 잡히지 않게
+  const over = !!(route.trip || route.recap || route.rec || route.home || (formOpen && !picking) || route.pop?.startsWith("old"));
+
   const stats = useMemo(() => {
     let sido = 0;
     for (const code of visits.keys()) {
@@ -264,6 +267,7 @@ function Main() {
 
   return (
     <div className={`app${pillRow ? " many" : ""}`}>
+      <Behind off={over || route.tab !== "map"}>
       <MapView
         region={region}
         visits={visits}
@@ -330,11 +334,15 @@ function Main() {
         />
       )}
 
+      </Behind>
+
       {picking && draft && <PickBar region={region} selected={draft.regionCodes} />}
 
+      <Behind off={over}>
       {route.tab === "land" && <Conquest trips={all} stats={stats} abroad={abroad} />}
       {route.tab === "timeline" && <Timeline trips={seen} />}
       {route.tab === "settings" && <Settings geoVersion={geoVersion} />}
+      </Behind>
 
       {route.recap && !route.trip && (route.recap === "pass" ? <Passport trips={seen} /> : <RecapPage year={Number(route.recap)} trips={seen} />)}
       {route.rec && region && !formOpen && (landOf(region) ? <RecLand code={region} trips={all} /> : <Recommend code={region} trips={all} />)}
@@ -360,6 +368,16 @@ function Main() {
       {stamps[0] && <Conquered key={stamps[0].id} id={stamps[0].id} codes={stamps[0].codes} trips={all} />}
     </div>
   );
+}
+
+/** 덮인 동안 못 누르게 하고, 다시 나오면 마지막에 누르던 곳으로 초점을 돌려놓음 */
+function Behind({ off, children }: { off: boolean; children: ReactNode }) {
+  const last = useRef<HTMLElement | null>(null), was = useRef(off);
+  useEffect(() => {
+    if (was.current && !off && document.activeElement === document.body) last.current?.focus({ preventScroll: true });
+    was.current = off;
+  }, [off]);
+  return <div inert={off} style={{ display: "contents" }} onFocus={(e) => { last.current = e.target.matches("button, a") ? e.target : null; }}>{children}</div>;
 }
 
 function Tab({ on, onClick, icon, label }: { on: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {

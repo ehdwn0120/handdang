@@ -123,17 +123,17 @@ function Pref({ code, trips }: { code: string; trips: TripFull[] }) {
         <CourseRow name={name} title={towns.length > 1 ? "처음이라면" : undefined} courses={courses} inCart={(h) => !!findPick(mine, h)} onOpen={(x) => go({ pop: `place:${keyOf(x.rec.hit)}` })}
           onAll={(c, on) => set(on ? [...picks, ...c.recs.filter((x) => !inCart(x.rec)).map((x) => ({ hit: x.rec.hit, code, kind: x.kind }))] : picks.filter((p) => !c.recs.some((x) => inCart(x.rec) === p)))} />
         <section className="rec-sec">
-          <div className="rec-head"><h3>꼭 가 볼 곳</h3>{sortBtn}</div>
+          <div className="rec-head"><h3 aria-level={2}>꼭 가 볼 곳</h3>{sortBtn}</div>
           {!spots ? <p className="muted rec-wait">찾는 중…</p> : !spots.length ? <p className="muted rec-wait">{failed ? "지금은 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "아직 모아 둔 명소가 없어요."}</p> : cards(spots, "spot")}
         </section>
         {eats.length > 0 && (
           <section className="rec-sec">
-            <div className="rec-head"><h3>널리 알려진 식당·카페</h3>{sortBtn}</div>
+            <div className="rec-head"><h3 aria-level={2}>널리 알려진 식당·카페</h3>{sortBtn}</div>
             {cards(eats, "eat")}
           </section>
         )}
         <section className="rec-sec">
-          <div className="rec-head"><h3>{eats.length ? "다른 식당은" : "먹을 곳은"} 네이버에서</h3></div>
+          <div className="rec-head"><h3 aria-level={2}>{eats.length ? "다른 식당은" : "먹을 곳은"} 네이버에서</h3></div>
           <div className="sido-grid">{landOf(code)!.eats.map((x) => <a key={x} className="btn" href={naverUrl(`${x} 맛집`, code)} target="_blank" rel="noopener noreferrer">{x} ›</a>)}</div>
         </section>
         <p className="muted rec-src">거리는 직선거리예요 · {eats.length > 0 && "가게는 문 닫거나 옮겼을 수 있으니 가기 전에 지도에서 확인해 주세요 · 가게 위치: Overture Maps, Foursquare · "}명소 위치: OpenStreetMap · 사진: 다음 검색</p>

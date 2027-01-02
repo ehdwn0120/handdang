@@ -9,10 +9,10 @@ export default function CourseRow({ name, title = `${name}, 처음이라면`, co
   name: string; title?: string; courses: Course[] | null; inCart: (h: PoiHit) => boolean; onOpen: (x: Tagged) => void; onAll: (c: Course, on: boolean) => void;
 }) {
   if (courses && !courses.length) return null;
-  if (!courses) return <section className="rec-sec"><div className="rec-head"><h3>{title}</h3></div><p className="course-why">어울리는 코스를 찾고 있어요</p><div className="course wait" /></section>;
+  if (!courses) return <section className="rec-sec"><div className="rec-head"><h3 aria-level={2}>{title}</h3></div><p className="course-why">어울리는 코스를 찾고 있어요</p><div className="course wait" /></section>;
   return (
     <section className="rec-sec">
-      <div className="rec-head"><h3>{title}</h3></div>
+      <div className="rec-head"><h3 aria-level={2}>{title}</h3></div>
       <p className="course-why">{courses[0].recs[0].rec.season ? "고른 날짜에 좋은 곳부터 골랐어요" : courses[0].real ? "티맵으로 많이 이어서 간 곳들이에요" : "인기 있는 곳을 가까운 곳끼리 묶었어요"}</p>
       <div className="rec-row" key={name}>
         {courses.map((c) => {
