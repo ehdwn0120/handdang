@@ -277,6 +277,7 @@ export default function TripForm({ editId, trips, hidden, initialRegion }: Props
     if (!draft) return;
     setSaving(true);
     const before = computeVisits(trips);
+    navigator.vibrate?.(8);
     await saveTrip({ ...draft, title: draft.title.trim() || autoTitle(placeNames), author: author || "" });
     // 새로 칠해지는 지역 (가장 깊은 장소들 중 처음 방문)
     const fresh = [...new Set(allCodes)].filter((c) => !before.has(c));

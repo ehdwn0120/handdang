@@ -4,7 +4,7 @@
 .search .input { padding-left: 40px; }
 .results { list-style: none; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--card); max-height: 280px; overflow: auto; box-shadow: var(--shadow); }
 .results button { width: 100%; min-height: 46px; display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 12px; font-size: 15px; }
-.results button:active, .results button:hover { background: var(--well); }
+.results button:hover { background: var(--well); }
 .results .muted { font-size: 13px; }
 .chip-sel { background: var(--fact-soft); padding-right: 4px; }
 .chip-sel small.muted, .chip-sel small { color: var(--fact); font-size: 13px; }

@@ -14,7 +14,7 @@ export default function Talk({ trip }: { trip: TripFull }) {
   return (
     <section className="talk" aria-label="발도장과 댓글">
       <div className="talk-paw">
-        <button className="paw-btn" aria-pressed={on} onClick={() => void togglePaw(trip.id)}><Paw size={22} />{on ? "찍었어요" : "발도장 찍기"}</button>
+        <button className="paw-btn" aria-pressed={on} onClick={() => { navigator.vibrate?.(8); void togglePaw(trip.id); }}><Paw size={22} />{on ? "찍었어요" : "발도장 찍기"}</button>
         <span>{paws.length ? paws.map((m) => m.author || "팀원").join(", ") : "아직 아무도 안 찍었어요"}</span>
       </div>
       {says.length > 0 && (

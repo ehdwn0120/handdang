@@ -205,20 +205,42 @@ export default function MapView(p: Props) {
       console.warn(e.error);
     });
 
+    /** 그 자리의 땅: 가장 깊은 레이어, 지금 보는 곳 바깥이면 이웃 땅 */
+    const landAt = (at: maplibregl.Point) => {
+      const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id)), deep = ids.at(-1);
+      if (!deep) return null;
+      const by = m.getLayer("fill-near") && !m.queryRenderedFeatures(at, { layers: [deep] }).length && m.queryRenderedFeatures(at, { layers: ["fill-near"] })[0];
+      if (by) return { code: nearUnit(by.properties.code), source: NEAR, inFocus: false };
+      const f = m.queryRenderedFeatures(at, { layers: ids }).sort((a, b) => ids.indexOf(b.layer.id) - ids.indexOf(a.layer.id))[0];
+      if (!f) return null;
+      const key = f.layer.id.slice(5);
+      return { code: unitOf(key)(f.properties.code as string), source: `src-${key}`, inFocus: f.layer.id === deep };
+    };
     m.on("click", (e) => {
-      const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
-      const by = m.getLayer("fill-near") && !m.queryRenderedFeatures(e.point, { layers: [ids.at(-1)!] }).length && m.queryRenderedFeatures(e.point, { layers: ["fill-near"] })[0];
-      if (by) { const c = nearUnit(by.properties.code); return props.current.onTap(c, { drillable: !!childLayerUrl(c), inFocus: false }); }
-      const hits = m.queryRenderedFeatures(e.point, { layers: ids });
-      if (!hits.length) return props.current.onBackground();
-      // 가장 깊은 레이어의 지역을 고름
-      const depthOf = (id: string) => active.current.find((l) => `fill-${l.key}` === id)?.depth ?? 0;
-      hits.sort((a, b) => depthOf(b.layer.id) - depthOf(a.layer.id));
-      const f = hits[0];
-      const code = unitOf(f.layer.id.slice(5))(f.properties.code as string);
-      const deepest = depthOf(f.layer.id) === active.current.length - 1;
-      props.current.onTap(code, { drillable: !!childLayerUrl(code), inFocus: deepest });
+      const at = landAt(e.point);
+      if (at) props.current.onTap(at.code, { drillable: !!childLayerUrl(at.code), inFocus: at.inFocus });
+      else props.current.onBackground();
     });
+    // 누른 땅은 손을 떼기 전에 살짝 진해짐(어두운 화면에서는 밝아짐). 밀거나 두 손가락이면 그만
+    let soon = 0, gone = 0, touched = 0, show: (() => void) | null = null;
+    const unpress = () => { clearTimeout(soon); clearTimeout(gone); show = null; if (m.getLayer("press")) m.removeLayer("press"); };
+    const press = (at: maplibregl.Point, wait: number) => {
+      unpress();
+      show = () => {
+        show = null;
+        const l = landAt(at);
+        if (l) m.addLayer({ id: "press", type: "fill", source: l.source, filter: ["in", ["get", "code"], ["literal", [l.code, ...partsOf(l.code)]]], paint: { "fill-color": css("--ink"), "fill-opacity": .1, "fill-antialias": false } });
+      };
+      soon = window.setTimeout(() => show?.(), wait);
+    };
+    const release = () => { clearTimeout(soon); show?.(); clearTimeout(gone); gone = window.setTimeout(unpress, 120); };
+    pressed.current = unpress;
+    m.on("touchstart", (e) => { touched = Date.now(); if (e.points.length === 1) press(e.point, 40); else unpress(); }); // 밀 때마다 번쩍이지 않게 잠깐 기다림
+    m.on("mousedown", (e) => { if (e.originalEvent.button === 0 && Date.now() - touched > 800) press(e.point, 0); });
+    m.on("touchend", () => { touched = Date.now(); release(); });
+    m.on("mouseup", () => { if (Date.now() - touched > 800) release(); });
+    m.on("touchcancel", unpress);
+    m.on("movestart", (e) => { if ((e as { originalEvent?: Event }).originalEvent) unpress(); });
     // 처음 크기의 반보다 작게 줄이면 세계로, 세계에서 늘리면 손가락 가운데의 나라로.
     // 손을 떼기 전에 바뀌고 지도는 계속 손을 따라감. 도로 오므리면 도로 바뀜
     let mid = new maplibregl.Point(0, 0);
@@ -294,7 +316,7 @@ export default function MapView(p: Props) {
       const ids = active.current.map((l) => `fill-${l.key}`).filter((id) => m.getLayer(id));
       m.getCanvas().style.cursor = m.queryRenderedFeatures(e.point, { layers: ids }).length ? "pointer" : "";
     });
-    return () => { clearTimeout(wait); m.remove(); };
+    return () => { clearTimeout(wait); unpress(); m.remove(); };
   }, []);
 
   // ---------- 지역이 바뀌면: 레이어 교체 + 카메라 이동 ----------
@@ -316,6 +338,7 @@ export default function MapView(p: Props) {
       if (cancelled) return;
       shown.current = p.region;
 
+      pressed.current(); // 누른 표시가 지울 소스를 붙들고 있지 않게
       // 필요 없는 레이어 제거
       for (const l of active.current) {
         if (!want.some((w) => w.key === l.key)) {
@@ -392,6 +415,7 @@ export default function MapView(p: Props) {
   }, [p.theme]);
 
   // 시트 높이가 바뀌면 카메라 여백 다시
+  const pressed = useRef(() => {});
   const fitted = useRef<{ w: number; h: number } | null>(null); // 마지막으로 맞췄을 때의 창 크기
   const lastInset = useRef(p.bottomInset);
   useEffect(() => {

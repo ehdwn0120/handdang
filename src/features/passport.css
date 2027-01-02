@@ -12,7 +12,5 @@
 .pass-sheet h2 { margin: 0 4px 12px; display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; }
 .pass-sheet h2 small { font-size: 13px; font-weight: 500; }
 .pass-sheet > div { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
-.pass-sheet button { padding: 4px; border: 0; background: none; border-radius: 12px; transition: transform .12s ease-out; }
-.pass-sheet button:active { transform: scale(.96); }
+.pass-sheet button { padding: 4px; border: 0; background: none; border-radius: 12px; }
 .pass-stamp { display: block; width: 100%; height: auto; overflow: visible; font-family: Pretendard, sans-serif; mix-blend-mode: multiply; -webkit-mask: url(/art/ink.webp); mask: url(/art/ink.webp); }
-@media (prefers-reduced-motion: reduce) { .pass-sheet button { transition: none; } }

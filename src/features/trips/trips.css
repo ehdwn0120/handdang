@@ -3,7 +3,6 @@
   padding: 12px 2px; border: 0; border-top: 1px solid var(--line); background: none; min-height: 88px;
 }
 .trip-card:first-child { border-top: 0; }
-.trip-card:active { background: color-mix(in srgb, var(--well) 50%, transparent); }
 .trip-card-body { min-width: 0; flex: 1; }
 .trip-card h3 { font-size: 15px; font-weight: 700; line-height: 1.35; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .trip-card p { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

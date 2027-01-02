@@ -134,9 +134,20 @@ p { margin: 0; text-wrap: pretty; } /* 마지막 줄에 한 낱말만 남지 않
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 54px; padding: 6px 18px; line-height: 1.25; word-break: keep-all; border-radius: 16px;
   border: 0; background: var(--well); font-weight: 600; font-size: 15px;
-  transition: transform .12s ease, background-color .2s ease;
+  transition: scale .15s ease-out, background-color .2s ease;
 }
-.btn:active { transform: scale(.97); }
+/* 눌림: 단추는 살짝 작아지고(넓은 카드는 덜), 목록 줄은 바탕이 진해짐. 누를 때는 바로, 뗄 때는 부드럽게 */
+button { transition: scale .15s ease-out; }
+:is(button, a.btn):active { scale: .97; transition-duration: .06s; }
+:is(.recap-banner, .pass-cover, .goal, .dp-bar, .minimap-btn, .recap-sec, .ph-none .ph-add):active { scale: .985; }
+:is(.nudge, .rec-card, .hud-main) { transition: scale .15s ease-out; }
+:is(.nudge:has(> .nudge-open:active), .rec-card:has(> .rec-body:active, > .rec-img:active), .hud-main:has(> .hud-land:active)) { scale: .985; transition-duration: .06s; }
+:is(.nudge-open, .rec-body, .hud-land, .cat-say, .map-pin):active { scale: none; }
+:is(.set-row, .trip-card, .conq-row, .results button, .find-hits button, .help-menu a):active { --on: color-mix(in srgb, var(--ink) 7%, transparent); scale: none; border-color: transparent; border-radius: 12px; background: var(--on); box-shadow: 0 0 0 6px var(--on); }
+.tabs button:active { scale: none; }
+.tabs button svg { transition: scale .15s ease-out; }
+.tabs button:active svg { scale: .86; transition-duration: .06s; }
+a:not(.btn, .help-menu a):active { opacity: .6; }
 .btn-primary { background: var(--primary); color: var(--on-primary); font-size: 18px; font-weight: var(--serif-w); min-height: 56px; }
 .btn-sm { min-height: 48px; padding: 0 12px; font-size: 15px; border-radius: 12px; }
 .btn[disabled] { opacity: .5; pointer-events: none; }
@@ -186,6 +197,8 @@ textarea.input { min-height: 84px; resize: none; field-sizing: content; } /* 쓰
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  :is(button, a.btn, .nudge, .rec-card, .hud-main, .tabs button svg) { scale: none !important; }
+  :is(button, a.btn):active { opacity: .7; }
 }
 
 .maplibregl-ctrl-attrib { font-size: 11px; background: color-mix(in srgb, var(--card) 80%, transparent) !important; color: var(--ink-2); }
